@@ -171,6 +171,10 @@
       "types": "./src/binaryTriage.ts",
       "import": "./src/binaryTriage.ts"
     },
+    "./codeSecurityHeuristics": {
+      "types": "./src/codeSecurityHeuristics.ts",
+      "import": "./src/codeSecurityHeuristics.ts"
+    },
     "./mcpBlastRadius": {
       "types": "./src/mcpBlastRadius.ts",
       "import": "./src/mcpBlastRadius.ts"

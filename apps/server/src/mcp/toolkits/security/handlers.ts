@@ -7,6 +7,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as SupplyChainScanService from "../../../security/SupplyChainScanService.ts";
 import * as BinaryTriageService from "../../../security/BinaryTriageService.ts";
+import * as CodeSecurityScanService from "../../../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../../../security/ExternalMcpAdvisoryService.ts";
 import { SecurityToolkit } from "./tools.ts";
 
@@ -27,6 +28,12 @@ const handlers = {
     Effect.gen(function* () {
       const service = yield* BinaryTriageService.BinaryTriageService;
       return yield* service.triageFile({ filePath: input.filePath });
+    }),
+  ),
+  t3_security_scan_code: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const service = yield* CodeSecurityScanService.CodeSecurityScanService;
+      return yield* service.scan({ path: input.path, maxFiles: input.maxFiles ?? 800 });
     }),
   ),
   t3_security_classify_external_mcp: McpToolAccess.readsAsCaller(() =>

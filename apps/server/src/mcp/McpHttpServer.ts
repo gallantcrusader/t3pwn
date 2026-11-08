@@ -82,6 +82,7 @@ import * as SecurityHandlers from "./toolkits/security/handlers.ts";
 import { SecurityToolkit } from "./toolkits/security/tools.ts";
 import * as SupplyChainScanService from "../security/SupplyChainScanService.ts";
 import * as BinaryTriageService from "../security/BinaryTriageService.ts";
+import * as CodeSecurityScanService from "../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../security/ExternalMcpAdvisoryService.ts";
 import { requestUrl } from "../requestUrl.ts";
 
@@ -1146,6 +1147,7 @@ export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, Proj
 const layerSecurityToolkit = toolkitRegistration(SecurityToolkit, SecurityHandlers.layer).pipe(
   Layer.provide(SupplyChainScanService.layer),
   Layer.provide(BinaryTriageService.layer),
+  Layer.provide(CodeSecurityScanService.layer),
   Layer.provide(ExternalMcpAdvisoryService.layer),
 );
 

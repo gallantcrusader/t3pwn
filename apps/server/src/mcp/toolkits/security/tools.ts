@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 
 import * as SupplyChainScanService from "../../../security/SupplyChainScanService.ts";
 import * as BinaryTriageService from "../../../security/BinaryTriageService.ts";
+import * as CodeSecurityScanService from "../../../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../../../security/ExternalMcpAdvisoryService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -36,6 +37,31 @@ const ScreenDependenciesTool = Tool.make("t3_security_screen_dependencies", {
   dependencies: [SupplyChainScanService.SupplyChainScanService],
 })
   .annotate(Tool.Title, "Screen dependencies for supply-chain risk")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false);
+
+const ScanCodeTool = Tool.make("t3_security_scan_code", {
+  description:
+    "Statically scan JS/TS and Python source for crypto misuse and unsafe deserialization / dynamic code execution, with deterministic detectors (no model, no network): weak hashes on security paths, hardcoded keys/IVs, ECB mode, JWT alg-confusion, predictable RNG for secrets, pickle/unsafe-YAML/node-serialize/vm sinks, and dynamic eval/new Function. Pass `path` (a file or directory). Findings carry file, line, and severity, most severe first. Detectors are precision-gated to cut false positives but are heuristics, not proof.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    path: TrimmedNonEmptyString.annotate({
+      description: "A source file or a directory to scan recursively.",
+    }),
+    maxFiles: Schema.optional(
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2000 })).annotate({
+        description: "Source files to scan before truncating (default 800).",
+      }),
+    ),
+  }),
+  success: CodeSecurityScanService.CodeSecurityScanResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [CodeSecurityScanService.CodeSecurityScanService],
+})
+  .annotate(Tool.Title, "Scan source for crypto and deserialization flaws")
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
@@ -170,6 +196,7 @@ const ClassifyExternalMcpTool = Tool.make("t3_security_classify_external_mcp", {
 
 export const SecurityToolkit = Toolkit.make(
   ScreenDependenciesTool,
+  ScanCodeTool,
   TriageBinaryTool,
   ExportFindingsTool,
   ClassifyExternalMcpTool,
