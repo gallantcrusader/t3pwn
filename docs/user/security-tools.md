@@ -10,6 +10,8 @@ This build of T3 Code gives agents a set of deterministic security tools for res
 - **Review connected MCP servers.** The agent can classify the external MCP servers connected to its own session by blast radius: which of their tools can reach the network, which only read, and which are unknown. A tool the server does not describe is treated as the most dangerous, so a server never looks safer than it is. This is advisory: T3 Code and your provider still ask before every tool call. It needs a running agent session, and some providers cannot report their connected servers.
 - **Write up findings.** The agent can hand over the security findings it collected and get back a ranked report in SARIF or Markdown, ordered by business impact and then severity. The report is plain data you can save, attach, or open elsewhere; reproduction steps in it are text, never run.
 
+- **See findings as a dashboard.** The agent can present the findings it collected as a visual dashboard shown inline in the thread — severity-grouped, color-coded, most severe first — rendered with the same page engine as visual replies, so it follows your theme on web, desktop, and mobile. Ask for it ("show that as a dashboard") and the summary appears above the reply.
+
 Every result is advisory. These tools flag and rank; they do not prove a system is safe, and a clean result is not a guarantee.
 
 ## Prompt-injection probes (maintainer only)
