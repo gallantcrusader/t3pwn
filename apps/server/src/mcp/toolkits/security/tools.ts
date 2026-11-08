@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import * as SupplyChainScanService from "../../../security/SupplyChainScanService.ts";
 import * as BinaryTriageService from "../../../security/BinaryTriageService.ts";
 import * as CodeSecurityScanService from "../../../security/CodeSecurityScanService.ts";
+import * as DependencyConfusionService from "../../../security/DependencyConfusionService.ts";
 import * as ExternalMcpAdvisoryService from "../../../security/ExternalMcpAdvisoryService.ts";
 import * as SecurityAuditService from "../../../security/SecurityAuditService.ts";
 import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
@@ -205,6 +206,37 @@ const DashboardFinding = Schema.Struct({
   detail: Schema.optional(Schema.String),
 });
 
+const CheckDependencyConfusionTool = Tool.make("t3_security_check_dependency_confusion", {
+  description:
+    "Check a project's private/internal dependencies for dependency-confusion exposure: for each dependency you declare internal (by `internalScopes` prefix or exact `internalPackages` name), probe the PUBLIC npm registry and flag any whose name is also published publicly (the shadowing setup a build can resolve to attacker code). Reaches the network (registry only). Pass `path` and at least one of internalScopes / internalPackages. Fail-soft: a probe error never invents a finding.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    path: TrimmedNonEmptyString.annotate({
+      description: "Project directory with the package.json.",
+    }),
+    internalScopes: Schema.optional(
+      Schema.Array(Schema.String).check(Schema.isMaxLength(64)).annotate({
+        description: 'Scopes your org owns privately, e.g. ["@acme", "@internal"].',
+      }),
+    ),
+    internalPackages: Schema.optional(
+      Schema.Array(Schema.String).check(Schema.isMaxLength(256)).annotate({
+        description: "Exact unscoped names your org publishes internally.",
+      }),
+    ),
+    maxProbes: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))),
+  }),
+  success: DependencyConfusionService.DependencyConfusionResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [DependencyConfusionService.DependencyConfusionService],
+})
+  .annotate(Tool.Title, "Check dependencies for confusion exposure")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true);
+
 const AuditTool = Tool.make("t3_security_audit", {
   description:
     "Run a full defensive security sweep over a project in one call: screen npm dependencies for supply-chain risk and statically scan JS/TS/Python source for crypto misuse and unsafe deserialization, then aggregate and rank every finding and show a dashboard inline in this thread. Deterministic (no model, no network). Pass `path` (a project directory). This is the capstone over the individual t3_security_* tools; use it for a one-shot audit.",
@@ -277,6 +309,7 @@ const RenderFindingsTool = Tool.make("t3_security_render_findings", {
 export const SecurityToolkit = Toolkit.make(
   ScreenDependenciesTool,
   ScanCodeTool,
+  CheckDependencyConfusionTool,
   TriageBinaryTool,
   ExportFindingsTool,
   ClassifyExternalMcpTool,

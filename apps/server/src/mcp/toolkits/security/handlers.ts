@@ -10,6 +10,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as SupplyChainScanService from "../../../security/SupplyChainScanService.ts";
 import * as BinaryTriageService from "../../../security/BinaryTriageService.ts";
 import * as CodeSecurityScanService from "../../../security/CodeSecurityScanService.ts";
+import * as DependencyConfusionService from "../../../security/DependencyConfusionService.ts";
 import * as ExternalMcpAdvisoryService from "../../../security/ExternalMcpAdvisoryService.ts";
 import * as SecurityAuditService from "../../../security/SecurityAuditService.ts";
 import { SecurityToolkit } from "./tools.ts";
@@ -37,6 +38,17 @@ const handlers = {
     Effect.gen(function* () {
       const service = yield* CodeSecurityScanService.CodeSecurityScanService;
       return yield* service.scan({ path: input.path, maxFiles: input.maxFiles ?? 800 });
+    }),
+  ),
+  t3_security_check_dependency_confusion: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const service = yield* DependencyConfusionService.DependencyConfusionService;
+      return yield* service.check({
+        projectPath: input.path,
+        internalScopes: input.internalScopes ?? [],
+        internalPackages: input.internalPackages ?? [],
+        maxProbes: input.maxProbes ?? 100,
+      });
     }),
   ),
   t3_security_classify_external_mcp: McpToolAccess.readsAsCaller(() =>

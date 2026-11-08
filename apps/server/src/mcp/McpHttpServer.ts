@@ -5,6 +5,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import { FetchHttpClient } from "effect/http";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
@@ -85,6 +86,7 @@ import * as BinaryTriageService from "../security/BinaryTriageService.ts";
 import * as CodeSecurityScanService from "../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../security/ExternalMcpAdvisoryService.ts";
 import * as SecurityAuditService from "../security/SecurityAuditService.ts";
+import * as DependencyConfusionService from "../security/DependencyConfusionService.ts";
 import { requestUrl } from "../requestUrl.ts";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
@@ -1155,6 +1157,7 @@ const layerSecurityToolkit = toolkitRegistration(SecurityToolkit, SecurityHandle
   ),
   Layer.provide(BinaryTriageService.layer),
   Layer.provide(ExternalMcpAdvisoryService.layer),
+  Layer.provide(DependencyConfusionService.layer.pipe(Layer.provide(FetchHttpClient.layer))),
   Layer.provide(HtmlRender.layer),
 );
 

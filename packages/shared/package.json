@@ -175,6 +175,10 @@
       "types": "./src/codeSecurityHeuristics.ts",
       "import": "./src/codeSecurityHeuristics.ts"
     },
+    "./dependencyConfusion": {
+      "types": "./src/dependencyConfusion.ts",
+      "import": "./src/dependencyConfusion.ts"
+    },
     "./mcpBlastRadius": {
       "types": "./src/mcpBlastRadius.ts",
       "import": "./src/mcpBlastRadius.ts"
