@@ -183,6 +183,10 @@
       "types": "./src/promptInjectionProbe.ts",
       "import": "./src/promptInjectionProbe.ts"
     },
+    "./securityDashboard": {
+      "types": "./src/securityDashboard.ts",
+      "import": "./src/securityDashboard.ts"
+    },
     "./securityFindingReport": {
       "types": "./src/securityFindingReport.ts",
       "import": "./src/securityFindingReport.ts"

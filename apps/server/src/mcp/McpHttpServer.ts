@@ -1149,6 +1149,7 @@ const layerSecurityToolkit = toolkitRegistration(SecurityToolkit, SecurityHandle
   Layer.provide(BinaryTriageService.layer),
   Layer.provide(CodeSecurityScanService.layer),
   Layer.provide(ExternalMcpAdvisoryService.layer),
+  Layer.provide(HtmlRender.layer),
 );
 
 export const layerAttachmentToolkit = toolkitRegistration(

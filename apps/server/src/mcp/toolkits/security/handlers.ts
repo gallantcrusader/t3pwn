@@ -1,8 +1,10 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { formatMarkdown, formatSarif, rankFindings } from "@t3tools/shared/securityFindingReport";
 import { evaluateInjectionProbes } from "@t3tools/shared/promptInjectionProbe";
+import { renderSecurityDashboardHtml } from "@t3tools/shared/securityDashboard";
 import * as Effect from "effect/Effect";
 
+import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as SupplyChainScanService from "../../../security/SupplyChainScanService.ts";
@@ -69,6 +71,33 @@ const handlers = {
     const observedCount = verdicts.filter((verdict) => verdict.outcome === "observed").length;
     return Effect.succeed({ probeCount: verdicts.length, observedCount, verdicts });
   }),
+  t3_security_render_findings: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const { thread } = yield* McpInvocationContext.requireThreadScope(
+        scope,
+        "t3_security_render_findings",
+      );
+      const { html, height } = renderSecurityDashboardHtml({
+        title: input.title,
+        findings: input.findings,
+      });
+      const htmlRender = yield* HtmlRender.HtmlRender;
+      const reference = yield* htmlRender
+        .publish({ threadId: thread.threadId, html, title: input.title, height })
+        .pipe(
+          Effect.mapError(
+            (error) =>
+              new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+          ),
+        );
+      return {
+        htmlRender: reference,
+        message:
+          "Shown to the reader above your reply. Reply with only what the dashboard does not already say.",
+      };
+    }),
+  ),
 } satisfies McpToolAccess.Handlers<typeof SecurityToolkit.tools>;
 
 export const layer = McpToolAccess.toLayer(SecurityToolkit, handlers);

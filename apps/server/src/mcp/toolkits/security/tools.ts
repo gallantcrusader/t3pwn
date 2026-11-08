@@ -10,6 +10,8 @@ import * as SupplyChainScanService from "../../../security/SupplyChainScanServic
 import * as BinaryTriageService from "../../../security/BinaryTriageService.ts";
 import * as CodeSecurityScanService from "../../../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../../../security/ExternalMcpAdvisoryService.ts";
+import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ScreenDependenciesTool = Tool.make("t3_security_screen_dependencies", {
@@ -194,6 +196,44 @@ const ClassifyExternalMcpTool = Tool.make("t3_security_classify_external_mcp", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, false);
 
+const DashboardFinding = Schema.Struct({
+  severity: Schema.Literals(["critical", "high", "medium", "low", "info"]),
+  title: Schema.String,
+  category: Schema.optional(Schema.String),
+  location: Schema.optional(Schema.String),
+  detail: Schema.optional(Schema.String),
+});
+
+const RenderFindingsTool = Tool.make("t3_security_render_findings", {
+  description:
+    "Render security findings as a visual dashboard shown inline in this thread (above your reply), using T3 Code's own page renderer: severity-grouped cards, color-coded, most severe first. You supply the findings; the layout is fixed. Use this to present the results of the other t3_security_* tools. Don't restate the dashboard in your reply.",
+  parameters: Schema.Struct({
+    title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
+    findings: Schema.Array(DashboardFinding).check(Schema.isMaxLength(500)),
+  }),
+  success: Schema.Struct({
+    htmlRender: Schema.Struct({
+      attachmentId: Schema.String,
+      title: Schema.String,
+      height: Schema.Number,
+      heights: Schema.optional(Schema.Array(Schema.Tuple([Schema.Int, Schema.Int]))),
+    }),
+    message: Schema.String,
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    HtmlRender.HtmlRender,
+  ],
+})
+  .annotate(Tool.Title, "Render a security findings dashboard")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false);
+
 export const SecurityToolkit = Toolkit.make(
   ScreenDependenciesTool,
   ScanCodeTool,
@@ -201,4 +241,5 @@ export const SecurityToolkit = Toolkit.make(
   ExportFindingsTool,
   ClassifyExternalMcpTool,
   EvaluateInjectionProbeTool,
+  RenderFindingsTool,
 );
