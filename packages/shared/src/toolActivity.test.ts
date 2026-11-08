@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { classifyToolActivity, dynamicToolSurface, mergeToolActivityData } from "./toolActivity.ts";
+import {
+  classifyToolActivity,
+  dynamicToolSurface,
+  isSecurityToolName,
+  mergeToolActivityData,
+} from "./toolActivity.ts";
 
 describe("toolActivity", () => {
   it("classifies from kind and toolName without sniffing titles", () => {
@@ -44,5 +49,12 @@ describe("toolActivity", () => {
       expect(dynamicToolSurface(name, { code: "await fs.readFile(path);" })).toBeUndefined();
     }
     expect(dynamicToolSurface("github.js", { code: "await sky.click(app);" })).toBeUndefined();
+  });
+
+  it("recognizes the fork's security tools for icon treatment", () => {
+    expect(isSecurityToolName("t3_security_audit")).toBe(true);
+    expect(isSecurityToolName("t3_security_scan_code")).toBe(true);
+    expect(isSecurityToolName("t3_project_read")).toBe(false);
+    expect(isSecurityToolName(null)).toBe(false);
   });
 });

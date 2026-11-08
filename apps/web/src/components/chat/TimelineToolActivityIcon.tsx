@@ -14,6 +14,7 @@ import {
   ListTodoIcon,
   MessageCircleIcon,
   SearchIcon,
+  ShieldIcon,
   SmartphoneIcon,
   SquarePenIcon,
   TerminalIcon,
@@ -48,6 +49,7 @@ export type WorkEntryIconName =
   | "hammer"
   | "message-circle"
   | "search"
+  | "shield"
   | "square-pen"
   | "terminal"
   | "pull-request"
@@ -260,6 +262,8 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
       return <HammerIcon className={className} aria-hidden />;
     case "search":
       return <SearchIcon className={className} aria-hidden />;
+    case "shield":
+      return <ShieldIcon className={className} aria-hidden />;
     case "message-circle":
       return <MessageCircleIcon className={className} aria-hidden />;
     case "square-pen":

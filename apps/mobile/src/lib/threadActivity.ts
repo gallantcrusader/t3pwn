@@ -58,6 +58,7 @@ import {
   collectToolFilePaths,
   dynamicToolTitle,
   isJavaScriptReplTool,
+  isSecurityToolName,
   formatReadToolLabel,
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivity";
@@ -534,7 +535,11 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
     case "assistant_message":
       return "message";
     case "dynamic_tool":
-      return isJavaScriptReplTool(item.toolName) ? "code" : "wrench";
+      return isSecurityToolName(item.toolName)
+        ? "lock"
+        : isJavaScriptReplTool(item.toolName)
+          ? "code"
+          : "wrench";
     case "subagent":
       return "hammer";
     case "run_interrupt_request":

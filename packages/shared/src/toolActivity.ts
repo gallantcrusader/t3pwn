@@ -28,6 +28,11 @@ export function isJavaScriptReplTool(toolName: string | null | undefined): boole
   return toolName === "js" || toolName === "cua_repl.js" || toolName === "node_repl.js";
 }
 
+/** True for this fork's built-in security-research tools, so the UI can mark them. */
+export function isSecurityToolName(toolName: string | null | undefined): boolean {
+  return typeof toolName === "string" && toolName.startsWith("t3_security_");
+}
+
 export const COMPUTER_USE_TOOL_SOURCE = {
   key: "computer-use",
   name: "Computer Use",
