@@ -604,6 +604,21 @@ export type ProviderAdapterV2SubagentOutcome = {
   readonly result: OrchestrationV2Subagent["result"];
 };
 
+export interface ProviderAdapterV2McpToolInfo {
+  readonly name: string;
+  readonly annotations?: {
+    readonly readOnly?: boolean;
+    readonly destructive?: boolean;
+    readonly openWorld?: boolean;
+  };
+}
+
+export interface ProviderAdapterV2McpServerStatus {
+  readonly name: string;
+  readonly status: string;
+  readonly tools: ReadonlyArray<ProviderAdapterV2McpToolInfo>;
+}
+
 export interface ProviderAdapterV2SessionRuntime {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind;
@@ -625,6 +640,11 @@ export interface ProviderAdapterV2SessionRuntime {
     cwd?: string | null,
   ) => number | undefined;
   readonly canReuseContextUsage?: (previous: ModelSelection, next: ModelSelection) => boolean;
+  /** Connected external MCP servers and their advertised tools, when the provider can report them. Absent otherwise. */
+  readonly mcpServerStatus?: Effect.Effect<
+    ReadonlyArray<ProviderAdapterV2McpServerStatus>,
+    ProviderAdapterV2Error
+  >;
   readonly ensureThread: (
     input: ProviderAdapterV2EnsureThreadInput,
   ) => Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapterV2Error>;

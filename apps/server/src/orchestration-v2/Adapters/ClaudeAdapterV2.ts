@@ -858,6 +858,45 @@ function claudeMcpToolForApps(
   };
 }
 
+/** Maps Claude's MCP server status to the provider-agnostic shape the security advisory classifies. */
+function claudeMcpStatusToAgnostic(
+  statuses: ReadonlyArray<{
+    readonly name: string;
+    readonly status: string;
+    readonly tools?: ReadonlyArray<{ readonly name: string; readonly annotations?: unknown }>;
+  }>,
+): ReadonlyArray<ProviderAdapter.ProviderAdapterV2McpServerStatus> {
+  const flag = (a: Record<string, unknown>, plain: string, hint: string): boolean | undefined => {
+    const value = a[plain] ?? a[hint];
+    return typeof value === "boolean" ? value : undefined;
+  };
+  return statuses.map((server) => ({
+    name: server.name,
+    status: server.status,
+    tools: (server.tools ?? []).map((tool) => {
+      const a = Predicate.isObject(tool.annotations)
+        ? (tool.annotations as Record<string, unknown>)
+        : undefined;
+      if (a === undefined) {
+        const info: ProviderAdapter.ProviderAdapterV2McpToolInfo = { name: tool.name };
+        return info;
+      }
+      const readOnly = flag(a, "readOnly", "readOnlyHint");
+      const destructive = flag(a, "destructive", "destructiveHint");
+      const openWorld = flag(a, "openWorld", "openWorldHint");
+      const info: ProviderAdapter.ProviderAdapterV2McpToolInfo = {
+        name: tool.name,
+        annotations: {
+          ...(readOnly === undefined ? {} : { readOnly }),
+          ...(destructive === undefined ? {} : { destructive }),
+          ...(openWorld === undefined ? {} : { openWorld }),
+        },
+      };
+      return info;
+    }),
+  }));
+}
+
 /** A model-turn MCP `tool_use_result` flattens text `content` to a string; app calls return MCP's raw `CallToolResult`. */
 function claudeMcpCallToolResult(
   value: unknown,
@@ -11714,6 +11753,17 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           getModelContextWindow: (selection) => claudeContextWindow(selection) ?? undefined,
           events: Stream.fromEffectRepeat(Queue.take(events)),
           backgroundTasksEndWithProcess: true,
+          mcpServerStatus: Effect.gen(function* () {
+            const live = yield* Ref.get(queryContext);
+            if (live === null)
+              return [] as ReadonlyArray<ProviderAdapter.ProviderAdapterV2McpServerStatus>;
+            return yield* live.query.mcpServerStatus.pipe(
+              Effect.map(claudeMcpStatusToAgnostic),
+              Effect.orElseSucceed(
+                () => [] as ReadonlyArray<ProviderAdapter.ProviderAdapterV2McpServerStatus>,
+              ),
+            );
+          }),
           hasPendingBackgroundWork: Effect.gen(function* () {
             for (const roster of (yield* Ref.get(pendingBackgroundTasksByNativeThread)).values()) {
               if (roster.size > 0) {

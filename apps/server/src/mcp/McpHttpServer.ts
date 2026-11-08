@@ -78,6 +78,11 @@ import {
 } from "./toolkits/device/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
+import * as SecurityHandlers from "./toolkits/security/handlers.ts";
+import { SecurityToolkit } from "./toolkits/security/tools.ts";
+import * as SupplyChainScanService from "../security/SupplyChainScanService.ts";
+import * as BinaryTriageService from "../security/BinaryTriageService.ts";
+import * as ExternalMcpAdvisoryService from "../security/ExternalMcpAdvisoryService.ts";
 import { requestUrl } from "../requestUrl.ts";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
@@ -1138,6 +1143,12 @@ const layerEnvironmentToolkit = toolkitRegistration(
 
 export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
+const layerSecurityToolkit = toolkitRegistration(SecurityToolkit, SecurityHandlers.layer).pipe(
+  Layer.provide(SupplyChainScanService.layer),
+  Layer.provide(BinaryTriageService.layer),
+  Layer.provide(ExternalMcpAdvisoryService.layer),
+);
+
 export const layerAttachmentToolkit = toolkitRegistration(
   AttachmentToolkit,
   AttachmentHandlers.layer,
@@ -1199,6 +1210,7 @@ export const layerTools = Layer.mergeAll(
   layerThreadToolkit,
   layerAttachmentToolkit,
   layerProjectRegistration,
+  layerSecurityToolkit,
   layerEnvironmentToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,

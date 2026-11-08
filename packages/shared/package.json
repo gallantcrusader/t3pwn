@@ -167,6 +167,26 @@
       "types": "./src/projectSettings.ts",
       "import": "./src/projectSettings.ts"
     },
+    "./binaryTriage": {
+      "types": "./src/binaryTriage.ts",
+      "import": "./src/binaryTriage.ts"
+    },
+    "./mcpBlastRadius": {
+      "types": "./src/mcpBlastRadius.ts",
+      "import": "./src/mcpBlastRadius.ts"
+    },
+    "./promptInjectionProbe": {
+      "types": "./src/promptInjectionProbe.ts",
+      "import": "./src/promptInjectionProbe.ts"
+    },
+    "./securityFindingReport": {
+      "types": "./src/securityFindingReport.ts",
+      "import": "./src/securityFindingReport.ts"
+    },
+    "./supplyChainHeuristics": {
+      "types": "./src/supplyChainHeuristics.ts",
+      "import": "./src/supplyChainHeuristics.ts"
+    },
     "./t3ProjectFile": {
       "types": "./src/t3ProjectFile.ts",
       "import": "./src/t3ProjectFile.ts"
