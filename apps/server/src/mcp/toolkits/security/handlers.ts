@@ -11,6 +11,7 @@ import * as SupplyChainScanService from "../../../security/SupplyChainScanServic
 import * as BinaryTriageService from "../../../security/BinaryTriageService.ts";
 import * as CodeSecurityScanService from "../../../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../../../security/ExternalMcpAdvisoryService.ts";
+import * as SecurityAuditService from "../../../security/SecurityAuditService.ts";
 import { SecurityToolkit } from "./tools.ts";
 
 const REPORT_META = { toolName: "t3-security", toolVersion: "1" };
@@ -95,6 +96,36 @@ const handlers = {
         htmlRender: reference,
         message:
           "Shown to the reader above your reply. Reply with only what the dashboard does not already say.",
+      };
+    }),
+  ),
+  t3_security_audit: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "t3_security_audit");
+      const auditService = yield* SecurityAuditService.SecurityAuditService;
+      const result = yield* auditService.audit({
+        path: input.path,
+        includeInstalled: input.includeInstalled ?? false,
+        maxFiles: input.maxFiles ?? 800,
+      });
+      const title = `Security audit: ${input.path}`;
+      const { html, height } = renderSecurityDashboardHtml({ title, findings: result.findings });
+      const htmlRender = yield* HtmlRender.HtmlRender;
+      const reference = yield* htmlRender
+        .publish({ threadId: thread.threadId, html, title, height })
+        .pipe(
+          Effect.mapError(
+            (error) =>
+              new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+          ),
+        );
+      return {
+        rootPath: result.rootPath,
+        findingCount: result.findings.length,
+        counts: result.counts,
+        truncated: result.truncated,
+        htmlRender: reference,
       };
     }),
   ),

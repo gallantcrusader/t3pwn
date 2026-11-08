@@ -2,6 +2,10 @@
 
 This build of T3 Code gives agents a set of deterministic security tools for research and review work. They run locally on the machine hosting your server — no model call, no network — so results are fast, repeatable, and private. Any agent reaches them through the built-in MCP server, the same way it reaches the rest of T3 Code, on every provider and surface. Ask for the work in plain language ("screen these dependencies", "triage this binary", "check what my MCP servers can do") and the agent picks the tool.
 
+## One-shot audit
+
+Ask for a security audit of a project and the agent runs the whole defensive sweep in a single step — it screens the dependencies, scans the source for crypto and deserialization flaws, aggregates and ranks every finding, and shows the dashboard inline. It's the fastest way to get a picture of a codebase's security posture; the individual tools below are there when you want to run one check on its own.
+
 ## What the agent can do
 
 - **Screen dependencies.** Point the agent at a project and it checks the packages for supply-chain risk: names that are one or two edits from a popular package (typosquats), packages whose release history includes a known compromise, and install hooks whose scripts match credential-theft or exfiltration patterns. Findings come back ranked most severe first. Nothing is installed or executed to produce them.

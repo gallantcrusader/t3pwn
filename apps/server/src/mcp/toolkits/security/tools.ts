@@ -10,6 +10,7 @@ import * as SupplyChainScanService from "../../../security/SupplyChainScanServic
 import * as BinaryTriageService from "../../../security/BinaryTriageService.ts";
 import * as CodeSecurityScanService from "../../../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../../../security/ExternalMcpAdvisoryService.ts";
+import * as SecurityAuditService from "../../../security/SecurityAuditService.ts";
 import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -204,6 +205,45 @@ const DashboardFinding = Schema.Struct({
   detail: Schema.optional(Schema.String),
 });
 
+const AuditTool = Tool.make("t3_security_audit", {
+  description:
+    "Run a full defensive security sweep over a project in one call: screen npm dependencies for supply-chain risk and statically scan JS/TS/Python source for crypto misuse and unsafe deserialization, then aggregate and rank every finding and show a dashboard inline in this thread. Deterministic (no model, no network). Pass `path` (a project directory). This is the capstone over the individual t3_security_* tools; use it for a one-shot audit.",
+  parameters: Schema.Struct({
+    path: TrimmedNonEmptyString.annotate({ description: "Project directory to audit." }),
+    includeInstalled: Schema.optional(
+      Schema.Boolean.annotate({
+        description: "Also inspect install hooks of packages under node_modules.",
+      }),
+    ),
+    maxFiles: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2000 }))),
+  }),
+  success: Schema.Struct({
+    rootPath: Schema.String,
+    findingCount: Schema.Int,
+    counts: SecurityAuditService.SecurityAuditResult.fields.counts,
+    truncated: Schema.Boolean,
+    htmlRender: Schema.Struct({
+      attachmentId: Schema.String,
+      title: Schema.String,
+      height: Schema.Number,
+      heights: Schema.optional(Schema.Array(Schema.Tuple([Schema.Int, Schema.Int]))),
+    }),
+  }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    SecurityAuditService.SecurityAuditService,
+    HtmlRender.HtmlRender,
+  ],
+})
+  .annotate(Tool.Title, "Run a full security audit")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false);
+
 const RenderFindingsTool = Tool.make("t3_security_render_findings", {
   description:
     "Render security findings as a visual dashboard shown inline in this thread (above your reply), using T3 Code's own page renderer: severity-grouped cards, color-coded, most severe first. You supply the findings; the layout is fixed. Use this to present the results of the other t3_security_* tools. Don't restate the dashboard in your reply.",
@@ -242,4 +282,5 @@ export const SecurityToolkit = Toolkit.make(
   ClassifyExternalMcpTool,
   EvaluateInjectionProbeTool,
   RenderFindingsTool,
+  AuditTool,
 );

@@ -84,6 +84,7 @@ import * as SupplyChainScanService from "../security/SupplyChainScanService.ts";
 import * as BinaryTriageService from "../security/BinaryTriageService.ts";
 import * as CodeSecurityScanService from "../security/CodeSecurityScanService.ts";
 import * as ExternalMcpAdvisoryService from "../security/ExternalMcpAdvisoryService.ts";
+import * as SecurityAuditService from "../security/SecurityAuditService.ts";
 import { requestUrl } from "../requestUrl.ts";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
@@ -1145,9 +1146,14 @@ const layerEnvironmentToolkit = toolkitRegistration(
 export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
 const layerSecurityToolkit = toolkitRegistration(SecurityToolkit, SecurityHandlers.layer).pipe(
-  Layer.provide(SupplyChainScanService.layer),
+  Layer.provide(
+    SecurityAuditService.layer.pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(SupplyChainScanService.layer, CodeSecurityScanService.layer),
+      ),
+    ),
+  ),
   Layer.provide(BinaryTriageService.layer),
-  Layer.provide(CodeSecurityScanService.layer),
   Layer.provide(ExternalMcpAdvisoryService.layer),
   Layer.provide(HtmlRender.layer),
 );
