@@ -1,3 +1,4 @@
+import { openSecurityWorkflowDialog } from "./securityWorkflows/dialogStore";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -76,6 +77,7 @@ import {
   PinIcon,
   PinOffIcon,
   PlugIcon,
+  ShieldCheckIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -1321,6 +1323,16 @@ function OpenCommandPaletteDialog(props: {
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: "Projects", items: projectThreadItems }],
+    });
+    actionItems.push({
+      kind: "action",
+      value: "action:security-workflows",
+      title: "Security workflows",
+      searchTerms: ["security", "assessment", "pentest", "verification", "fix", "research", "runs"],
+      icon: <ShieldCheckIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openSecurityWorkflowDialog(defaultProjectRef);
+      },
     });
   }
 
