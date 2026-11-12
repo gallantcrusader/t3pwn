@@ -11,7 +11,7 @@ it.effect("adds findings to an existing database and cascades hard project delet
     yield* runMigrations({ toMigrationInclusive: 85 });
     yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
     VALUES ('project', 'Existing project', '/acme/app', '[]', '2026-01-01', '2026-01-01')`;
-    expect(yield* runMigrations()).toEqual([[86, "ProjectFindings"]]);
+    expect(yield* runMigrations()).toContainEqual([86, "ProjectFindings"]);
     expect(yield* sql`SELECT title FROM projection_projects WHERE project_id = 'project'`).toEqual([
       { title: "Existing project" },
     ]);
