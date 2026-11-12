@@ -3024,6 +3024,7 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("thread.create"),
+    tags: Schema.optional(Schema.Array(ThreadTag)),
     ...OrchestrationV2CreationFields,
     commandId: CommandId,
     threadId: ThreadId,

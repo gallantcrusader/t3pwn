@@ -1,3 +1,4 @@
+import { SecurityWorkflowButton } from "./SecurityWorkflowButton";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
@@ -927,6 +928,21 @@ export function NewTaskDraftScreen(props: {
         </View>
       ) : null}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
+      <SecurityWorkflowButton
+        environmentId={selectedProject.environmentId}
+        projectId={selectedProject.id}
+        workspaceRoot={selectedProject.workspaceRoot}
+        modelSelection={flow.selectedModel}
+        runtimeMode={flow.runtimeMode}
+        onStarted={(threadId) =>
+          navigation.dispatch(
+            StackActions.replace(
+              "Thread",
+              submittedThreadParams(String(selectedProject.environmentId), threadId),
+            ),
+          )
+        }
+      />
       {flow.canChooseWorkspace ? workspaceControls : null}
     </View>
   );

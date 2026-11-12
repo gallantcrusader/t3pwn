@@ -1,3 +1,5 @@
+import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
+import { renderSecurityWorkflow, securityWorkflowTag } from "@t3tools/shared/securityWorkflows";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
@@ -329,6 +331,128 @@ function launchInput(input: {
     creationSource: "web" as const,
   };
 }
+
+it.effect(
+  "starts a security workflow as a tagged thread whose first message is the template",
+  () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const service = yield* SecurityWorkflows.SecurityWorkflowService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const selection = {
+        templateId: "fix-candidate",
+        revision: 1,
+        inputs: {
+          target: "/repo",
+          scope: "Repository only; no external requests.",
+          finding: "Missing ownership check in documents.ts",
+          testCommand: "pnpm test documents",
+        },
+      };
+      const input = {
+        ...selection,
+        commandId: CommandId.make("workflow:fix-candidate"),
+        projectId,
+        modelSelection,
+        runtimeMode: "approval-required" as const,
+        interactionMode: "default" as const,
+        workspaceStrategy: { type: "root" as const },
+        createdBy: "user" as const,
+        creationSource: "web" as const,
+      };
+      const result = yield* service.start(input);
+      const replay = yield* service.start(input);
+      assert.equal(replay.threadId, result.threadId);
+      const rendered = renderSecurityWorkflow(selection);
+      assert.isTrue("prompt" in rendered);
+      const projection = yield* threads.getThreadProjection(result.threadId);
+      assert.equal(projection.messages.length, 1);
+      assert.equal(projection.messages[0]?.text, "prompt" in rendered ? rendered.prompt : "");
+      assert.deepEqual(projection.thread.tags, [securityWorkflowTag("fix-candidate")]);
+      assert.equal(projection.thread.title, "Fix candidate and validation");
+      assert.equal(projection.thread.modelSelection.model, modelSelection.model);
+      assert.equal(projection.thread.runtimeMode, "approval-required");
+
+      const missing = yield* service
+        .start({
+          ...input,
+          commandId: CommandId.make("workflow:missing"),
+          inputs: { ...selection.inputs, finding: " " },
+        })
+        .pipe(Effect.flip);
+      assert.deepInclude(missing, { reason: "missing-input", input: "finding" });
+      const unknown = yield* service
+        .start({ ...input, commandId: CommandId.make("workflow:unknown"), revision: 2 })
+        .pipe(Effect.flip);
+      assert.equal(unknown.reason, "unknown-template");
+      assert.equal(
+        (yield* threads.listProjectThreads({ projectId, includeSubagents: false })).length,
+        1,
+      );
+    }).pipe(Effect.provide(SecurityWorkflows.layer.pipe(Layer.provideMerge(harness.layer))));
+  },
+);
+
+it.effect(
+  "persists and runs a weekly security workflow schedule through the template service",
+  () => {
+    const harness = makeHarness();
+    const layerScheduledTasks = ScheduledTasks.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          harness.layer,
+          NodeCrypto.layer,
+          Scheduler.layer,
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          ManagedPolicy.layerTest(),
+        ),
+      ),
+    );
+    return Effect.gen(function* () {
+      const tasks = yield* ScheduledTasks.ScheduledTaskService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const securityWorkflow = {
+        templateId: "repository-review",
+        revision: 1,
+        inputs: { target: "/repo", scope: "Source only." },
+      };
+      const rendered = renderSecurityWorkflow(securityWorkflow);
+      const prompt = "prompt" in rendered ? rendered.prompt : "";
+      const input = {
+        title: "Weekly security assessment",
+        prompt: "Placeholder the server replaces.",
+        securityWorkflow,
+        enabled: false,
+        schedule: { type: "interval" as const, everyMs: 604_800_000 },
+        projectId,
+        threadMode: "new_thread" as const,
+        workspaceStrategy: { type: "root" as const },
+        modelSelection,
+        runtimeMode: "approval-required" as const,
+        interactionMode: "default" as const,
+      };
+      const { task } = yield* tasks.upsert(input);
+      assert.deepInclude((yield* tasks.list()).tasks[0], { securityWorkflow, prompt });
+      const shared = yield* tasks
+        .upsert({ ...input, id: task.id, threadMode: "fresh_session" })
+        .pipe(Effect.flip);
+      assert.include(shared.message, "new_thread");
+      const first = yield* tasks.runNow({ id: task.id });
+      yield* TestClock.adjust(1);
+      const second = yield* tasks.runNow({ id: task.id });
+      assert.isDefined(first.threadId);
+      assert.isDefined(second.threadId);
+      assert.notEqual(first.threadId, second.threadId);
+      const projection = yield* threads.getThreadProjection(first.threadId!);
+      assert.equal(projection.messages[0]?.text, prompt);
+      assert.equal(projection.messages[0]?.scheduledTaskId, task.id);
+      assert.equal(projection.thread.title, "Weekly security assessment");
+      assert.deepEqual(projection.thread.tags, [securityWorkflowTag(securityWorkflow.templateId)]);
+      yield* tasks.delete({ id: task.id });
+      assert.equal((yield* tasks.list()).tasks.length, 0);
+    }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerScheduledTasks)));
+  },
+);
 
 it.effect.each(
   (["new", "existing"] as const).flatMap((target) =>

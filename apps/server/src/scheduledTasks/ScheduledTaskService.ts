@@ -1,3 +1,6 @@
+import { SecurityWorkflowSelection } from "@t3tools/contracts";
+import { renderSecurityWorkflow } from "@t3tools/shared/securityWorkflows";
+import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
 import {
   CommandId,
   MessageId,
@@ -211,6 +214,7 @@ interface ScheduledTaskRow {
   readonly task_id: string;
   readonly title: string;
   readonly prompt: string;
+  readonly security_workflow_json: string | null;
   readonly enabled: number;
   readonly schedule_json: string;
   readonly project_id: string;
@@ -382,6 +386,10 @@ function webhookEndpoint(
 }
 
 // Runs per task row; list and lookup operations already own the span.
+const decodeSecurityWorkflowJson = Schema.decodeEffect(
+  Schema.fromJsonString(SecurityWorkflowSelection),
+);
+
 const decodeRow = Effect.fnUntraced(
   function* (row: ScheduledTaskRow, origin: WebhookOrigin | null = null) {
     const schedule = yield* decodeScheduleJson(row.schedule_json);
@@ -392,6 +400,11 @@ const decodeRow = Effect.fnUntraced(
       id: row.task_id,
       title: row.title,
       prompt: row.prompt,
+      ...(row.security_workflow_json == null
+        ? {}
+        : {
+            securityWorkflow: yield* decodeSecurityWorkflowJson(row.security_workflow_json),
+          }),
       enabled: row.enabled === 1,
       schedule,
       projectId: row.project_id,
@@ -466,6 +479,7 @@ export const layer = Layer.effect(
     const digest = yield* Digest.Digest;
     const mac = yield* Mac.Mac;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+    const securityWorkflows = yield* SecurityWorkflows.SecurityWorkflowService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -516,6 +530,7 @@ export const layer = Layer.effect(
         task_id,
         title,
         prompt,
+        security_workflow_json,
         enabled,
         schedule_json,
         project_id,
@@ -558,6 +573,7 @@ export const layer = Layer.effect(
         task_id,
         title,
         prompt,
+        security_workflow_json,
         enabled,
         schedule_json,
         project_id,
@@ -636,6 +652,7 @@ export const layer = Layer.effect(
           task_id,
           title,
           prompt,
+          security_workflow_json,
           enabled,
           schedule_json,
           project_id,
@@ -661,6 +678,7 @@ export const layer = Layer.effect(
           ${task.id},
           ${task.title},
           ${task.prompt},
+          ${task.securityWorkflow === undefined ? null : JSON.stringify(task.securityWorkflow)},
           ${task.enabled ? 1 : 0},
           ${JSON.stringify(task.schedule)},
           ${task.projectId},
@@ -687,6 +705,7 @@ export const layer = Layer.effect(
         DO UPDATE SET
           title = excluded.title,
           prompt = excluded.prompt,
+          security_workflow_json = excluded.security_workflow_json,
           enabled = excluded.enabled,
           schedule_json = excluded.schedule_json,
           project_id = excluded.project_id,
@@ -1057,34 +1076,39 @@ export const layer = Layer.effect(
               }),
             );
 
+        const securityWorkflow = active.securityWorkflow;
+        const launchScheduled = Effect.fn("ScheduledTaskService.launchScheduled")(function* (
+          launchInput: ThreadLaunchService.ThreadLaunchInput,
+        ) {
+          if (securityWorkflow === undefined) return yield* threadLaunch.launch(launchInput);
+          return yield* securityWorkflows.start({ ...launchInput, ...securityWorkflow });
+        });
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
         const result =
           active.threadId === null
             ? yield* Effect.exit(
-                threadLaunch
-                  .launch({
-                    commandId,
-                    projectId: active.projectId,
-                    title: active.title,
-                    modelSelection: active.modelSelection,
-                    runtimeMode: active.runtimeMode,
-                    interactionMode: active.interactionMode,
-                    workspaceStrategy: active.workspaceStrategy,
-                    initialMessage: {
-                      messageId,
-                      scheduledTaskId: active.id,
-                      text: prompt,
-                      attachments: [],
-                    },
-                    createdBy: active.createdBy,
-                    creationSource: active.creationSource,
-                  })
-                  .pipe(
-                    Effect.map((launched) => launched.threadId),
-                    Effect.tap((threadId) =>
-                      threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
-                    ),
+                launchScheduled({
+                  commandId,
+                  projectId: active.projectId,
+                  title: active.title,
+                  modelSelection: active.modelSelection,
+                  runtimeMode: active.runtimeMode,
+                  interactionMode: active.interactionMode,
+                  workspaceStrategy: active.workspaceStrategy,
+                  initialMessage: {
+                    messageId,
+                    scheduledTaskId: active.id,
+                    text: prompt,
+                    attachments: [],
+                  },
+                  createdBy: active.createdBy,
+                  creationSource: active.creationSource,
+                }).pipe(
+                  Effect.map((launched) => launched.threadId),
+                  Effect.tap((threadId) =>
+                    threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
                   ),
+                ),
               )
             : yield* Effect.exit(
                 // The stored selection only seeds fresh threads. A bound run
@@ -1522,10 +1546,31 @@ export const layer = Layer.effect(
         isSameSchedule(existingTask.schedule, schedule);
       if (!scheduleUnchanged)
         yield* requireFutureOnce({ enabled: input.enabled, schedule }, now, id);
+      // A settings edit carries no selection: an unchanged prompt keeps the template, a rewritten
+      // one turns the task into an ordinary prompt.
+      const securityWorkflow =
+        input.securityWorkflow ??
+        (input.prompt === existingTask?.prompt ? existingTask.securityWorkflow : undefined);
+      const workflow =
+        securityWorkflow === undefined ? undefined : renderSecurityWorkflow(securityWorkflow);
+      if (workflow !== undefined && "problem" in workflow) {
+        return yield* new ScheduledTaskError({
+          message:
+            workflow.problem === "missing-input"
+              ? `The security workflow needs a value for its "${workflow.input}" input.`
+              : "Unknown security workflow template or revision.",
+        });
+      }
+      if (workflow !== undefined && (threadMode !== "new_thread" || schedule.type === "webhook")) {
+        return yield* new ScheduledTaskError({
+          message: "A scheduled security workflow needs new_thread mode and a time-based schedule.",
+        });
+      }
       const task: ScheduledTask = {
         id,
         title: input.title,
-        prompt: input.prompt,
+        prompt: workflow?.prompt ?? input.prompt,
+        ...(securityWorkflow === undefined ? {} : { securityWorkflow }),
         enabled: input.enabled,
         schedule,
         projectId: input.projectId,
@@ -2628,4 +2673,4 @@ export const layer = Layer.effect(
       triggerWebhook,
     });
   }),
-);
+).pipe(Layer.provide(SecurityWorkflows.layer));

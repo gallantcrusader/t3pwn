@@ -18,6 +18,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.securitySkillsList]: "securitySkills",
   [WS_METHODS.securitySkillsLoad]: "securitySkills",
   [WS_METHODS.securitySkillsSet]: "securitySkills",
+  [WS_METHODS.securityWorkflowsList]: "securityWorkflows",
+  [WS_METHODS.securityWorkflowsStart]: "securityWorkflows",
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: "orchestrationV2",
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: "orchestration",

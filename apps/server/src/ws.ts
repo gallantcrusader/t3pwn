@@ -1,3 +1,4 @@
+import * as SecurityWorkflows from "./securityWorkflows/SecurityWorkflowService.ts";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -1465,6 +1466,9 @@ export const layerWsRpc = (
         ).pipe(Effect.ignore);
       };
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      const securityWorkflows = yield* SecurityWorkflows.SecurityWorkflowService.pipe(
+        Effect.provide(SecurityWorkflows.layer),
+      );
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const findings = yield* Findings.FindingsService;
@@ -2132,6 +2136,15 @@ export const layerWsRpc = (
                 ),
             ),
           ),
+        [WS_METHODS.securityWorkflowsList]: () => securityWorkflows.listTemplates,
+        [WS_METHODS.securityWorkflowsStart]: (input) =>
+          securityWorkflows
+            .start({
+              ...input,
+              createdBy: "user",
+              creationSource: input.creationSource ?? "web",
+            })
+            .pipe(Effect.map((result) => ({ threadId: result.threadId }))),
         [ORCHESTRATION_V2_WS_METHODS.launchThread]: (input) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": input.commandId,

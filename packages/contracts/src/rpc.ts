@@ -1,4 +1,10 @@
 import {
+  SecurityWorkflowStartInput,
+  SecurityWorkflowStartResult,
+  SecurityWorkflowTemplate,
+  SecurityWorkflowError,
+} from "./securityWorkflow.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -437,6 +443,8 @@ import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
+  securityWorkflowsList: "securityWorkflows.list",
+  securityWorkflowsStart: "securityWorkflows.start",
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadFile: "projects.readFile",
@@ -2252,6 +2260,16 @@ export const WsRpcGroup = RpcGroup.make(
   WsFindingsGetRpc,
   WsFindingsUpdateStatusRpc,
   WsFindingsDeleteRpc,
+  Rpc.make(WS_METHODS.securityWorkflowsList, {
+    payload: Schema.Struct({}),
+    success: Schema.Array(SecurityWorkflowTemplate),
+    error: EnvironmentAuthorizationError,
+  }),
+  Rpc.make(WS_METHODS.securityWorkflowsStart, {
+    payload: SecurityWorkflowStartInput,
+    success: SecurityWorkflowStartResult,
+    error: Schema.Union([SecurityWorkflowError, EnvironmentAuthorizationError]),
+  }),
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

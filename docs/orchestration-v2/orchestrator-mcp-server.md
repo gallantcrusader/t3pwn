@@ -496,7 +496,8 @@ Signature checks, filters, and dedupe can skip a webhook request.
 the task's project; otherwise it defaults to `false`. Bound runs post into
 that thread; unbound runs each launch a fresh thread in the task's project.
 Explicit `bindToCurrentThread: true` without a caller thread in that project
-is rejected. Pausing uses `schedule_task` with `scheduledTaskId` and `enabled: false`;
+is rejected. A task with `securityWorkflow` starts that template in a new thread
+on each run, so it defaults to unbound and rejects binding and webhook triggers. Pausing uses `schedule_task` with `scheduledTaskId` and `enabled: false`;
 deletion is permanent.
 
 ## Delegated Task Lifecycle

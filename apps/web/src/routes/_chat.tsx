@@ -1,3 +1,4 @@
+import { SecurityWorkflowDialog } from "../components/securityWorkflows/SecurityWorkflowDialog";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { Outlet, createFileRoute, redirect, useMatches } from "@tanstack/react-router";
 import { useState } from "react";
@@ -41,6 +42,7 @@ function ChatRouteLayout() {
         <Outlet />
       )}
       {modalOpen ? <Outlet /> : null}
+      <SecurityWorkflowDialog />
     </>
   );
 }
