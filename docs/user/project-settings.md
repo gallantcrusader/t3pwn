@@ -273,3 +273,18 @@ On mobile, use **Settings → Source control** to change selected environment de
 T3 Code only pulls when it can fast-forward and the checkout has no changed files, untracked files,
 or local commits. It skips checkouts on another branch or without an upstream. If a checkout has
 local work, resolve it yourself before automatic pulls can resume.
+
+## Review security findings
+
+On web and desktop, open **Findings** from the sidebar or command palette and choose a project
+and environment. Ask an agent to record findings during a review. The queue lists open and
+confirmed findings first, highest severity at the top; the board groups findings by review status.
+Move a card to a column or use its status selector to confirm, close, or reopen it.
+
+Select a finding to read its evidence and suggested fix. Source locations open the file preview
+in the originating thread, or in a project draft if that thread is unavailable. Use **Refresh**
+to load findings reported by an agent or reviewed on another device. Findings stay with the project
+when their originating thread is removed.
+
+On mobile, **Settings → Projects** shows a read-only findings list for the selected project’s
+connected checkouts. Review statuses and evidence on web or desktop.

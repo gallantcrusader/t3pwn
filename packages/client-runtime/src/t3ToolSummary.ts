@@ -475,6 +475,19 @@ export function summarizeT3ToolCalls(
     case "capabilities":
       label = phrase("Checked", "check", `orchestration capabilities ${times}`);
       break;
+    case "finding-report":
+      label = phrase("Reported", "report", quantity(selected.length, "finding"));
+      break;
+    case "finding-list":
+      label = phrase("Listed", "list", `findings ${times}`);
+      break;
+    case "finding-status":
+      label = phrase(
+        "Updated",
+        "update",
+        `the status of ${quantity(countEntities(entityIds("id")), "finding")}`,
+      );
+      break;
   }
   return { label, failedCount };
 }

@@ -72,6 +72,7 @@ import {
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
+  ShieldAlertIcon,
   MonitorIcon,
   PinIcon,
   PinOffIcon,
@@ -1677,6 +1678,17 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:findings",
+    searchTerms: ["findings", "security", "queue", "board", "vulnerability"],
+    title: "Open findings",
+    icon: <ShieldAlertIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/findings" });
     },
   });
 

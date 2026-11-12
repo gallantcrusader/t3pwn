@@ -36,6 +36,7 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { ProjectFindings } from "../findings/ProjectFindings";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
@@ -410,6 +411,9 @@ function ProjectOverviewContent(props: {
           );
         })}
       </SettingsSection>
+      {props.members.map((project) => (
+        <ProjectFindings key={`${project.environmentId}:${project.id}`} project={project} />
+      ))}
       <SettingsSection title="Danger">
         <SettingsActionRow
           icon="trash"

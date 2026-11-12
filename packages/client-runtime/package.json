@@ -203,6 +203,10 @@
       "types": "./src/state/filesystem.ts",
       "default": "./src/state/filesystem.ts"
     },
+    "./state/findings": {
+      "types": "./src/state/findings.ts",
+      "default": "./src/state/findings.ts"
+    },
     "./state/git": {
       "types": "./src/state/git.ts",
       "default": "./src/state/git.ts"

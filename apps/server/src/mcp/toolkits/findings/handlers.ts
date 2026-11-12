@@ -1,0 +1,51 @@
+import { OrchestratorMcpFailure, TurnId, type ProjectId } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Findings from "../../../findings/FindingsService.ts";
+import * as McpToolAccess from "../../McpToolAccess.ts";
+import { readCaller, resolveProjectId } from "../../threadAccess.ts";
+import { FindingsToolkit } from "./tools.ts";
+
+const target = Effect.fn("mcp.findingsTarget")(function* (projectId: ProjectId | undefined) {
+  const context = yield* readCaller();
+  const resolved = yield* resolveProjectId(context, projectId);
+  if (context.caller !== undefined && context.caller.projectId !== resolved)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "Use this thread's project for findings.",
+    });
+  return { projectId: resolved, caller: context.caller, service: yield* Findings.FindingsService };
+});
+
+export const layer = McpToolAccess.toLayer(FindingsToolkit, {
+  report_finding: McpToolAccess.writes(
+    (input) =>
+      Effect.gen(function* () {
+        const { projectId, caller, service } = yield* target(input.projectId);
+        return yield* service.create({
+          ...input,
+          projectId,
+          ...(caller !== undefined
+            ? {
+                threadId: caller.id,
+                ...(caller.activeRunId !== null ? { turnId: TurnId.make(caller.activeRunId) } : {}),
+              }
+            : {}),
+        });
+      }),
+    { linkedCallers: "allowed" },
+  ),
+  list_findings: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const { projectId, service } = yield* target(input.projectId);
+      return yield* service.list({ ...input, projectId });
+    }),
+  ),
+  update_finding_status: McpToolAccess.writes(
+    (input) =>
+      Effect.gen(function* () {
+        const { projectId, service } = yield* target(input.projectId);
+        return yield* service.updateStatus({ ...input, projectId });
+      }),
+    { linkedCallers: "allowed" },
+  ),
+});

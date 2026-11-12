@@ -553,6 +553,8 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "attachment-prepare":
     case "attachment-discard":
     case "attachment-send":
+    case "finding-report":
+    case "finding-status":
       return 0;
     case "other":
     case "update":

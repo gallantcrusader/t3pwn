@@ -65,6 +65,9 @@ export type T3McpToolSummaryAction =
   | "unwatch-pr"
   | "write-pr-guides"
   | "read-pr-guide"
+  | "finding-report"
+  | "finding-list"
+  | "finding-status"
   | "browser"
   | "device"
   | "html-preview"
@@ -372,6 +375,12 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_thread_send_attachments: tool(["Send", "Sending", "Sent", "attachments"], "attachment-send"),
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
+  report_finding: tool(["Report", "Reporting", "Reported", "a finding"], "finding-report"),
+  list_findings: tool(["List", "Listing", "Listed", "findings"], "finding-list"),
+  update_finding_status: tool(
+    ["Update", "Updating", "Updated", "a finding's status"],
+    "finding-status",
+  ),
 };
 
 export const T3_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(T3_MCP_TOOLS));

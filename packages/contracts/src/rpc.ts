@@ -80,6 +80,16 @@ import {
 } from "./acpRegistry.ts";
 import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
 import {
+  Finding,
+  FindingCreateInput,
+  FindingError,
+  FindingKey,
+  FindingListInput,
+  FindingListResult,
+  FindingSummary,
+  FindingUpdateStatusInput,
+} from "./finding.ts";
+import {
   AuthAccessStreamError,
   AuthAccessStreamEvent,
   EnvironmentAuthorizationError,
@@ -551,6 +561,11 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  findingsCreate: "findings.create",
+  findingsList: "findings.list",
+  findingsGet: "findings.get",
+  findingsUpdateStatus: "findings.updateStatus",
+  findingsDelete: "findings.delete",
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
@@ -2002,6 +2017,33 @@ const WsSubscribeServerLifecycleRpc = Rpc.make(WS_METHODS.subscribeServerLifecyc
   stream: true,
 });
 
+const findingRpcError = Schema.Union([FindingError, EnvironmentAuthorizationError]);
+const WsFindingsCreateRpc = Rpc.make(WS_METHODS.findingsCreate, {
+  payload: FindingCreateInput,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsListRpc = Rpc.make(WS_METHODS.findingsList, {
+  payload: FindingListInput,
+  success: FindingListResult,
+  error: findingRpcError,
+});
+const WsFindingsGetRpc = Rpc.make(WS_METHODS.findingsGet, {
+  payload: FindingKey,
+  success: Finding,
+  error: findingRpcError,
+});
+const WsFindingsUpdateStatusRpc = Rpc.make(WS_METHODS.findingsUpdateStatus, {
+  payload: FindingUpdateStatusInput,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsDeleteRpc = Rpc.make(WS_METHODS.findingsDelete, {
+  payload: FindingKey,
+  success: Schema.Void,
+  error: findingRpcError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2151,6 +2193,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerSignalProcessRpc,
+  WsFindingsCreateRpc,
+  WsFindingsListRpc,
+  WsFindingsGetRpc,
+  WsFindingsUpdateStatusRpc,
+  WsFindingsDeleteRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
