@@ -273,3 +273,84 @@ On mobile, use **Settings → Source control** to change selected environment de
 T3 Code only pulls when it can fast-forward and the checkout has no changed files, untracked files,
 or local commits. It skips checkouts on another branch or without an upstream. If a checkout has
 local work, resolve it yourself before automatic pulls can resume.
+
+## Engagement scope
+
+An engagement scope lists the targets agents are authorized to test from one checkout. Set it in
+**Settings → Projects → Engagement scope**, one target per line:
+
+| Rule                            | Matches                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `app.example.com`               | That host on any port and path. Not its subdomains.                        |
+| `*.example.com`                 | Every subdomain. Not `example.com` itself.                                 |
+| `192.0.2.0/24`, `2001:db8::/32` | Literal addresses in the range. Names are never resolved.                  |
+| `https://example.com/api`       | That scheme, host, and port, under that path: `/api/v1` but not `/apikey`. |
+| `/srv/repo`                     | Files under that directory on the environment, after resolving symlinks.   |
+
+Notes are free text for constraints such as testing windows. Saving an empty list authorizes
+nothing; **Remove scope** turns checks off. Changing a scope needs permission to change the
+environment's settings. The thread header shows the active scope, and mobile shows it read-only in
+the thread and in project settings.
+
+Keep rules narrow. A host rule beside a URL rule allows the whole host, and `localhost` is a
+target like any other: add it if agents should test a local server.
+
+### What is enforced
+
+Every agent is told the scope on each turn and can call `check_scope` and `get_scope`. Agents
+cannot change a scope.
+
+With Claude, T3 Code also refuses a tool call before it runs, in every permission mode, when it
+names an out-of-scope destination:
+
+- a `WebFetch` URL;
+- an HTTP(S) URL passed to a network client such as `curl`, `wget`, `httpie`, `ffuf`, `sqlmap`, or
+  `nuclei`, or written in inline `python -c` or `node -e` code;
+- an IP address or CIDR range passed to `nmap`, `masscan`, `nc`, and similar tools.
+
+A URL that cannot be read literally, such as `https://$HOST/`, is refused too. Commands that only
+mention a URL, like a commit message, `git clone`, or a package install, are left alone.
+
+Codex, Cursor, Grok, OpenCode, Antigravity, and Kiro are not blocked: T3 Code has no reliable way to
+stop their tool calls, so they rely on the instructions and `check_scope`.
+
+The scope is not a sandbox for any provider. Destinations in variables, files, and scripts, bare
+host names, redirects, DNS results, and other MCP servers are not checked. Use a network boundary
+outside T3 Code when an engagement needs a hard limit.
+
+## Binary analysis with 0verse
+
+[0verse](https://github.com/0sec-labs/0) is 0's binary-analysis toolkit, built on Ghidra. T3 Code
+does not bundle or install it. **Settings → Projects → Binary analysis** reports whether the
+environment has what 0verse needs: a Java runtime, the Ghidra headless launcher, the 0verse
+command, and the 0verse MCP module. It looks at `PATH`, `JAVA_HOME`, `GHIDRA_INSTALL_DIR` or
+`GHIDRA_HOME`, and the runtime file 0's setup writes (`~/.0/zeroverse-runtime.json`, or the path in
+`ZERO_0VERSE_RUNTIME_CONFIG`). A detected tool is not proof of a working decompiler.
+
+To set it up on the machine that runs your provider:
+
+1. Install a JDK and an official Ghidra release, and set `GHIDRA_INSTALL_DIR`.
+2. Clone [0](https://github.com/0sec-labs/0) and run `npm run setup:0verse` in it. It prints the
+   Python path it configured.
+3. Add 0verse to your provider's own MCP configuration. T3 Code has no MCP server settings of its
+   own, so this is done per provider. For Claude or Cursor, under `mcpServers`:
+
+   ```json
+   {
+     "0verse": {
+       "command": "/absolute/path/to/0/0verse/.venv/bin/python",
+       "args": ["-m", "zeroverse.mcp"],
+       "env": {
+         "GHIDRA_INSTALL_DIR": "/absolute/path/to/ghidra",
+         "JAVA_HOME": "/absolute/path/to/jdk"
+       }
+     }
+   }
+   ```
+
+   Codex takes the same command and arguments under `[mcp_servers.0verse]`.
+
+4. Start a new thread so the provider loads the server.
+
+Binary analysis can run the binary under test. Keep that inside an environment you are willing to
+lose.

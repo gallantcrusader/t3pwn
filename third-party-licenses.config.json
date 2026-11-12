@@ -1,6 +1,13 @@
 {
   "customNotices": [
     {
+      "name": "0 engagement scope",
+      "bundles": ["server"],
+      "license": "MIT",
+      "sourceUrl": "https://github.com/0sec-labs/0/tree/1e795d1",
+      "generatedNotices": [{ "licenseId": "MIT", "copyrights": ["Copyright (c) 2026 0 Labs"] }]
+    },
+    {
       "name": "opencode Office viewers",
       "bundles": ["web"],
       "license": "MIT",

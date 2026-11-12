@@ -1,3 +1,4 @@
+import { EngagementScopeIndicator } from "./EngagementScopeIndicator";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -393,6 +394,12 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {activeProject ? (
+        <EngagementScopeIndicator
+          environmentId={activeThreadEnvironmentId}
+          projectId={activeProject.id}
+        />
+      ) : null}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

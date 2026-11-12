@@ -1,3 +1,6 @@
+import { ScopeToolkit } from "./toolkits/scope/tools.ts";
+import * as ScopeHandlers from "./toolkits/scope/handlers.ts";
+import * as ScopeService from "../security/ScopeService.ts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1315,6 +1318,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
+  toolkitRegistration(ScopeToolkit, ScopeHandlers.layer).pipe(Layer.provide(ScopeService.layer)),
   layerPreviewToolkit,
   layerOrchestratorToolkit,
   layerThreadToolkit,

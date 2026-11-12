@@ -803,6 +803,95 @@ describe("ClaudeAdapterV2 device instructions", () => {
   });
 });
 
+describe("ClaudeAdapterV2 engagement scope hook", () => {
+  const scope = { allowedTargets: ["example.com"], notes: "Lab only" };
+  const run = (
+    readScope: () => Promise<typeof scope | null>,
+    event: { readonly tool_name: string; readonly tool_input: unknown } | "SubagentStart",
+  ) => {
+    const base = { session_id: "native", transcript_path: "/transcript.jsonl", cwd: "/workspace" };
+    return ClaudeAdapterV2.makeClaudeEngagementScopeHook(readScope)(
+      event === "SubagentStart"
+        ? { ...base, hook_event_name: event, agent_id: "agent-1", agent_type: "general-purpose" }
+        : { ...base, hook_event_name: "PreToolUse", tool_use_id: "tool-1", ...event },
+      undefined,
+      { signal: new AbortController().signal },
+    );
+  };
+  const decision = async (...args: Parameters<typeof run>) => {
+    const output = await run(...args);
+    return "hookSpecificOutput" in output &&
+      output.hookSpecificOutput?.hookEventName === "PreToolUse"
+      ? output.hookSpecificOutput.permissionDecision
+      : undefined;
+  };
+  const configured = () => Promise.resolve(scope);
+  const unreadable = () => Promise.reject(new Error("settings unreadable"));
+
+  it("installs on the shell and fetch tools only, and adds nothing without a scope hook", () => {
+    const options = (engagementScopeHook?: ClaudeSdk.HookCallback) =>
+      ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-thread-claude-scope",
+        resume: false,
+        cwd: "/workspace",
+        ...(engagementScopeHook === undefined ? {} : { engagementScopeHook }),
+      });
+    assert.isUndefined(options().hooks);
+    const hook = ClaudeAdapterV2.makeClaudeEngagementScopeHook(configured);
+    assert.deepEqual(options(hook).hooks, {
+      SubagentStart: [{ hooks: [hook] }],
+      PreToolUse: [{ matcher: "Bash|PowerShell|WebFetch", hooks: [hook] }],
+    });
+  });
+
+  it("denies explicit out-of-scope destinations and leaves every other call alone", async () => {
+    const calls: ReadonlyArray<readonly [string, unknown, "deny" | undefined]> = [
+      ["WebFetch", { url: "https://evil.test/" }, "deny"],
+      ["WebFetch", { url: "https://example.com/docs" }, undefined],
+      ["Bash", { command: "curl -s https://example.com && curl https://evil.test" }, "deny"],
+      ["Bash", { command: "curl -s https://example.com/health" }, undefined],
+      ["Bash", { command: 'git commit -m "see https://evil.test"' }, undefined],
+      ["Bash", { command: "git clone https://github.com/acme/app" }, undefined],
+      ["mcp__t3-code__link_pull_request", { url: "https://github.com/acme/app/pull/1" }, undefined],
+      ["Read", { file_path: "/workspace/a.ts" }, undefined],
+    ];
+    for (const [tool_name, tool_input, expected] of calls)
+      assert.strictEqual(
+        await decision(configured, { tool_name, tool_input }),
+        expected,
+        `${tool_name} ${JSON.stringify(tool_input)}`,
+      );
+    assert.isUndefined(
+      await decision(() => Promise.resolve(null), {
+        tool_name: "WebFetch",
+        tool_input: { url: "https://evil.test/" },
+      }),
+    );
+  });
+
+  it("refuses only network calls while the scope is unreadable", async () => {
+    assert.strictEqual(
+      await decision(unreadable, {
+        tool_name: "Bash",
+        tool_input: { command: "curl https://a.test" },
+      }),
+      "deny",
+    );
+    assert.deepEqual(
+      await run(unreadable, { tool_name: "Bash", tool_input: { command: "pnpm test" } }),
+      {},
+    );
+    assert.deepEqual(await run(unreadable, "SubagentStart"), {});
+  });
+
+  it("hands native subagents the scope", async () => {
+    const output = await run(configured, "SubagentStart");
+    assert.include(JSON.stringify(output), "example.com");
+    assert.deepEqual(await run(() => Promise.resolve(null), "SubagentStart"), {});
+  });
+});
+
 describe("ClaudeAdapterV2 context usage", () => {
   it("dates cache expiry from the request start, not the response end", () => {
     const usage = ClaudeAdapterV2.claudeProviderTurnTokenUsage(

@@ -1,3 +1,4 @@
+import { SCOPE_UNREADABLE_INSTRUCTIONS, scopeInstructions } from "../security/scopeMatching.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import {
@@ -179,6 +180,7 @@ export const layer: Layer.Layer<
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
+    const engagementSettings = yield* ServerSettings.ServerSettingsService;
     const projects = yield* ProjectService.ProjectService;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
@@ -1752,7 +1754,14 @@ export const layer: Layer.Layer<
             sideChatHandoff === undefined || compact || goalCommand
               ? ""
               : sideChatHandoff.summaryText;
-          const context = [delivery.context, sideChatContext, restartNote]
+          // The scope can change between turns, so every prompted turn carries the current one.
+          const scopeContext = yield* engagementSettings.getSettings.pipe(
+            Effect.map((settings) =>
+              scopeInstructions(settings.engagementScopes[projection.thread.projectId] ?? null),
+            ),
+            Effect.orElseSucceed(() => SCOPE_UNREADABLE_INSTRUCTIONS),
+          );
+          const context = [scopeContext, delivery.context, sideChatContext, restartNote]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

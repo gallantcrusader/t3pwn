@@ -1,3 +1,5 @@
+import * as ScopeService from "./security/ScopeService.ts";
+import * as BinaryAnalysis from "./security/BinaryAnalysis.ts";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -1433,6 +1435,8 @@ export const layerWsRpc = (
         | DocumentText.DocumentText
       >();
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
+      const engagementScope = yield* ScopeService.ScopeService;
+      const binaryAnalysis = yield* BinaryAnalysis.BinaryAnalysis;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -2943,6 +2947,8 @@ export const layerWsRpc = (
                 }),
             ),
           ),
+        [WS_METHODS.scopeUpdate]: (input) => engagementScope.update(input.projectId, input.scope),
+        [WS_METHODS.binaryAnalysisCapabilities]: () => binaryAnalysis.capabilities,
         [WS_METHODS.projectsReadFile]: (input) =>
           workspaceFileSystem.readFile(input).pipe(
             Effect.mapError(
@@ -3468,7 +3474,7 @@ export const layerWsRpc = (
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),
-  );
+  ).pipe(Layer.provide(ScopeService.layer), Layer.provide(BinaryAnalysis.layer));
 
 // Default socket-level Defect frames end every pending client request.
 export const WS_RPC_SERVER_OPTIONS = {
