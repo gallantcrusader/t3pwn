@@ -390,6 +390,7 @@ export function applyServerSettingsPatch(
   const patch = translateLegacyProjectOverridePatch(current, rawPatch);
   const selectionPatch = patch.textGenerationModelSelection;
   const {
+    engagementScopes,
     migrateModelPreferences,
     setModelFavorites,
     setModelsHidden,
@@ -541,6 +542,12 @@ export function applyServerSettingsPatch(
     ...(backgroundActivity === undefined && backgroundActivityPatch !== undefined
       ? { backgroundActivity: backgroundActivityPatch }
       : {}),
+    // A null patch entry removes that project's scope.
+    engagementScopes: Object.fromEntries(
+      Object.entries({ ...current.engagementScopes, ...engagementScopes }).filter(
+        ([, scope]) => scope !== null,
+      ),
+    ),
     ...(patch.providerInstances !== undefined
       ? { providerInstances: patch.providerInstances }
       : {}),

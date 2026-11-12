@@ -1,3 +1,4 @@
+import { EngagementScopeView } from "../threads/EngagementScopeView";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -374,6 +375,13 @@ function ProjectOverviewContent(props: {
         </SettingsSection>
       ) : null}
 
+      {props.members.map((member) => (
+        <EngagementScopeView
+          key={`${member.environmentId}:${member.id}`}
+          environmentId={member.environmentId}
+          projectId={member.id}
+        />
+      ))}
       <SettingsSection title="Checkouts">
         {props.members.map((member, index) => {
           const environment = props.environments.find(

@@ -1,3 +1,4 @@
+import { BinaryAnalysisSettings, EngagementScopeSettings } from "./EngagementScopeSettings";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
@@ -663,6 +664,29 @@ function ProjectDetail({
           ))}
         </Suspense>
         {checkoutChoices}
+        {group.memberProjects.map((member) => (
+          <EngagementScopeSettings
+            key={`${member.environmentId}:${member.id}`}
+            environmentId={member.environmentId}
+            projectId={member.id}
+            label={
+              group.memberProjects.length > 1
+                ? `Engagement scope · ${member.workspaceRoot}`
+                : "Engagement scope"
+            }
+          />
+        ))}
+        {Array.from(checkoutsByEnvironment, ([environmentId, members]) => (
+          <BinaryAnalysisSettings
+            key={environmentId}
+            environmentId={environmentId}
+            label={
+              checkoutsByEnvironment.size > 1
+                ? `Binary analysis · ${members[0]?.environmentLabel ?? "Environment"}`
+                : "Binary analysis"
+            }
+          />
+        ))}
         <SettingsSection title="Danger">
           <SettingsRow
             title={

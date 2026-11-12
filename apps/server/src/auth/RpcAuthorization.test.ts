@@ -94,6 +94,13 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("protects scope changes and environment capability reads", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.scopeUpdate)).toBe(AuthSettingsWriteScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.binaryAnalysisCapabilities)).toBe(
+      AuthOrchestrationReadScope,
+    );
+  });
+
   it("rejects unknown RPC method names", () => {
     for (const method of ["server.notRegistered", "toString", "constructor"]) {
       expect(() => requiredScopeForRpcMethod(method)).toThrow(

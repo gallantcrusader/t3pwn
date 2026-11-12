@@ -4,6 +4,11 @@ import {
   SecurityWorkflowTemplate,
   SecurityWorkflowError,
 } from "./securityWorkflow.ts";
+  EngagementScope,
+  EngagementScopeError,
+  ScopeUpdateInput,
+  BinaryAnalysisCapabilities,
+} from "./engagementScope.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -447,6 +452,8 @@ export const WS_METHODS = {
   securityWorkflowsStart: "securityWorkflows.start",
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
+  scopeUpdate: "scope.update",
+  binaryAnalysisCapabilities: "binaryAnalysis.capabilities",
   projectsReadFile: "projects.readFile",
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
@@ -1418,6 +1425,17 @@ const WsProjectsListIgnoredFilesRpc = Rpc.make(WS_METHODS.projectsListIgnoredFil
   error: Schema.Union([ProjectListEntriesError, EnvironmentAuthorizationError]),
 });
 
+const WsScopeUpdateRpc = Rpc.make(WS_METHODS.scopeUpdate, {
+  payload: ScopeUpdateInput,
+  success: Schema.NullOr(EngagementScope),
+  error: Schema.Union([EngagementScopeError, EnvironmentAuthorizationError]),
+});
+const WsBinaryAnalysisCapabilitiesRpc = Rpc.make(WS_METHODS.binaryAnalysisCapabilities, {
+  payload: Schema.Struct({}),
+  success: BinaryAnalysisCapabilities,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsProjectsReadFileRpc = Rpc.make(WS_METHODS.projectsReadFile, {
   payload: ProjectReadFileInput,
   success: ProjectReadFileResult,
@@ -2331,6 +2349,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeProjectClonesRpc,
   WsProjectsListEntriesRpc,
   WsProjectsListIgnoredFilesRpc,
+  WsScopeUpdateRpc,
+  WsBinaryAnalysisCapabilitiesRpc,
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,

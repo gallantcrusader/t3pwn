@@ -163,6 +163,7 @@ describe("command permissions", () => {
     { method: WS_METHODS.learningEdit, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.learningDelete, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.securitySkillsSet, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.scopeUpdate, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverRunStorageCleanup, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
   ])("requires the destination $scope grant for $method", ({ method, scope }) =>

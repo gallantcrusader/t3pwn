@@ -1,6 +1,9 @@
 import { SecurityWorkflowToolkit } from "./toolkits/securityWorkflows/tools.ts";
 import * as SecurityWorkflowHandlers from "./toolkits/securityWorkflows/handlers.ts";
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
+import { ScopeToolkit } from "./toolkits/scope/tools.ts";
+import * as ScopeHandlers from "./toolkits/scope/handlers.ts";
+import * as ScopeService from "../security/ScopeService.ts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1330,6 +1333,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 export const layerTools = Layer.mergeAll(
   toolkitRegistration(FindingsToolkit, FindingsHandlers.layer),
   toolkitRegistration(LearningToolkit, LearningHandlers.layer),
+  toolkitRegistration(ScopeToolkit, ScopeHandlers.layer).pipe(Layer.provide(ScopeService.layer)),
   layerPreviewToolkit,
   layerOrchestratorToolkit,
   layerThreadToolkit,
