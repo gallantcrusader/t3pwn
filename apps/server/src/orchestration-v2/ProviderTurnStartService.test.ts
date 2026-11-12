@@ -39,6 +39,7 @@ import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { layerRealGit } from "./ProviderTurnStartService.testkit.ts";
+import * as LearningService from "../learning/LearningService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -270,6 +271,7 @@ it.each([
 });
 
 function makeLocalCommandHarness(input: {
+  readonly securitySkills?: boolean;
   readonly text: string;
   readonly nativeGoals?: boolean;
   readonly goalDriver?: "opencode" | "antigravity";
@@ -946,6 +948,16 @@ function makeLocalCommandHarness(input: {
   );
   const layer = ProviderTurnStart.layer.pipe(
     Layer.provide(
+      Layer.mock(LearningService.LearningService)({
+        skills: () =>
+          Effect.succeed(
+            input.securitySkills
+              ? [{ id: "project-learning", name: "Learning", description: "Recall", enabled: true }]
+              : [],
+          ),
+      }),
+    ),
+    Layer.provide(
       Layer.mergeAll(
         Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({
           prepareProviderHandoff: (handoff) =>
@@ -1292,7 +1304,18 @@ effectIt.effect("recovers an abandoned failed turn before continuing its native 
 );
 
 effectIt.effect.each([
-  { contextRun: "current", runtimeMode: "full-access", context: "SIDE_CHAT_CONTEXT" },
+  {
+    contextRun: "current",
+    runtimeMode: "full-access",
+    context: "SIDE_CHAT_CONTEXT",
+    securitySkills: false,
+  },
+  {
+    contextRun: "current",
+    runtimeMode: "full-access",
+    context: "SIDE_CHAT_CONTEXT",
+    securitySkills: true,
+  },
   { contextRun: "failed", runtimeMode: "full-access", context: "SIDE_CHAT_CONTEXT" },
   { contextRun: "cancelled", runtimeMode: "full-access", context: "SIDE_CHAT_CONTEXT" },
   {
@@ -1310,10 +1333,11 @@ effectIt.effect.each([
   },
 ] as const)(
   "sends side chat context inline once, for the first turn that reaches the provider: %j",
-  ({ runtimeMode, context, ...sideChat }) =>
+  ({ runtimeMode, context, securitySkills, ...sideChat }) =>
     Effect.gen(function* () {
       const harness = makeLocalCommandHarness({
         text: "What is the main thread doing?",
+        securitySkills: securitySkills === true,
         sideChat,
       });
 
@@ -1322,9 +1346,17 @@ effectIt.effect.each([
       expect(harness.open).toHaveBeenCalledWith(
         expect.objectContaining({ runtimePolicy: expect.objectContaining({ runtimeMode }) }),
       );
-      expect(harness.startTurn.mock.calls.map(([turn]) => turn.message.text)).toEqual([
-        withInlineContext(context, "What is the main thread doing?"),
-      ]);
+      const sent = harness.startTurn.mock.calls[0]?.[0].message.text;
+      if (securitySkills) {
+        expect(sent).toContain("t3_security_skills_load");
+        expect(sent).toContain("t3_learning_search");
+        expect(sent).toContain(context);
+        expect(sent).toContain("What is the main thread doing?");
+      } else {
+        expect(harness.startTurn.mock.calls.map(([turn]) => turn.message.text)).toEqual([
+          withInlineContext(context, "What is the main thread doing?"),
+        ]);
+      }
       expect(harness.projection().contextHandoffs).toMatchObject([
         {
           id: "side-chat-context",

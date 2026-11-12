@@ -53,6 +53,8 @@ import {
 import { deliverContextHandoffs, withInlineContext } from "./ContextHandoffDelivery.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as LearningService from "../learning/LearningService.ts";
+import { securitySkillInstructions } from "../learning/skillInstructions.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import {
@@ -180,6 +182,7 @@ export const layer: Layer.Layer<
     const path = yield* Path.Path;
     const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
     const projects = yield* ProjectService.ProjectService;
+    const learning = yield* Effect.serviceOption(LearningService.LearningService);
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -1752,7 +1755,20 @@ export const layer: Layer.Layer<
             sideChatHandoff === undefined || compact || goalCommand
               ? ""
               : sideChatHandoff.summaryText;
-          const context = [delivery.context, sideChatContext, restartNote]
+          const securityContext =
+            !compact && !goalCommand && Option.isSome(learning)
+              ? securitySkillInstructions(
+                  yield* learning.value.skills(projection.thread.projectId).pipe(
+                    Effect.catchTags({
+                      LearningError: (cause) =>
+                        Effect.logWarning("Could not read project security skill settings.", {
+                          cause,
+                        }).pipe(Effect.as([])),
+                    }),
+                  ),
+                )
+              : "";
+          const context = [delivery.context, sideChatContext, restartNote, securityContext]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

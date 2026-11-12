@@ -33,6 +33,18 @@ import {
   ChatGptHandoffInput,
   ChatGptHandoffState,
 } from "./providerSetup.ts";
+import {
+  LearningError,
+  LearningLesson,
+  LearningSearchInput,
+  LearningSearchResult,
+  LearningRecordInput,
+  LearningEditInput,
+  LearningDeleteInput,
+  SecuritySkillsInput,
+  SecuritySkillSummary,
+  SecuritySkillSetInput,
+} from "./learning.ts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -433,6 +445,13 @@ export const WS_METHODS = {
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
+  learningSearch: "learning.search",
+  learningRecord: "learning.record",
+  learningEdit: "learning.edit",
+  learningDelete: "learning.delete",
+  securitySkillsList: "securitySkills.list",
+  securitySkillsSet: "securitySkills.set",
+  securitySkillsLoad: "securitySkills.load",
   projectsCreateNew: "projects.createNew",
   projectsCreateFromThread: "projects.createFromThread",
 
@@ -1415,6 +1434,41 @@ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const learningRpcError = Schema.Union([LearningError, EnvironmentAuthorizationError]);
+const WsLearningSearchRpc = Rpc.make(WS_METHODS.learningSearch, {
+  payload: LearningSearchInput,
+  success: LearningSearchResult,
+  error: learningRpcError,
+});
+const WsLearningRecordRpc = Rpc.make(WS_METHODS.learningRecord, {
+  payload: LearningRecordInput,
+  success: LearningLesson,
+  error: learningRpcError,
+});
+const WsLearningEditRpc = Rpc.make(WS_METHODS.learningEdit, {
+  payload: LearningEditInput,
+  success: LearningLesson,
+  error: learningRpcError,
+});
+const WsLearningDeleteRpc = Rpc.make(WS_METHODS.learningDelete, {
+  payload: LearningDeleteInput,
+  error: learningRpcError,
+});
+const WsSecuritySkillsListRpc = Rpc.make(WS_METHODS.securitySkillsList, {
+  payload: SecuritySkillsInput,
+  success: Schema.Array(SecuritySkillSummary),
+  error: learningRpcError,
+});
+const WsSecuritySkillsSetRpc = Rpc.make(WS_METHODS.securitySkillsSet, {
+  payload: SecuritySkillSetInput,
+  error: learningRpcError,
+});
+const WsSecuritySkillsLoadRpc = Rpc.make(WS_METHODS.securitySkillsLoad, {
+  payload: Schema.Struct({ projectId: SecuritySkillsInput.fields.projectId, id: Schema.String }),
+  success: Schema.Struct({ content: Schema.String }),
+  error: learningRpcError,
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -2263,6 +2317,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
+  WsLearningSearchRpc,
+  WsLearningRecordRpc,
+  WsLearningEditRpc,
+  WsLearningDeleteRpc,
+  WsSecuritySkillsListRpc,
+  WsSecuritySkillsSetRpc,
+  WsSecuritySkillsLoadRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,
   WsProjectsWriteFileRpc,

@@ -229,6 +229,14 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
 
 export const SETTINGS_SEARCH_ITEMS = [
   {
+    id: "project-learning",
+    title: "Learning memory and security skills",
+    to: "/settings/projects",
+    targetId: "project-learning",
+    searchTerms: ["lessons", "security", "skills", "memory", "learning"],
+    scope: "project",
+  },
+  {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
     title: "Keep worktrees with local changes",
