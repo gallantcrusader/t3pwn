@@ -16,7 +16,7 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -421,8 +421,10 @@ function ProjectOverviewContent(props: {
         })}
       </SettingsSection>
       {props.members.map((project) => (
-        <ProjectFindings key={`${project.environmentId}:${project.id}`} project={project} />
-        <ProjectLearningSection key={`${project.environmentId}:${project.id}`} project={project} />
+        <Fragment key={`${project.environmentId}:${project.id}`}>
+          <ProjectFindings project={project} />
+          <ProjectLearningSection project={project} />
+        </Fragment>
       ))}
       <SettingsSection title="Danger">
         <SettingsActionRow

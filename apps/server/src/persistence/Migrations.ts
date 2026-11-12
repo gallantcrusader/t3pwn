@@ -92,7 +92,6 @@ import Migration0086 from "./Migrations/086_ProjectFindings.ts";
 import Migration0087 from "./Migrations/087_ProjectLearning.ts";
 import Migration0088 from "./Migrations/088_ScheduledTaskSecurityWorkflow.ts";
 
-
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
   [2, "OrchestrationCommandReceipts", Migration0002],

@@ -288,6 +288,7 @@ when their originating thread is removed.
 
 On mobile, **Settings → Projects** shows a read-only findings list for the selected project’s
 connected checkouts. Review statuses and evidence on web or desktop.
+
 ## Security skills and learning memory
 
 Choose a project in **Settings → Projects** to browse its saved lessons and built-in security
@@ -300,6 +301,7 @@ project. Agents discover and load enabled skills when relevant, and search lesso
 saved lessons are not automatically added to every prompt. Skills and lessons belong to the
 selected project on its environment, including when you connect remotely. Mobile provides a
 read-only, searchable lesson list in the project's settings.
+
 ## Engagement scope
 
 An engagement scope lists the targets agents are authorized to test from one checkout. Set it in

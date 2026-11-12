@@ -1777,7 +1777,13 @@ export const layer: Layer.Layer<
             ),
             Effect.orElseSucceed(() => SCOPE_UNREADABLE_INSTRUCTIONS),
           );
-          const context = [scopeContext, delivery.context, sideChatContext, restartNote, securityContext]
+          const context = [
+            scopeContext,
+            delivery.context,
+            sideChatContext,
+            restartNote,
+            securityContext,
+          ]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
