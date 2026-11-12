@@ -1,3 +1,6 @@
+import { SecurityWorkflowToolkit } from "./toolkits/securityWorkflows/tools.ts";
+import * as SecurityWorkflowHandlers from "./toolkits/securityWorkflows/handlers.ts";
+import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -916,6 +919,7 @@ const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
   "t3_thread_send_attachments",
   "schedule_task",
   "run_scheduled_task_now",
+  "run_security_workflow",
 ]);
 
 /** Tool actions that hand work over with only a `{ sequence }` result; the input names the thread. */
@@ -1256,6 +1260,11 @@ const layerEnvironmentToolkit = toolkitRegistration(
   EnvironmentHandlers.layer,
 ).pipe(Layer.provide(ThreadCommandExecutor.layer));
 
+const layerSecurityWorkflows = toolkitRegistration(
+  SecurityWorkflowToolkit,
+  SecurityWorkflowHandlers.layer,
+).pipe(Layer.provide(SecurityWorkflows.layer));
+
 export const layerProjectRegistration = toolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
 export const layerAttachmentToolkit = toolkitRegistration(
@@ -1320,6 +1329,7 @@ export const layerTools = Layer.mergeAll(
   layerThreadToolkit,
   layerAttachmentToolkit,
   layerProjectRegistration,
+  layerSecurityWorkflows,
   layerEnvironmentToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,

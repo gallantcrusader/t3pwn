@@ -566,6 +566,10 @@
     "./provider-instance-ids": {
       "types": "./src/providerInstanceIds.ts",
       "default": "./src/providerInstanceIds.ts"
+    },
+    "./state/securityWorkflows": {
+      "types": "./src/state/securityWorkflows.ts",
+      "default": "./src/state/securityWorkflows.ts"
     }
   },
   "scripts": {

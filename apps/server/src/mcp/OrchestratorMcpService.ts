@@ -2045,9 +2045,12 @@ const make = Effect.gen(function* () {
       const projectId = yield* resolveProjectTarget(parent, input.projectId);
       yield* assertLiveCallerForOtherProject(scope, parent, projectId);
       const project = yield* requireProject(projectId);
+      // A workflow run is always a new thread, so its schedule never binds by default.
       const bindToCurrentThread =
         input.bindToCurrentThread ??
-        (parent !== undefined && parent.thread.projectId === projectId);
+        (input.securityWorkflow === undefined &&
+          parent !== undefined &&
+          parent.thread.projectId === projectId);
       if (bindToCurrentThread && (parent === undefined || parent.thread.projectId !== projectId)) {
         return yield* failure(
           "invalid_request",
@@ -2064,6 +2067,9 @@ const make = Effect.gen(function* () {
       const upsertInput: ScheduledTaskUpsertInput = {
         title,
         prompt: input.prompt,
+        ...(input.securityWorkflow === undefined
+          ? {}
+          : { securityWorkflow: input.securityWorkflow }),
         enabled: input.enabled ?? true,
         schedule: input.schedule,
         projectId,

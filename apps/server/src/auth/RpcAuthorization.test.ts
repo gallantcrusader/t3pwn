@@ -45,6 +45,15 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("lets a read-only session list security workflow templates but not start a run", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.securityWorkflowsList)).toBe(
+      AuthOrchestrationReadScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.securityWorkflowsStart)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+  });
+
   it("keeps triage, which seeds an agent that reads logs and the database, behind operate scope", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.serverPrepareTriage)).toBe(
       AuthOrchestrationOperateScope,

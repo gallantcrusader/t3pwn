@@ -1,3 +1,4 @@
+import { SecurityWorkflowSelection } from "./securityWorkflow.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
@@ -694,6 +695,12 @@ export const OrchestratorMcpScheduleTaskInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   projectId: OrchestratorMcpProjectTarget,
   prompt: OrchestratorMcpPrompt,
+  securityWorkflow: Schema.optional(
+    SecurityWorkflowSelection.annotate({
+      description:
+        "Each run starts this template (`list_security_workflows`) in a new thread; `prompt` is replaced.",
+    }),
+  ),
   schedule: OrchestratorMcpSchedule,
   title: Schema.optional(OrchestratorMcpTitle),
   enabled: Schema.optional(Schema.Boolean.annotate({ description: "Default true." })),
