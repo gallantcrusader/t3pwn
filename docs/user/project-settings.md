@@ -273,3 +273,16 @@ On mobile, use **Settings → Source control** to change selected environment de
 T3 Code only pulls when it can fast-forward and the checkout has no changed files, untracked files,
 or local commits. It skips checkouts on another branch or without an upstream. If a checkout has
 local work, resolve it yourself before automatic pulls can resume.
+
+## Security skills and learning memory
+
+Choose a project in **Settings → Projects** to browse its saved lessons and built-in security
+skills. Search lessons by text or source file, edit their text, or delete lessons that no longer
+apply. Select a source reference to open its file at the cited line in the thread's file preview.
+References describe code at the time of the lesson; verify them against the current source.
+
+Security skills are disabled by default. Enable the methodologies you want agents to use for this
+project. Agents discover and load enabled skills when relevant, and search lessons on demand;
+saved lessons are not automatically added to every prompt. Skills and lessons belong to the
+selected project on its environment, including when you connect remotely. Mobile provides a
+read-only, searchable lesson list in the project's settings.

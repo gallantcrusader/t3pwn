@@ -217,6 +217,7 @@ import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
+import * as LearningService from "./learning/LearningService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
@@ -1435,6 +1436,7 @@ export const layerWsRpc = (
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
+      const learning = yield* LearningService.LearningService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const scratchThreadPromotion = yield* ScratchThreadPromotion.ScratchThreadPromotion;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -2865,6 +2867,13 @@ export const layerWsRpc = (
               (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
             ),
           ),
+        [WS_METHODS.learningSearch]: (input) => learning.search(input),
+        [WS_METHODS.learningRecord]: (input) => learning.record(input),
+        [WS_METHODS.learningEdit]: (input) => learning.edit(input),
+        [WS_METHODS.learningDelete]: (input) => learning.delete(input),
+        [WS_METHODS.securitySkillsList]: (input) => learning.skills(input.projectId),
+        [WS_METHODS.securitySkillsSet]: (input) => learning.setSkill(input),
+        [WS_METHODS.securitySkillsLoad]: (input) => learning.loadSkill(input),
         [WS_METHODS.projectsCreateNew]: (input) =>
           managedFolders
             .createNamedProject(input)

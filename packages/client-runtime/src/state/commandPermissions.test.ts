@@ -159,6 +159,10 @@ describe("command permissions", () => {
   );
 
   it.effect.each([
+    { method: WS_METHODS.learningRecord, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningEdit, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningDelete, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.securitySkillsSet, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.serverRunStorageCleanup, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
   ])("requires the destination $scope grant for $method", ({ method, scope }) =>
@@ -166,7 +170,10 @@ describe("command permissions", () => {
       Effect.gen(function* () {
         const registry = yield* setup;
         const command = createCommandPermissions(runtime, method);
-        registry.set(sessions(env), AsyncResult.success(grant(true)));
+        registry.set(
+          sessions(env),
+          AsyncResult.success({ ...grant(true), scopes: [], permissions: [] }),
+        );
         expect(registry.get(command.permissionAtom(env))).toBe(false);
         expect((yield* command.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
           "EnvironmentAuthorizationError",

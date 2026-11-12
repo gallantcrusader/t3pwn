@@ -61,6 +61,12 @@ import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 
+const ProjectLearningSettings = lazy(() =>
+  import("./ProjectLearningSettings").then((module) => ({
+    default: module.ProjectLearningSettings,
+  })),
+);
+
 const ProjectIconPickerDialog = lazy(() =>
   import("./ProjectIconPickerDialog").then((module) => ({
     default: module.ProjectIconPickerDialog,
@@ -651,6 +657,11 @@ function ProjectDetail({
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
         <ProjectActionsSettings />
+        <Suspense fallback={null}>
+          {group.memberProjects.map((member) => (
+            <ProjectLearningSettings key={member.physicalProjectKey} member={member} />
+          ))}
+        </Suspense>
         {checkoutChoices}
         <SettingsSection title="Danger">
           <SettingsRow

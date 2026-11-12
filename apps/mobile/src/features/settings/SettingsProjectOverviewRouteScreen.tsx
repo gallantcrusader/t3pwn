@@ -35,6 +35,7 @@ import {
 } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { ProjectLearningSection } from "./components/ProjectLearningSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -410,6 +411,9 @@ function ProjectOverviewContent(props: {
           );
         })}
       </SettingsSection>
+      {props.members.map((project) => (
+        <ProjectLearningSection key={`${project.environmentId}:${project.id}`} project={project} />
+      ))}
       <SettingsSection title="Danger">
         <SettingsActionRow
           icon="trash"
