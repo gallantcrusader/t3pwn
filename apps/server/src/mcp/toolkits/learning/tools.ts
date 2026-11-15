@@ -7,7 +7,7 @@ import {
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as LearningService from "../../../learning/LearningService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -34,7 +34,8 @@ export const LearningToolkit = Toolkit.make(
     success: LearningSearchResult,
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.Destructive, false),
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("t3_learning_record", {
     ...shared,
     description:
@@ -44,7 +45,9 @@ export const LearningToolkit = Toolkit.make(
       sources: LearningRecordInput.fields.sources,
     }),
     success: LearningLesson,
-  }).annotate(Tool.Destructive, false),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("t3_security_skills_list", {
     ...shared,
     description:
@@ -52,7 +55,8 @@ export const LearningToolkit = Toolkit.make(
     success: Schema.Array(SecuritySkillSummary),
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.Destructive, false),
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("t3_security_skills_load", {
     ...shared,
     description:
@@ -61,5 +65,6 @@ export const LearningToolkit = Toolkit.make(
     success: Schema.Struct({ content: Schema.String }),
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.Destructive, false),
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
 );

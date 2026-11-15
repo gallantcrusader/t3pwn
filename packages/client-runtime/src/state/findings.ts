@@ -10,14 +10,12 @@ export function createFindingsQueries<R, E>(runtime: Atom.AtomRuntime<Environmen
       tag: WS_METHODS.findingsList,
       staleTimeMs: 0,
       idleTtlMs: 60_000,
-      revalidateOnRemount: true,
     }),
     detail: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:findings:detail",
       tag: WS_METHODS.findingsGet,
       staleTimeMs: 0,
       idleTtlMs: 60_000,
-      revalidateOnRemount: true,
     }),
   };
 }
