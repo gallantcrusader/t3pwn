@@ -282,6 +282,9 @@ function ensureProviderInstanceMutationAllowed(
 
 type ScopeEdit = { readonly projectId: ProjectId; readonly changedBy: string };
 
+// History lives in settings.json, which is rewritten on every settings change, so it stays bounded.
+export const SCOPE_AUDIT_LIMIT = 100;
+
 function appendScopeAudit(
   audit: ScopeAudit,
   projectId: ProjectId,
@@ -301,7 +304,7 @@ function appendScopeAudit(
         before: previous?.after ?? null,
         after,
       },
-      ...entries,
+      ...entries.slice(0, SCOPE_AUDIT_LIMIT - 1),
     ],
   };
 }

@@ -256,6 +256,36 @@ it.effect("pages newest first with an exclusive revision cursor that survives ne
   }).pipe(Effect.provide(layer)),
 );
 
+it.effect("keeps the newest revisions once history reaches its limit", () =>
+  Effect.gen(function* () {
+    const service = yield* ScopeService.ScopeService;
+    const edits = ServerSettings.SCOPE_AUDIT_LIMIT + 2;
+    for (let baseRevision = 0; baseRevision < edits; baseRevision++) {
+      yield* service.update(
+        {
+          projectId: project,
+          baseRevision,
+          scope: { allowedTargets: [], notes: String(baseRevision) },
+        },
+        desktop,
+      );
+    }
+    const revisions: Array<number> = [];
+    let beforeRevision: number | undefined;
+    do {
+      const page = yield* service.history({
+        projectId: project,
+        ...(beforeRevision === undefined ? {} : { beforeRevision }),
+      });
+      revisions.push(...page.entries.map((entry) => entry.revision));
+      beforeRevision = page.nextBeforeRevision ?? undefined;
+    } while (beforeRevision !== undefined);
+    expect(revisions).toHaveLength(ServerSettings.SCOPE_AUDIT_LIMIT);
+    expect(revisions[0]).toBe(edits);
+    expect(revisions.at(-1)).toBe(edits - ServerSettings.SCOPE_AUDIT_LIMIT + 1);
+  }).pipe(Effect.provide(layer)),
+);
+
 it.effect("imports a legacy settings scope once as revision 1 with an unknown author", () =>
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
