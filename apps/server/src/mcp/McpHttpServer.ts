@@ -125,6 +125,8 @@ import {
 } from "./toolkits/device/tools.ts";
 import * as FindingsHandlers from "./toolkits/findings/handlers.ts";
 import { FindingsToolkit } from "./toolkits/findings/tools.ts";
+import * as SwarmHandlers from "./toolkits/swarm/handlers.ts";
+import { SwarmToolkit } from "./toolkits/swarm/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
@@ -1621,6 +1623,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
   toolkitRegistration(FindingsToolkit, FindingsHandlers.layer),
+  toolkitRegistration(SwarmToolkit, SwarmHandlers.layer),
   toolkitRegistration(LearningToolkit, LearningHandlers.layer),
   toolkitRegistration(ScopeToolkit, ScopeHandlers.layer).pipe(Layer.provide(ScopeService.layer)),
   layerPreviewToolkit,
