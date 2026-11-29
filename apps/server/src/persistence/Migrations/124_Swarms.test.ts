@@ -24,7 +24,7 @@ it.effect(
       const sql = yield* SqlClient.SqlClient;
       yield* sql`PRAGMA foreign_keys = ON`;
       yield* runMigrations({ toMigrationInclusive: 123 });
-      expect(yield* runMigrations()).toEqual([[124, "Swarms"]]);
+      expect(yield* runMigrations()).toContainEqual([124, "Swarms"]);
       yield* seed;
       for (const refused of [
         sql`UPDATE swarms SET status = 'paused' WHERE id = 'swarm'`,

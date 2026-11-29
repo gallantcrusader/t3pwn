@@ -66,6 +66,13 @@ import {
   LearningRecordInput,
   LearningEditInput,
   LearningDeleteInput,
+  LearningSettings,
+  LearningSettingsInput,
+  LearningSettingsSetInput,
+  LearningSuggestionApproveInput,
+  LearningSuggestionTargetInput,
+  LearningSuggestionsListInput,
+  LearningSuggestionsListResult,
   SecuritySkillsInput,
   SecuritySkillSummary,
   SecuritySkillSetInput,
@@ -559,6 +566,12 @@ export const WS_METHODS = {
   learningRecord: "learning.record",
   learningEdit: "learning.edit",
   learningDelete: "learning.delete",
+  learningSuggestionsList: "learning.suggestions.list",
+  learningSuggestionsApprove: "learning.suggestions.approve",
+  learningSuggestionsDiscard: "learning.suggestions.discard",
+  learningSuggestionsRestore: "learning.suggestions.restore",
+  learningSettingsGet: "learning.settings.get",
+  learningSettingsSet: "learning.settings.set",
   securitySkillsList: "securitySkills.list",
   securitySkillsSet: "securitySkills.set",
   securitySkillsLoad: "securitySkills.load",
@@ -1817,6 +1830,33 @@ const WsLearningDeleteRpc = Rpc.make(WS_METHODS.learningDelete, {
   payload: LearningDeleteInput,
   error: learningRpcError,
 });
+const WsLearningSuggestionsListRpc = Rpc.make(WS_METHODS.learningSuggestionsList, {
+  payload: LearningSuggestionsListInput,
+  success: LearningSuggestionsListResult,
+  error: learningRpcError,
+});
+const WsLearningSuggestionsApproveRpc = Rpc.make(WS_METHODS.learningSuggestionsApprove, {
+  payload: LearningSuggestionApproveInput,
+  success: LearningLesson,
+  error: learningRpcError,
+});
+const WsLearningSuggestionsDiscardRpc = Rpc.make(WS_METHODS.learningSuggestionsDiscard, {
+  payload: LearningSuggestionTargetInput,
+  error: learningRpcError,
+});
+const WsLearningSuggestionsRestoreRpc = Rpc.make(WS_METHODS.learningSuggestionsRestore, {
+  payload: LearningSuggestionTargetInput,
+  error: learningRpcError,
+});
+const WsLearningSettingsGetRpc = Rpc.make(WS_METHODS.learningSettingsGet, {
+  payload: LearningSettingsInput,
+  success: LearningSettings,
+  error: learningRpcError,
+});
+const WsLearningSettingsSetRpc = Rpc.make(WS_METHODS.learningSettingsSet, {
+  payload: LearningSettingsSetInput,
+  error: learningRpcError,
+});
 const WsSecuritySkillsListRpc = Rpc.make(WS_METHODS.securitySkillsList, {
   payload: SecuritySkillsInput,
   success: Schema.Array(SecuritySkillSummary),
@@ -2872,6 +2912,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsLearningRecordRpc,
   WsLearningEditRpc,
   WsLearningDeleteRpc,
+  WsLearningSuggestionsListRpc,
+  WsLearningSuggestionsApproveRpc,
+  WsLearningSuggestionsDiscardRpc,
+  WsLearningSuggestionsRestoreRpc,
+  WsLearningSettingsGetRpc,
+  WsLearningSettingsSetRpc,
   WsSecuritySkillsListRpc,
   WsSecuritySkillsSetRpc,
   WsSecuritySkillsLoadRpc,

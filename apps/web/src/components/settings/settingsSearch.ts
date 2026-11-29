@@ -258,7 +258,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Learning memory and security skills"),
     to: "/settings/projects",
     targetId: "project-learning",
-    searchTerms: ["lessons", "security", "skills", "memory", "learning"],
+    searchTerms: ["lessons", "suggestions", "security", "skills", "memory", "learning"],
     scope: "project",
   },
   {

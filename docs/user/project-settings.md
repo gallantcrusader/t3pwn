@@ -98,6 +98,26 @@ saved lessons are not automatically added to every prompt. Skills and lessons be
 selected project on its environment, including when you connect remotely. Mobile provides a
 read-only, searchable lesson list in the project's settings.
 
+### Suggested lessons
+
+Agents save a lesson only when they decide to. To catch the rest, turn on **Suggest lessons after
+turns** for the project. It is off by default. When a turn that used tools finishes, the
+[text generation model](./text-generation.md) reads that turn's messages and the files it touched,
+and proposes up to three lessons with source references. This uses one text generation request per
+turn.
+
+Suggestions wait under **Suggested lessons** until you review them. Agents cannot see or approve
+them.
+
+- **Approve** saves the suggestion as a lesson. **Edit** first to change its wording.
+- **Discard** removes it from the list. The ten most recent discards stay under **Recently
+  discarded**, where **Restore** brings one back. A discarded suggestion is not proposed again
+  while it is listed there.
+
+A project holds at most 50 unreviewed suggestions; turns stop adding more until you review some.
+On mobile you can approve, discard and restore suggestions. Turn the setting on or off on web or
+desktop.
+
 ## Engagement scope
 
 An engagement scope lists the targets agents are authorized to test from one checkout. Set it in

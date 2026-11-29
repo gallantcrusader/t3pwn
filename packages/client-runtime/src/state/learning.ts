@@ -21,6 +21,32 @@ export function createLearningEnvironmentAtoms<R, E>(
       label: "security-skills:load",
       tag: WS_METHODS.securitySkillsLoad,
     }),
+    suggestions: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "learning:suggestions",
+      tag: WS_METHODS.learningSuggestionsList,
+      staleTimeMs: 5000,
+    }),
+    settings: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "learning:settings",
+      tag: WS_METHODS.learningSettingsGet,
+      staleTimeMs: 5000,
+    }),
+    approveSuggestion: createEnvironmentRpcCommand(runtime, {
+      label: "learning:suggestions:approve",
+      tag: WS_METHODS.learningSuggestionsApprove,
+    }),
+    discardSuggestion: createEnvironmentRpcCommand(runtime, {
+      label: "learning:suggestions:discard",
+      tag: WS_METHODS.learningSuggestionsDiscard,
+    }),
+    restoreSuggestion: createEnvironmentRpcCommand(runtime, {
+      label: "learning:suggestions:restore",
+      tag: WS_METHODS.learningSuggestionsRestore,
+    }),
+    setSettings: createEnvironmentRpcCommand(runtime, {
+      label: "learning:settings:set",
+      tag: WS_METHODS.learningSettingsSet,
+    }),
     edit: createEnvironmentRpcCommand(runtime, {
       label: "learning:edit",
       tag: WS_METHODS.learningEdit,

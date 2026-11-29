@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadTitlePrompt } from "./textGenerationPrompts.ts";
+import { buildLessonSuggestionsPrompt, buildThreadTitlePrompt } from "./textGenerationPrompts.ts";
 import { normalizeCliError } from "./textGenerationUtils.ts";
 
 describe("normalizeCliError", () => {
@@ -33,5 +33,18 @@ describe("buildThreadTitlePrompt", () => {
     expect(buildThreadTitlePrompt({ message: "Fix login", instructions: " " }).prompt).toContain(
       "3-8 words, fewer than 40 characters.",
     );
+  });
+});
+
+describe("buildLessonSuggestionsPrompt", () => {
+  it("bounds what one settled turn can send to the model", () => {
+    const { prompt } = buildLessonSuggestionsPrompt({
+      conversation: "c".repeat(100_000),
+      touchedFiles: "f".repeat(100_000),
+      knownLessons: "k".repeat(100_000),
+      maxSuggestions: 3,
+    });
+    expect(prompt.length).toBeLessThan(21_000);
+    expect(prompt).toContain("At most 3 lessons");
   });
 });

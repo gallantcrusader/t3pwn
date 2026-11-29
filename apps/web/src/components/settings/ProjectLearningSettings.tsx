@@ -1,7 +1,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createLearningEnvironmentAtoms } from "@t3tools/client-runtime/state/learning";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { LearningLesson } from "@t3tools/contracts";
+import type { LearningLesson, LearningSuggestion, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, Var } from "gt-react";
@@ -10,6 +10,7 @@ import { connectionAtomRuntime } from "../../connection/runtime";
 import type { SidebarProjectGroupMember } from "../../sidebarProjectGrouping";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRightPanelStore } from "../../rightPanelStore";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
@@ -36,6 +37,281 @@ function SkillContent({ member, id }: { member: SidebarProjectGroupMember; id: s
   );
 }
 
+function SourceLinks({
+  member,
+  threadId,
+  sources,
+}: {
+  member: SidebarProjectGroupMember;
+  threadId: ThreadId;
+  sources: LearningLesson["sources"];
+}) {
+  const navigate = useNavigate();
+  return (
+    <div className="flex flex-wrap gap-2">
+      {sources.map((source) => (
+        <Button
+          key={`${source.file}:${source.startLine}:${source.endLine}`}
+          variant="link"
+          size="xs"
+          onClick={() => {
+            useRightPanelStore
+              .getState()
+              .openFile(
+                scopeThreadRef(member.environmentId, threadId),
+                `${member.workspaceRoot.replace(/[\\/]$/, "")}/${source.file}`,
+                source.startLine,
+              );
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: { environmentId: member.environmentId, threadId },
+            });
+          }}
+        >
+          {source.file}:{source.startLine}–{source.endLine}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function SuggestionRow({
+  member,
+  suggestion,
+  onChange,
+}: {
+  member: SidebarProjectGroupMember;
+  suggestion: LearningSuggestion;
+  onChange: () => void;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(suggestion.text);
+  const [busy, setBusy] = useState(false);
+  const approve = useAtomCommand(learning.approveSuggestion);
+  const discard = useAtomCommand(learning.discardSuggestion);
+  const restore = useAtomCommand(learning.restoreSuggestion);
+  const mayReview = useAtomValue(learning.approveSuggestion.permissionAtom(member.environmentId));
+  const target = { projectId: member.id, id: suggestion.id };
+  const run = async (action: Promise<{ readonly _tag: string }>) => {
+    setBusy(true);
+    const result = await action;
+    setBusy(false);
+    if (result._tag === "Success") onChange();
+  };
+  return (
+    <article className="space-y-2 rounded-md border p-3">
+      {editing ? (
+        <Textarea
+          aria-label={gt("Lesson text")}
+          value={text}
+          maxLength={8000}
+          onChange={(event) => setText(event.target.value)}
+        />
+      ) : (
+        <p className="whitespace-pre-wrap text-sm">{suggestion.text}</p>
+      )}
+      <SourceLinks member={member} threadId={suggestion.threadId} sources={suggestion.sources} />
+      <div className="flex flex-wrap gap-2">
+        {suggestion.status === "discarded" ? (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={!mayReview || busy}
+            onClick={() => run(restore({ environmentId: member.environmentId, input: target }))}
+          >
+            <T>Restore</T>
+          </Button>
+        ) : (
+          <>
+            <Button
+              size="xs"
+              disabled={!mayReview || busy || (editing && !text.trim())}
+              onClick={() =>
+                run(
+                  approve({
+                    environmentId: member.environmentId,
+                    input: editing ? { ...target, text: text.trim() } : target,
+                  }),
+                )
+              }
+            >
+              <T>Approve</T>
+            </Button>
+            {editing ? (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(false);
+                  setText(suggestion.text);
+                }}
+              >
+                <T>Cancel</T>
+              </Button>
+            ) : (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!mayReview || busy}
+                onClick={() => setEditing(true)}
+              >
+                <T>Edit</T>
+              </Button>
+            )}
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={!mayReview || busy}
+              onClick={() => run(discard({ environmentId: member.environmentId, input: target }))}
+            >
+              <T>Discard</T>
+            </Button>
+          </>
+        )}
+        <Button
+          size="xs"
+          variant="link"
+          onClick={() =>
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: { environmentId: member.environmentId, threadId: suggestion.threadId },
+            })
+          }
+        >
+          <T>Open source thread</T>
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+function SuggestedLessons({
+  member,
+  onApprove,
+}: {
+  member: SidebarProjectGroupMember;
+  onApprove: () => void;
+}) {
+  const gt = useGT();
+  const [beforeId, setBeforeId] = useState<string | undefined>();
+  const [pendingToggle, setPendingToggle] = useState(false);
+  const settingsTarget = { environmentId: member.environmentId, input: { projectId: member.id } };
+  const settingsResult = useAtomValue(learning.settings(settingsTarget));
+  const refreshSettings = useAtomRefresh(learning.settings(settingsTarget));
+  const setSettings = useAtomCommand(learning.setSettings);
+  const maySetSettings = useAtomValue(learning.setSettings.permissionAtom(member.environmentId));
+  const pendingTarget = {
+    environmentId: member.environmentId,
+    input: { projectId: member.id, ...(beforeId ? { beforeId } : {}), limit: 10 },
+  };
+  const pendingResult = useAtomValue(learning.suggestions(pendingTarget));
+  const refreshPending = useAtomRefresh(learning.suggestions(pendingTarget));
+  const discardedTarget = {
+    environmentId: member.environmentId,
+    input: { projectId: member.id, status: "discarded" as const, limit: 10 },
+  };
+  const discardedResult = useAtomValue(learning.suggestions(discardedTarget));
+  const refreshDiscarded = useAtomRefresh(learning.suggestions(discardedTarget));
+  const enabled = AsyncResult.getOrElse(settingsResult, () => null)?.suggestLessons ?? false;
+  const pending = AsyncResult.getOrElse(pendingResult, () => null);
+  const discarded = AsyncResult.getOrElse(discardedResult, () => null)?.suggestions ?? [];
+  const onChange = () => {
+    refreshPending();
+    refreshDiscarded();
+    onApprove();
+  };
+  return (
+    <>
+      <SettingsRow
+        title={gt("Suggest lessons after turns")}
+        description={gt(
+          "When a turn finishes, the text generation model proposes up to three lessons from it. Nothing is saved or shown to agents until you approve it.",
+        )}
+        control={
+          <Switch
+            aria-label={gt("Suggest lessons after turns")}
+            checked={enabled}
+            disabled={!maySetSettings || pendingToggle || settingsResult._tag !== "Success"}
+            onCheckedChange={async (suggestLessons) => {
+              setPendingToggle(true);
+              await setSettings({
+                environmentId: member.environmentId,
+                input: { projectId: member.id, suggestLessons },
+              });
+              setPendingToggle(false);
+              refreshSettings();
+            }}
+          />
+        }
+      />
+      {pendingResult._tag === "Failure" ? (
+        <p role="alert">
+          <T>Could not load suggested lessons. Reconnect to the environment and refresh.</T>
+        </p>
+      ) : pending !== null && (enabled || pending.pendingCount > 0 || discarded.length > 0) ? (
+        <>
+          <h3 className="flex items-center gap-2 text-sm font-medium">
+            <T>Suggested lessons</T>
+            {pending.pendingCount > 0 ? (
+              <Badge variant="info" aria-label={gt("Suggestions waiting for review")}>
+                {pending.pendingCount}
+              </Badge>
+            ) : null}
+          </h3>
+          {pending.suggestions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              <T>No suggestions are waiting for review.</T>
+            </p>
+          ) : (
+            pending.suggestions.map((suggestion) => (
+              <SuggestionRow
+                key={suggestion.id}
+                member={member}
+                suggestion={suggestion}
+                onChange={onChange}
+              />
+            ))
+          )}
+          <div className="flex gap-2">
+            {beforeId ? (
+              <Button size="xs" variant="outline" onClick={() => setBeforeId(undefined)}>
+                <T>First page</T>
+              </Button>
+            ) : null}
+            {pending.nextCursor ? (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => setBeforeId(pending.nextCursor ?? undefined)}
+              >
+                <T>Next page</T>
+              </Button>
+            ) : null}
+          </div>
+          {discarded.length > 0 ? (
+            <>
+              <h4 className="text-xs font-medium text-muted-foreground">
+                <T>Recently discarded</T>
+              </h4>
+              {discarded.map((suggestion) => (
+                <SuggestionRow
+                  key={suggestion.id}
+                  member={member}
+                  suggestion={suggestion}
+                  onChange={onChange}
+                />
+              ))}
+            </>
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function LessonRow({
   member,
   lesson,
@@ -46,7 +322,6 @@ function LessonRow({
   onChange: () => void;
 }) {
   const gt = useGT();
-  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(lesson.text);
   const [busy, setBusy] = useState(false);
@@ -73,31 +348,7 @@ function LessonRow({
           <Var>{lesson.threadId}</Var>
         </T>
       </p>
-      <div className="flex flex-wrap gap-2">
-        {lesson.sources.map((source) => (
-          <Button
-            key={`${source.file}:${source.startLine}:${source.endLine}`}
-            variant="link"
-            size="xs"
-            onClick={() => {
-              const threadRef = scopeThreadRef(member.environmentId, lesson.threadId);
-              useRightPanelStore
-                .getState()
-                .openFile(
-                  threadRef,
-                  `${member.workspaceRoot.replace(/[\\/]$/, "")}/${source.file}`,
-                  source.startLine,
-                );
-              void navigate({
-                to: "/$environmentId/$threadId",
-                params: { environmentId: member.environmentId, threadId: lesson.threadId },
-              });
-            }}
-          >
-            {source.file}:{source.startLine}–{source.endLine}
-          </Button>
-        ))}
-      </div>
+      <SourceLinks member={member} threadId={lesson.threadId} sources={lesson.sources} />
       <div className="flex gap-2">
         {editing ? (
           <>
@@ -207,6 +458,7 @@ export function ProjectLearningSettings({ member }: { member: SidebarProjectGrou
           needed; cited code may have changed.
         </T>
       </p>
+      <SuggestedLessons member={member} onApprove={refresh} />
       <form
         className="flex gap-2"
         onSubmit={(event) => {
