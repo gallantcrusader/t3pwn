@@ -27,6 +27,8 @@ export type {
   BranchNameGenerationResult,
   CommitMessageGenerationInput,
   CommitMessageGenerationResult,
+  LessonSuggestionsGenerationInput,
+  LessonSuggestionsGenerationResult,
   PrContentGenerationInput,
   PrContentGenerationResult,
   ReviewGuideGenerationInput,
@@ -47,6 +49,7 @@ type TextGenerationOp =
   | "generateBranchName"
   | "generateThreadTitle"
   | "generateReviewGuide"
+  | "generateLessonSuggestions"
   | "generateTranscriptionPostProcessing";
 
 const resolveInstance = (
@@ -217,6 +220,17 @@ export const make = Effect.gen(function* () {
           service.generateTranscriptionPostProcessing({ ...input, modelSelection }),
       );
     }),
+    generateLessonSuggestions: Effect.fn("TextGeneration.generateLessonSuggestions")(
+      function (input) {
+        return generate(
+          "generateLessonSuggestions",
+          input.modelSelection,
+          input.projectId,
+          (service, modelSelection) =>
+            service.generateLessonSuggestions({ ...input, modelSelection }),
+        );
+      },
+    ),
     generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function (input) {
       return generate(
         "generateThreadTitle",
