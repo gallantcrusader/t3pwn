@@ -83,6 +83,8 @@ export const SwarmListInput = Schema.Struct({ projectId: ProjectId });
 export type SwarmListInput = typeof SwarmListInput.Type;
 export const SwarmListResult = Schema.Struct({ swarms: Schema.Array(SwarmSummary) });
 export type SwarmListResult = typeof SwarmListResult.Type;
+export const SwarmDeleteResult = Schema.Struct({ projectId: ProjectId });
+export type SwarmDeleteResult = typeof SwarmDeleteResult.Type;
 
 export const SwarmMemberInput = Schema.Struct({
   modelSelection: ModelSelection,
@@ -152,6 +154,7 @@ export const SwarmForumEvent = Schema.Union([
     status: SwarmStatus,
     updatedAt: IsoDateTime,
   }),
+  Schema.Struct({ type: Schema.Literal("deleted") }),
 ]);
 export type SwarmForumEvent = typeof SwarmForumEvent.Type;
 
@@ -160,6 +163,7 @@ export class SwarmError extends Schema.TaggedError<SwarmError>()("SwarmError", {
     "not-found",
     "not-a-member",
     "stopped",
+    "running",
     "invalid-members",
     "invalid-reply",
     "provider-unavailable",
@@ -178,6 +182,8 @@ export class SwarmError extends Schema.TaggedError<SwarmError>()("SwarmError", {
         return "This thread is not in a swarm.";
       case "stopped":
         return "This swarm is stopped. Posts resume when a person resumes it.";
+      case "running":
+        return "Stop the swarm before deleting it.";
       case "invalid-members":
         return `A swarm needs 1 to ${SWARM_MAX_MEMBERS} members with distinct handles.`;
       case "invalid-reply":
@@ -191,3 +197,5 @@ export class SwarmError extends Schema.TaggedError<SwarmError>()("SwarmError", {
     }
   }
 }
+
+export const isSwarmError = Schema.is(SwarmError);

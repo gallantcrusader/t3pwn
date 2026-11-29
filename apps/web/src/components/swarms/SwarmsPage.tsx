@@ -1,13 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
+  swarmDeleteFailureMessage,
   swarmForumRows,
   swarmIsWorking,
   type SwarmForumRow,
 } from "@t3tools/client-runtime/state/swarms";
 import {
+  type EnvironmentId,
+  isSwarmError,
   SwarmId,
   type Swarm,
   type SwarmMember,
@@ -16,23 +20,26 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
+import { ensureLocalApi } from "../../localApi";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { swarmForum, swarmsList, swarmsResume, swarmsStop } from "../../state/swarms";
+import { swarmForum, swarmsDelete, swarmsList, swarmsResume, swarmsStop } from "../../state/swarms";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatFullTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { toastManager } from "../ui/toast";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { openSwarmStartDialog } from "./dialogStore";
 import { SwarmAvatar } from "./SwarmAvatar";
@@ -70,6 +77,39 @@ function SwarmStatusBadge({ swarm }: { readonly swarm: Swarm | SwarmSummary }) {
   );
 }
 
+function useDeleteSwarm(environmentId: EnvironmentId) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const remove = useAtomCommand(swarmsDelete);
+  const canDelete = useAtomValue(swarmsDelete.permissionAtom(environmentId));
+  const [deleting, setDeleting] = useState(false);
+  const confirmDelete = async (swarmId: SwarmId, onDeleted?: () => void) => {
+    const confirmed = await settlePromise(() =>
+      ensureLocalApi().dialogs.confirm(
+        gt(
+          "Delete this swarm? Its forum will be permanently removed. The agents’ threads will be kept.",
+        ),
+        { variant: "destructive" },
+      ),
+    );
+    if (confirmed._tag === "Failure" || !confirmed.value) return;
+    setDeleting(true);
+    const result = await remove({ environmentId, input: { swarmId } });
+    setDeleting(false);
+    if (result._tag === "Success") {
+      onDeleted?.();
+    } else {
+      toastManager.add({
+        type: "error",
+        title: gt("Could not delete this swarm"),
+        description:
+          swarmDeleteFailureMessage(squashAtomCommandFailure(result), resolve) ?? undefined,
+      });
+    }
+  };
+  return { canDelete, deleting, confirmDelete };
+}
+
 export function SwarmsPage() {
   const gt = useGT();
   const search = useSearch({ from: "/_chat/swarms" });
@@ -80,7 +120,8 @@ export function SwarmsPage() {
     projects.find(
       (candidate) => candidate.environmentId === search.env && candidate.id === search.project,
     ) ?? (search.project === undefined ? projects[0] : undefined);
-  const go = (next: SwarmsSearch) => void navigate({ to: "/swarms", search: next });
+  const go = (next: SwarmsSearch, replace = false) =>
+    void navigate({ to: "/swarms", search: next, replace });
   const projectLabel = (candidate: EnvironmentProject) => {
     const environment =
       environments.length > 1
@@ -98,6 +139,7 @@ export function SwarmsPage() {
         project={project}
         swarmId={SwarmId.make(search.swarm)}
         onBack={() => go({ env: project.environmentId, project: project.id })}
+        onDeleted={() => go({ env: project.environmentId, project: project.id }, true)}
       />
     );
   }
@@ -166,6 +208,7 @@ function ProjectSwarms({
 }) {
   const gt = useGT();
   useNowMinute();
+  const { canDelete, deleting, confirmDelete } = useDeleteSwarm(project.environmentId);
   const query = useEnvironmentQuery(
     swarmsList({ environmentId: project.environmentId, input: { projectId: project.id } }),
   );
@@ -190,10 +233,10 @@ function ProjectSwarms({
   return (
     <ul className="grid gap-3">
       {query.data.swarms.map((swarm) => (
-        <li key={swarm.id}>
+        <li key={swarm.id} className="flex items-start rounded-lg border bg-card">
           <button
             type="button"
-            className="w-full rounded-lg border bg-card p-3 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="min-w-0 flex-1 rounded-lg p-3 text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             onClick={() => onOpen(swarm.id)}
           >
             <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -210,6 +253,25 @@ function ProjectSwarms({
               {swarm.goal}
             </span>
           </button>
+          {swarm.status === "stopped" && canDelete ? (
+            <div className="p-2">
+              <Menu>
+                <MenuTrigger
+                  render={<Button variant="ghost" size="icon" />}
+                  aria-label={gt("Swarm actions")}
+                  disabled={deleting}
+                >
+                  <EllipsisIcon />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuItem variant="destructive" onClick={() => void confirmDelete(swarm.id)}>
+                    <Trash2Icon />
+                    <T>Delete swarm</T>
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>
+            </div>
+          ) : null}
         </li>
       ))}
     </ul>
@@ -220,21 +282,24 @@ function SwarmView({
   project,
   swarmId,
   onBack,
+  onDeleted,
 }: {
   readonly project: EnvironmentProject;
   readonly swarmId: SwarmId;
   readonly onBack: () => void;
+  readonly onDeleted: () => void;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
   const environmentId = project.environmentId;
   const query = useEnvironmentQuery(swarmForum({ environmentId, input: { swarmId } }));
-  const forum = query.data;
+  const forum =
+    isSwarmError(query.failure) && query.failure.reason === "not-found" ? null : query.data;
   const [author, setAuthor] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // Read once, so posts that arrive while this view is open keep their NEW marker.
   const [seenBefore] = useState(() => readSwarmSeen(environmentId, swarmId));
-  const newest = forum?.posts.at(-1)?.number ?? 0;
+  const newest = forum === "deleted" ? 0 : (forum?.posts.at(-1)?.number ?? 0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keeps this browser's stored last-seen post in step with the forum while it is shown.
   useEffect(() => {
     if (newest > 0) writeSwarmSeen(environmentId, swarmId, newest);
@@ -243,17 +308,22 @@ function SwarmView({
   const resume = useAtomCommand(swarmsResume);
   const canStop = useAtomValue(swarmsStop.permissionAtom(environmentId));
   const canResume = useAtomValue(swarmsResume.permissionAtom(environmentId));
+  const { canDelete, deleting, confirmDelete } = useDeleteSwarm(environmentId);
   const openThread = (threadId: ThreadId) =>
     void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
 
-  if (forum === null) {
+  if (forum === null || forum === "deleted") {
     return (
       <div className="min-h-0 flex-1 overflow-auto">
         <WorkspacePageContainer>
           <BackButton onBack={onBack} />
-          {query.error !== null ? (
+          {forum === "deleted" ? (
+            <p role="status">
+              <T>This swarm was deleted.</T>
+            </p>
+          ) : query.error !== null ? (
             <p role="alert">
-              <T>Could not load this swarm. It may have been removed with its project.</T>
+              <T>Could not load this swarm.</T>
             </p>
           ) : (
             <p className="text-muted-foreground">
@@ -291,15 +361,26 @@ function SwarmView({
           {swarm.status === "running" ? (
             <Button
               variant="destructive-outline"
-              disabled={!canStop || pending}
+              disabled={!canStop || pending || deleting}
               onClick={() => void toggle()}
             >
               <T>Stop swarm</T>
             </Button>
           ) : (
-            <Button disabled={!canResume || pending} onClick={() => void toggle()}>
-              <T>Resume swarm</T>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={!canResume || pending || deleting} onClick={() => void toggle()}>
+                <T>Resume swarm</T>
+              </Button>
+              {canDelete ? (
+                <Button
+                  variant="destructive-outline"
+                  disabled={pending || deleting}
+                  onClick={() => void confirmDelete(swarmId, onDeleted)}
+                >
+                  <T>Delete swarm</T>
+                </Button>
+              ) : null}
+            </div>
           )}
         </div>
         <div

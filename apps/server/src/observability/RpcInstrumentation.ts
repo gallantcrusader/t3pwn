@@ -130,6 +130,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.swarmsGet]: "swarms",
   [WS_METHODS.swarmsStart]: "swarms",
   [WS_METHODS.swarmsStop]: "swarms",
+  [WS_METHODS.swarmsDelete]: "swarms",
   [WS_METHODS.swarmsResume]: "swarms",
   [WS_METHODS.swarmsForumSubscribe]: "swarms",
   [WS_METHODS.workflowsSubscribe]: "workflows",

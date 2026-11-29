@@ -1,14 +1,20 @@
 import {
+  isSwarmError,
   WS_METHODS,
   type Swarm,
   type SwarmForumEvent,
   type SwarmForumPost,
   type SwarmSummary,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import type { Atom } from "effect/reactivity";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { errorDisplayMessage } from "../errors/translatable.ts";
 import {
+  createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
@@ -19,6 +25,14 @@ export interface SwarmForumState {
   readonly posts: ReadonlyArray<SwarmForumPost>;
   /** The newest post when this client first opened the forum; later ones arrived while it watched. */
   readonly openedAt: number;
+}
+
+type SwarmForumResult = SwarmForumState | "deleted";
+
+export function swarmDeleteFailureMessage(error: unknown, resolve: MFunctionType = mFallback) {
+  return isSwarmError(error) && error.reason === "running"
+    ? resolve(msg("Stop the swarm before deleting it."))
+    : errorDisplayMessage(error, resolve);
 }
 
 export interface SwarmForumRow {
@@ -50,9 +64,10 @@ export const swarmIsWorking = (swarm: Pick<Swarm, "status" | "members"> | SwarmS
 
 /** A snapshot replaces what a client holds; every other event changes one thing in it. */
 export function applySwarmForumEvent(
-  state: SwarmForumState | undefined,
+  state: SwarmForumResult | undefined,
   event: SwarmForumEvent,
-): SwarmForumState | undefined {
+): SwarmForumResult | undefined {
+  if (state === "deleted" || event.type === "deleted") return "deleted";
   if (event.type === "snapshot") {
     return {
       swarm: event.swarm,
@@ -133,27 +148,35 @@ export function swarmForumRows(
   return rows;
 }
 
-export function createSwarmQueries<R, E>(runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>) {
+export function createSwarmState<R, E>(runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>) {
+  const list = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:swarms:list",
+    tag: WS_METHODS.swarmsList,
+    staleTimeMs: 0,
+    idleTtlMs: 60_000,
+  });
   return {
-    list: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:swarms:list",
-      tag: WS_METHODS.swarmsList,
-      staleTimeMs: 0,
-      idleTtlMs: 60_000,
-    }),
+    list,
     forum: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:swarms:forum",
       tag: WS_METHODS.swarmsForumSubscribe,
+      completeWhen: (state: SwarmForumResult) => state === "deleted",
       transform: (events) =>
         events.pipe(
           Stream.mapAccum(
-            (): SwarmForumState | undefined => undefined,
+            (): SwarmForumResult | undefined => undefined,
             (state, event) => {
               const next = applySwarmForumEvent(state, event);
               return [next, next === undefined || next === state ? [] : [next]] as const;
             },
           ),
         ),
+    }),
+    delete: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:swarms:delete",
+      tag: WS_METHODS.swarmsDelete,
+      onSuccess: ({ environmentId }, registry, { projectId }) =>
+        Effect.sync(() => registry.refresh(list({ environmentId, input: { projectId } }))),
     }),
   };
 }

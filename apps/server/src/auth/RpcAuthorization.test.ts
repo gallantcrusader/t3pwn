@@ -55,14 +55,19 @@ describe("RPC authorization scopes", () => {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
   });
 
-  it("lets a read-only session watch a swarm's forum but not start, stop or resume it", () => {
+  it("allows read-only sessions to watch a swarm and requires operate scope to change it", () => {
     for (const method of [
       WS_METHODS.swarmsList,
       WS_METHODS.swarmsGet,
       WS_METHODS.swarmsForumSubscribe,
     ])
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
-    for (const method of [WS_METHODS.swarmsStart, WS_METHODS.swarmsStop, WS_METHODS.swarmsResume])
+    for (const method of [
+      WS_METHODS.swarmsStart,
+      WS_METHODS.swarmsStop,
+      WS_METHODS.swarmsDelete,
+      WS_METHODS.swarmsResume,
+    ])
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
   });
 

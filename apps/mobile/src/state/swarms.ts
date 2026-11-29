@@ -1,11 +1,13 @@
 import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
-import { createSwarmQueries } from "@t3tools/client-runtime/state/swarms";
+import { createSwarmState } from "@t3tools/client-runtime/state/swarms";
 import { WS_METHODS } from "@t3tools/contracts";
 import { connectionAtomRuntime } from "../connection/runtime";
 
-const queries = createSwarmQueries(connectionAtomRuntime);
-export const swarmsList = queries.list;
-export const swarmForum = queries.forum;
+export const {
+  list: swarmsList,
+  forum: swarmForum,
+  delete: swarmsDelete,
+} = createSwarmState(connectionAtomRuntime);
 export const swarmsStop = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:swarms:stop",
   tag: WS_METHODS.swarmsStop,

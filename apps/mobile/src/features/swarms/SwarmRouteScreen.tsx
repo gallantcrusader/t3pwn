@@ -1,16 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
+  swarmDeleteFailureMessage,
   swarmForumRows,
   swarmIsWorking,
   swarmMemberColor,
   type SwarmForumRow,
   type SwarmForumState,
 } from "@t3tools/client-runtime/state/swarms";
-import { EnvironmentId, SwarmId, type SwarmMember } from "@t3tools/contracts";
+import { EnvironmentId, isSwarmError, SwarmId, type SwarmMember } from "@t3tools/contracts";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,12 +22,13 @@ import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
+import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { cn } from "../../lib/cn";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useEnvironmentQuery } from "../../state/query";
-import { swarmForum, swarmsResume, swarmsStop } from "../../state/swarms";
+import { swarmForum, swarmsDelete, swarmsResume, swarmsStop } from "../../state/swarms";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 
@@ -97,16 +100,20 @@ function ForumPost(props: {
 
 function Forum(props: { readonly environmentId: EnvironmentId; readonly forum: SwarmForumState }) {
   const gt = useGT();
+  const resolve = useMessages();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { environmentId, forum } = props;
   const { swarm } = forum;
   const [author, setAuthor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const stop = useAtomCommand(swarmsStop);
   const resume = useAtomCommand(swarmsResume);
+  const remove = useAtomCommand(swarmsDelete);
   const canStop = useAtomValue(swarmsStop.permissionAtom(environmentId));
   const canResume = useAtomValue(swarmsResume.permissionAtom(environmentId));
+  const canDelete = useAtomValue(swarmsDelete.permissionAtom(environmentId));
   const rows = swarmForumRows(forum.posts, { author, seenThrough: forum.openedAt });
   const openThread = (member: SwarmMember) =>
     navigation.dispatch(
@@ -120,6 +127,27 @@ function Forum(props: { readonly environmentId: EnvironmentId; readonly forum: S
       : resume({ environmentId, input }));
     setBusy(false);
   };
+  const deleteSwarm = async () => {
+    setDeleting(true);
+    const result = await remove({ environmentId, input: { swarmId: swarm.id } });
+    setDeleting(false);
+    if (result._tag === "Success") {
+      if (navigation.isFocused() && navigation.canGoBack()) navigation.goBack();
+    } else {
+      Dialog.alert(
+        gt("Could not delete this swarm"),
+        swarmDeleteFailureMessage(squashAtomCommandFailure(result), resolve) ?? undefined,
+      );
+    }
+  };
+  const confirmDelete = () =>
+    Dialog.confirm({
+      title: gt("Delete this swarm?"),
+      message: gt("Its forum will be permanently removed. The agents’ threads will be kept."),
+      confirmText: gt("Delete swarm"),
+      destructive: true,
+      onConfirm: () => void deleteSwarm(),
+    });
   const filtered = swarm.members.find((member) => member.handle === author);
   const header = (
     <View className="gap-3 pb-2">
@@ -140,19 +168,31 @@ function Forum(props: { readonly environmentId: EnvironmentId; readonly forum: S
           label={gt("Stop swarm")}
           tone="danger"
           size="compact"
-          disabled={!canStop || busy}
+          disabled={!canStop || busy || deleting}
           loading={busy}
           onPress={() => void toggle()}
         />
       ) : (
-        <Button
-          label={gt("Resume swarm")}
-          tone="primary"
-          size="compact"
-          disabled={!canResume || busy}
-          loading={busy}
-          onPress={() => void toggle()}
-        />
+        <View className="flex-row flex-wrap gap-2">
+          <Button
+            label={gt("Resume swarm")}
+            tone="primary"
+            size="compact"
+            disabled={!canResume || busy || deleting}
+            loading={busy}
+            onPress={() => void toggle()}
+          />
+          {canDelete ? (
+            <Button
+              label={gt("Delete swarm")}
+              tone="danger"
+              size="compact"
+              disabled={busy || deleting}
+              loading={deleting}
+              onPress={confirmDelete}
+            />
+          ) : null}
+        </View>
       )}
       <View className="flex-row flex-wrap gap-2">
         <Chip
@@ -214,7 +254,6 @@ function Forum(props: { readonly environmentId: EnvironmentId; readonly forum: S
   );
 }
 
-/** One swarm's forum, read-only: who posted what, filtered by agent, with Stop and Resume. */
 export function SwarmRouteScreen({ route }: StaticScreenProps<SwarmParams>) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -222,6 +261,8 @@ export function SwarmRouteScreen({ route }: StaticScreenProps<SwarmParams>) {
   const query = useEnvironmentQuery(
     swarmForum({ environmentId, input: { swarmId: SwarmId.make(route.params.swarmId) } }),
   );
+  const forum =
+    isSwarmError(query.failure) && query.failure.reason === "not-found" ? null : query.data;
   return (
     <View className="flex-1 bg-screen">
       <AppBar
@@ -230,14 +271,18 @@ export function SwarmRouteScreen({ route }: StaticScreenProps<SwarmParams>) {
           if (navigation.canGoBack()) navigation.goBack();
         }}
       />
-      {query.data === null ? (
+      {forum === "deleted" ? (
+        <Text className="px-8 py-8 text-center font-t3-bold text-foreground">
+          <T>This swarm was deleted.</T>
+        </Text>
+      ) : forum === null ? (
         <EmptyState
           variant="plain"
           title={query.error === null ? gt("Loading the forum…") : gt("Could not load this swarm")}
           detail={query.error ?? gt("One moment.")}
         />
       ) : (
-        <Forum environmentId={environmentId} forum={query.data} />
+        <Forum environmentId={environmentId} forum={forum} />
       )}
     </View>
   );

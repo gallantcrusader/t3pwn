@@ -1,5 +1,6 @@
 import {
   CommandId,
+  isSwarmError,
   MessageId,
   ModelSelection,
   RunId,
@@ -17,6 +18,7 @@ import {
   type OrchestrationV2CreationSource,
   type OrchestrationV2ThreadShell,
   type ProjectId,
+  type SwarmDeleteResult,
   type SwarmForumEvent,
   type SwarmForumReadInput,
   type SwarmForumReadResult,
@@ -53,6 +55,7 @@ export class SwarmService extends Context.Service<
     /** Each member is an ordinary thread tagged `swarm:<id>`; the brief is its first message. */
     readonly start: (input: StartInput) => Effect.Effect<Swarm, SwarmError>;
     readonly stop: (input: SwarmKey) => Effect.Effect<Swarm, SwarmError>;
+    readonly delete: (input: SwarmKey) => Effect.Effect<SwarmDeleteResult, SwarmError>;
     readonly resume: (
       input: SwarmKey & { readonly creationSource: OrchestrationV2CreationSource },
     ) => Effect.Effect<Swarm, SwarmError>;
@@ -71,7 +74,6 @@ export class SwarmService extends Context.Service<
   }
 >()("t3/swarms/SwarmService") {}
 
-const isSwarmError = Schema.is(SwarmError);
 const storageError = (cause: unknown) =>
   isSwarmError(cause) ? cause : new SwarmError({ reason: "storage", cause });
 const modelSelectionJson = Schema.fromJsonString(ModelSelection);
@@ -82,6 +84,8 @@ const decodePostInput = Schema.decodeEffect(SwarmForumPostInput);
 const decodePosts = Schema.decodeUnknownEffect(Schema.Array(SwarmForumPost));
 const decodeSwarm = Schema.decodeUnknownEffect(Swarm);
 const decodeSummaries = Schema.decodeUnknownEffect(Schema.Array(SwarmSummary));
+const memberLaunchCommandId = (commandId: CommandId, ordinal: number) =>
+  CommandId.make(`${commandId}:swarm:${ordinal}`);
 
 const MemberRow = Schema.Struct({
   swarmId: SwarmId,
@@ -167,8 +171,8 @@ const make = Effect.gen(function* () {
     readonly swarmId: SwarmId;
     readonly event: SwarmForumEvent;
   }>();
-  // One decision at a time, so two posts cannot both find a member without a pending wake.
-  const wakes = yield* Semaphore.make(1);
+  // Serialize wake decisions with lifecycle changes, including the thread commands they dispatch.
+  const operations = yield* Semaphore.make(1);
 
   const swarmColumns = sql`s.id, s.project_id AS "projectId", s.goal, s.status,
     s.created_at AS "createdAt", s.updated_at AS "updatedAt",
@@ -297,6 +301,11 @@ const make = Effect.gen(function* () {
       const projects =
         yield* sql`SELECT project_id FROM projection_projects WHERE project_id = ${input.projectId} AND deleted_at IS NULL`;
       if (projects.length === 0) return yield* new SwarmError({ reason: "not-found" });
+      // Member launch receipts outlive the swarm. A replay of a deleted start cannot reuse them.
+      const receipts = yield* sql`SELECT 1 FROM orchestration_v2_command_receipts
+        WHERE command_id = ${memberLaunchCommandId(input.commandId, 0)}
+          AND command_type = 'thread.create' AND status = 'accepted'`;
+      if (receipts.length !== 0) return yield* new SwarmError({ reason: "not-found" });
       yield* requireForumCapable(input.members);
       const id = SwarmId.make(yield* random.uuidV4());
       const createdAt = yield* now;
@@ -321,7 +330,7 @@ const make = Effect.gen(function* () {
     for (const member of roster) {
       yield* launch
         .launch({
-          commandId: CommandId.make(`${input.commandId}:swarm:${member.ordinal}`),
+          commandId: memberLaunchCommandId(input.commandId, member.ordinal),
           threadId: member.threadId,
           projectId: input.projectId,
           title: `${member.handle} · ${shortGoal(input.goal)}`,
@@ -385,82 +394,96 @@ const make = Effect.gen(function* () {
   const stop: SwarmService["Service"]["stop"] = Effect.fn("SwarmService.stop")(function* (input) {
     // Stopped first, so a post racing the stop is refused instead of waking a member again.
     const { members } = yield* setStatus(input.swarmId, "stopped");
-    yield* wakes.withPermits(1)(
-      Effect.forEach(
-        members,
-        (member) =>
-          Effect.gen(function* () {
-            if (member.wakeRunId !== null)
-              // Refused once the wake has started; the stop below ends that turn.
-              yield* threads
-                .dispatch({
-                  type: "queued-run.cancel",
-                  commandId: yield* commandId("drop-wake"),
-                  threadId: member.threadId,
-                  runId: member.wakeRunId,
-                })
-                .pipe(Effect.ignore);
-            // The thread's own Stop button dispatches this command.
-            yield* threads.dispatch({
-              type: "thread.stop",
-              commandId: yield* commandId("stop"),
-              threadId: member.threadId,
-              reason: "The swarm was stopped.",
-            });
-          }).pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("swarm.member-stop-failed", {
-                swarmId: input.swarmId,
-                handle: member.handle,
-                error,
-              }),
-            ),
+    yield* Effect.forEach(
+      members,
+      (member) =>
+        Effect.gen(function* () {
+          if (member.wakeRunId !== null)
+            // Refused once the wake has started; the stop below ends that turn.
+            yield* threads
+              .dispatch({
+                type: "queued-run.cancel",
+                commandId: yield* commandId("drop-wake"),
+                threadId: member.threadId,
+                runId: member.wakeRunId,
+              })
+              .pipe(Effect.ignore);
+          // The thread's own Stop button dispatches this command.
+          yield* threads.dispatch({
+            type: "thread.stop",
+            commandId: yield* commandId("stop"),
+            threadId: member.threadId,
+            reason: "The swarm was stopped.",
+          });
+        }).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("swarm.member-stop-failed", {
+              swarmId: input.swarmId,
+              handle: member.handle,
+              error,
+            }),
           ),
-        { concurrency: SWARM_MAX_MEMBERS, discard: true },
-      ).pipe(
-        Effect.andThen(
-          sql`UPDATE swarm_members SET wake_run_id = NULL WHERE swarm_id = ${input.swarmId}`,
         ),
-        Effect.mapError(storageError),
+      { concurrency: SWARM_MAX_MEMBERS, discard: true },
+    ).pipe(
+      Effect.andThen(
+        sql`UPDATE swarm_members SET wake_run_id = NULL WHERE swarm_id = ${input.swarmId}`,
       ),
+      Effect.mapError(storageError),
     );
     return yield* get(input);
-  });
+  }, operations.withPermit);
 
-  const resume: SwarmService["Service"]["resume"] = Effect.fn("SwarmService.resume")(
-    function* (input) {
-      const { projectId, members } = yield* setStatus(input.swarmId, "running");
-      yield* Effect.forEach(
-        members,
-        (member) =>
-          Effect.gen(function* () {
-            const id = yield* random.uuidV4();
-            // Sent as the person who resumed, which also releases the queue the stop held.
-            yield* threads.sendToThread({
-              projectId,
-              commandId: CommandId.make(`swarm:resume:${id}`),
-              threadId: member.threadId,
-              messageId: MessageId.make(`swarm:resume:${id}`),
-              text: "The swarm resumed. Call `forum_read`, then continue your part.",
-              attachments: [],
-              mode: "queue",
-              createdBy: "user",
-              creationSource: input.creationSource,
-            });
-          }).pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("swarm.member-resume-failed", {
-                swarmId: input.swarmId,
-                handle: member.handle,
-                error,
-              }),
-            ),
-          ),
-        { concurrency: SWARM_MAX_MEMBERS, discard: true },
-      );
-      return yield* get(input);
+  const remove = Effect.fn("SwarmService.delete")(
+    function* ({ swarmId }: SwarmKey) {
+      const deleted = yield* Effect.gen(function* () {
+        const [result] = yield* sql<SwarmDeleteResult>`DELETE FROM swarms
+          WHERE id = ${swarmId} AND status = 'stopped' RETURNING project_id AS "projectId"`;
+        if (result !== undefined) return result;
+        const rows = yield* sql`SELECT 1 FROM swarms WHERE id = ${swarmId}`;
+        return yield* new SwarmError({ reason: rows.length === 0 ? "not-found" : "running" });
+      }).pipe(sql.withTransaction, Effect.mapError(storageError));
+      yield* PubSub.publish(changes, { swarmId, event: { type: "deleted" } });
+      return deleted;
     },
+    Effect.uninterruptible,
+    operations.withPermit,
   );
+
+  const resume: SwarmService["Service"]["resume"] = Effect.fn("SwarmService.resume")(function* (
+    input,
+  ) {
+    const { projectId, members } = yield* setStatus(input.swarmId, "running");
+    yield* Effect.forEach(
+      members,
+      (member) =>
+        Effect.gen(function* () {
+          const id = yield* random.uuidV4();
+          // Sent as the person who resumed, which also releases the queue the stop held.
+          yield* threads.sendToThread({
+            projectId,
+            commandId: CommandId.make(`swarm:resume:${id}`),
+            threadId: member.threadId,
+            messageId: MessageId.make(`swarm:resume:${id}`),
+            text: "The swarm resumed. Call `forum_read`, then continue your part.",
+            attachments: [],
+            mode: "queue",
+            createdBy: "user",
+            creationSource: input.creationSource,
+          });
+        }).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("swarm.member-resume-failed", {
+              swarmId: input.swarmId,
+              handle: member.handle,
+              error,
+            }),
+          ),
+        ),
+      { concurrency: SWARM_MAX_MEMBERS, discard: true },
+    );
+    return yield* get(input);
+  }, operations.withPermit);
 
   const memberOfThread = Effect.fn("SwarmService.memberOfThread")(function* (threadId: ThreadId) {
     const rows = yield* sql`SELECT ${memberColumns}, s.status, s.project_id AS "projectId"
@@ -542,7 +565,7 @@ const make = Effect.gen(function* () {
       swarmId: author.swarmId,
       event: { type: "post", post: stored.post },
     });
-    yield* wakes.withPermits(1)(
+    yield* operations.withPermit(
       Effect.gen(function* () {
         const members = yield* membersOf(author.swarmId);
         const targets = wakeTargets({
@@ -653,12 +676,24 @@ const make = Effect.gen(function* () {
         );
         return Stream.concat(
           Stream.make({ type: "snapshot" as const, swarm, posts }),
-          Stream.merge(appended, memberChanges),
+          Stream.merge(appended, memberChanges).pipe(
+            Stream.takeUntil((event) => event.type === "deleted"),
+          ),
         );
       }),
     );
 
-  return SwarmService.of({ start, stop, resume, list, get, post, read, subscribeForum });
+  return SwarmService.of({
+    start,
+    stop,
+    delete: remove,
+    resume,
+    list,
+    get,
+    post,
+    read,
+    subscribeForum,
+  });
 });
 
 export const layer = Layer.effect(SwarmService, make);

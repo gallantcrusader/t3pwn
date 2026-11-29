@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -118,8 +119,9 @@ const harness = () => {
 };
 
 const setup = Effect.gen(function* () {
-  yield* runMigrations();
   const sql = yield* SqlClient.SqlClient;
+  yield* sql`PRAGMA foreign_keys = ON`;
+  yield* runMigrations();
   yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
     VALUES (${projectId}, 'App', '/acme/app', '[]', '2026-01-01', '2026-01-01')`;
   return yield* Swarms.SwarmService;
@@ -384,13 +386,66 @@ describe("SwarmService", () => {
     }).pipe(Effect.provide(layer));
   });
 
-  it.effect("streams a forum as one snapshot, then only what changed", () => {
+  it.effect("deletes a stopped swarm and its forum while preserving its member threads", () => {
+    const { dispatched, layer } = harness();
+    return Effect.gen(function* () {
+      const { swarms, swarm, ada, bo } = yield* started;
+      const sql = yield* SqlClient.SqlClient;
+      const input = { swarmId: swarm.id };
+      for (const member of swarm.members) {
+        yield* sql`INSERT INTO orchestration_v2_projection_threads
+          (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+            created_at, updated_at, payload_json)
+          VALUES (${member.threadId}, ${projectId}, ${member.handle}, 'codex', 'full-access', 'default',
+            '2026-01-01', '2026-01-01', '{}')`;
+      }
+      yield* sql`INSERT INTO orchestration_v2_command_receipts
+        (command_id, thread_id, command_type, accepted_at, result_sequence, status)
+        VALUES ('start-1:swarm:0', ${ada}, 'thread.create', '2026-01-01', 1, 'accepted')`;
+      yield* swarms.post(ada, { body: "Claiming the lexer." });
+      yield* swarms.post(ada, { body: "Done.", replyTo: 1 });
+
+      expect(yield* swarms.delete(input).pipe(Effect.flip)).toMatchObject({
+        reason: "running",
+        message: "Stop the swarm before deleting it.",
+      });
+      expect(yield* swarms.get(input)).toMatchObject({ status: "running", postCount: 2 });
+
+      yield* swarms.stop(input);
+      const beforeDelete = dispatched.length;
+      expect(yield* swarms.delete(input)).toEqual({ projectId });
+      expect(dispatched).toHaveLength(beforeDelete);
+      expect(yield* swarms.get(input).pipe(Effect.flip)).toMatchObject({ reason: "not-found" });
+      expect(yield* swarms.start(startInput).pipe(Effect.flip)).toMatchObject({
+        reason: "not-found",
+      });
+      expect(yield* swarms.list({ projectId })).toEqual({ swarms: [] });
+      expect(yield* sql`SELECT thread_id FROM swarm_members`).toEqual([]);
+      expect(yield* sql`SELECT number FROM swarm_forum_posts`).toEqual([]);
+      expect(
+        (yield* sql`SELECT thread_id FROM orchestration_v2_projection_threads WHERE deleted_at IS NULL`)
+          .map((row) => row.thread_id)
+          .toSorted(),
+      ).toEqual(swarm.members.map((member) => member.threadId).toSorted());
+      for (const error of [
+        yield* swarms.read(ada, {}).pipe(Effect.flip),
+        yield* swarms.post(bo, { body: "Still here?" }).pipe(Effect.flip),
+      ]) {
+        expect(error).toMatchObject({
+          reason: "not-a-member",
+          message: "This thread is not in a swarm.",
+        });
+      }
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("streams a forum as one snapshot, then only what changed until deletion", () => {
     const { shells, domainEvents, layer } = harness();
     return Effect.gen(function* () {
       const { swarms, swarm, ada, bo } = yield* started;
       yield* swarms.post(ada, { body: "Claiming the lexer." });
       const events = yield* Queue.unbounded<unknown>();
-      yield* swarms.subscribeForum({ swarmId: swarm.id }).pipe(
+      const subscription = yield* swarms.subscribeForum({ swarmId: swarm.id }).pipe(
         Stream.runForEach((event) => Queue.offer(events, event)),
         Effect.forkScoped,
       );
@@ -426,6 +481,9 @@ describe("SwarmService", () => {
 
       yield* swarms.stop({ swarmId: swarm.id });
       expect(yield* Queue.take(events)).toMatchObject({ type: "status", status: "stopped" });
+      yield* swarms.delete({ swarmId: swarm.id });
+      yield* Fiber.join(subscription);
+      expect(yield* Queue.clear(events)).toEqual([{ type: "deleted" }]);
       expect(
         yield* swarms
           .subscribeForum({ swarmId: "missing" as typeof swarm.id })

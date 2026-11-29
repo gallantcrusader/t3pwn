@@ -250,6 +250,7 @@ describe("command permissions", () => {
     WS_METHODS.findingsDelete,
     WS_METHODS.swarmsStart,
     WS_METHODS.swarmsStop,
+    WS_METHODS.swarmsDelete,
     WS_METHODS.swarmsResume,
     WS_METHODS.scheduledTasksDelete,
     ORCHESTRATION_V2_WS_METHODS.stopWorkflow,

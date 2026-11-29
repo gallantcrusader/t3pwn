@@ -135,6 +135,7 @@ import {
 } from "./finding.ts";
 import {
   Swarm,
+  SwarmDeleteResult,
   SwarmError,
   SwarmForumEvent,
   SwarmKey,
@@ -728,6 +729,7 @@ export const WS_METHODS = {
   swarmsGet: "swarms.get",
   swarmsStart: "swarms.start",
   swarmsStop: "swarms.stop",
+  swarmsDelete: "swarms.delete",
   swarmsResume: "swarms.resume",
   swarmsForumSubscribe: "swarms.forumSubscribe",
   workflowsSubscribe: "workflows.subscribe",
@@ -2806,6 +2808,11 @@ export const WsRpcGroup = RpcGroup.make(
     error: swarmRpcError,
   }),
   Rpc.make(WS_METHODS.swarmsStop, { payload: SwarmKey, success: Swarm, error: swarmRpcError }),
+  Rpc.make(WS_METHODS.swarmsDelete, {
+    payload: SwarmKey,
+    success: SwarmDeleteResult,
+    error: swarmRpcError,
+  }),
   Rpc.make(WS_METHODS.swarmsResume, {
     payload: SwarmResumeInput,
     success: Swarm,

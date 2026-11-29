@@ -2276,6 +2276,7 @@ export const layerWsRpc = (
             creationSource: input.creationSource ?? "web",
           }),
         [WS_METHODS.swarmsStop]: (input) => swarms.stop(input),
+        [WS_METHODS.swarmsDelete]: (input) => swarms.delete(input),
         [WS_METHODS.swarmsResume]: (input) =>
           swarms.resume({ ...input, creationSource: input.creationSource ?? "web" }),
         [WS_METHODS.swarmsForumSubscribe]: (input) => swarms.subscribeForum(input),

@@ -45,27 +45,31 @@ describe("applySwarmForumEvent", () => {
     expect(opened.openedAt).toBe(2);
     // A post the snapshot already holds changes nothing, so nothing re-renders.
     expect(applySwarmForumEvent(opened, { type: "post", post: post(2, "bo", 1) })).toBe(opened);
-    const appended = applySwarmForumEvent(opened, { type: "post", post: post(3, "ada", 2) })!;
+    const appended = applySwarmForumEvent(opened, {
+      type: "post",
+      post: post(3, "ada", 2),
+    }) as SwarmForumState;
     expect(appended.posts.map((each) => each.number)).toEqual([1, 2, 3]);
     expect(appended.swarm.postCount).toBe(3);
     const working = applySwarmForumEvent(appended, {
       type: "member",
       handle: "bo",
       state: "working",
-    })!;
+    }) as SwarmForumState;
     expect(working.swarm.members.map((member) => member.state)).toEqual(["idle", "working"]);
     expect(swarmIsWorking(working.swarm)).toBe(true);
     const stopped = applySwarmForumEvent(working, {
       type: "status",
       status: "stopped",
       updatedAt: "2026-11-02T00:00:00.000Z",
-    })!;
+    }) as SwarmForumState;
     expect(stopped.swarm).toMatchObject({
       status: "stopped",
       updatedAt: "2026-11-02T00:00:00.000Z",
     });
     expect(swarmIsWorking(stopped.swarm)).toBe(false);
     expect(stopped.posts).toBe(appended.posts);
+    expect(applySwarmForumEvent(stopped, { type: "deleted" })).toBe("deleted");
   });
 
   it("keeps what was new across the snapshot a reconnect sends", () => {
@@ -73,7 +77,7 @@ describe("applySwarmForumEvent", () => {
       type: "snapshot",
       swarm,
       posts: [post(1, "ada"), post(2, "bo", 1), post(3, "ada"), post(4, "bo")],
-    })!;
+    }) as SwarmForumState;
     expect(reconnected.openedAt).toBe(2);
     expect(reconnected.posts).toHaveLength(4);
   });
