@@ -4326,8 +4326,10 @@
   "445f39cb8938d2a8": "Available after the first message",
   "8245b10a0b796312": "This action needs a saved thread.",
   "6e77208b9fd783df": "Could not pull",
+  "9422ad692db2fd40": "Revision {revision} · Last changed by {author} on {time}",
   "ee3faf4c3d1b7fe6": "No targets authorized",
   "72d44537aca78e3d": "Edit in web or desktop project Settings.",
+  "4bbf6fd3c79c77f2": "Engagement scope removed",
   "91cce09f8afd8db8": [
     "Engagement scope: ",
     {

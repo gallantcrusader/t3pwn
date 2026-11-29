@@ -12,7 +12,20 @@ export function projectEngagementScope(
   settings: ServerSettings | null | undefined,
   projectId: ProjectId | null,
 ) {
-  return projectId === null ? null : (settings?.engagementScopes[projectId] ?? null);
+  const scopes = settings?.engagementScopes;
+  return projectId !== null && scopes !== undefined && Object.hasOwn(scopes, projectId)
+    ? (scopes[projectId] ?? null)
+    : null;
+}
+
+export function projectScopeRevision(
+  settings: ServerSettings | null | undefined,
+  projectId: ProjectId,
+) {
+  const revisions = settings?.engagementScopeRevisions;
+  return revisions !== undefined && Object.hasOwn(revisions, projectId)
+    ? (revisions[projectId] ?? null)
+    : null;
 }
 
 export function createEngagementScopeEnvironmentAtoms<R, E>(
@@ -22,6 +35,14 @@ export function createEngagementScopeEnvironmentAtoms<R, E>(
     update: createEnvironmentRpcCommand(runtime, {
       label: "engagement-scope:update",
       tag: WS_METHODS.scopeUpdate,
+    }),
+    restore: createEnvironmentRpcCommand(runtime, {
+      label: "engagement-scope:restore",
+      tag: WS_METHODS.scopeRestore,
+    }),
+    history: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "engagement-scope:history",
+      tag: WS_METHODS.scopeHistory,
     }),
     binaryCapabilities: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "binary-analysis:capabilities",

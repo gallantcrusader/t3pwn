@@ -112,8 +112,16 @@ An engagement scope lists the targets agents are authorized to test from one che
 | `/srv/repo`                     | Files under that directory on the environment, after resolving symlinks.   |
 
 Notes are free text for constraints such as testing windows. Saving an empty list authorizes
-nothing; **Remove scope** turns checks off. Changing a scope needs permission to change the
-environment's settings. The thread header shows the active scope, and mobile shows it read-only in
+nothing. **Remove scope** turns checks off and records the removal in **Scope history**. Each
+revision shows who changed it, when, and which targets or notes changed. The first revision of an
+imported scope shows the import time and an unknown author.
+
+If someone changes the scope while you edit it, Settings shows the latest revision and keeps your
+draft. Choose **Reapply my edits**, review the combined scope, then save it. **Restore** saves the
+selected revision's targets and notes as a new revision. To change or restore a scope, you need
+permission to change the environment's settings.
+
+The thread header shows the active scope. Mobile shows the current revision, author, and time in
 the thread and in project settings.
 
 Keep rules narrow. A host rule beside a URL rule allows the whole host, and `localhost` is a

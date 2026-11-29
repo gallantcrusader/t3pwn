@@ -2054,6 +2054,13 @@ export const layerWsRpc = (
         return yield* mutateProjectWithClone(projectService, projectCloneTracker, mutation);
       });
 
+      const currentSessionLabel = serverAuth.listClientSessions(currentSessionId).pipe(
+        Effect.map((sessions) =>
+          EnvironmentAuth.clientSessionLabel(sessions.find((session) => session.current)?.client),
+        ),
+        Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
+      );
+
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -2454,13 +2461,7 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsAbout]: (input) =>
           workflows.about(input).pipe(Effect.mapError(toWorkflowRequestError)),
         [WS_METHODS.workflowsAnswer]: (input) =>
-          serverAuth.listClientSessions(currentSessionId).pipe(
-            Effect.map((sessions) =>
-              EnvironmentAuth.clientSessionLabel(
-                sessions.find((session) => session.current)?.client,
-              ),
-            ),
-            Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
+          currentSessionLabel.pipe(
             // The label names it to others; the session tells its own client the answer is its own.
             Effect.map((label) => ({ label, sessionId: currentSessionId })),
             Effect.flatMap((answeredBy) =>
@@ -3213,7 +3214,13 @@ export const layerWsRpc = (
                 }),
             ),
           ),
-        [WS_METHODS.scopeUpdate]: (input) => engagementScope.update(input.projectId, input.scope),
+        [WS_METHODS.scopeUpdate]: (input) =>
+          currentSessionLabel.pipe(Effect.flatMap((label) => engagementScope.update(input, label))),
+        [WS_METHODS.scopeRestore]: (input) =>
+          currentSessionLabel.pipe(
+            Effect.flatMap((label) => engagementScope.restore(input, label)),
+          ),
+        [WS_METHODS.scopeHistory]: (input) => engagementScope.history(input),
         [WS_METHODS.binaryAnalysisCapabilities]: () => binaryAnalysis.capabilities,
         [WS_METHODS.projectsReadFile]: (input) =>
           workspaceFileSystem.readFile(input).pipe(

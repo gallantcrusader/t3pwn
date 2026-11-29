@@ -4319,8 +4319,10 @@
   "445f39cb8938d2a8": "Disponible après le premier message",
   "8245b10a0b796312": "Cette action nécessite un fil enregistré.",
   "6e77208b9fd783df": "Pull impossible",
+  "9422ad692db2fd40": "Révision {revision} · Dernière modification par {author} le {time}",
   "ee3faf4c3d1b7fe6": "No targets authorized",
   "72d44537aca78e3d": "Edit in web or desktop project Settings.",
+  "4bbf6fd3c79c77f2": "Périmètre de la mission supprimé",
   "91cce09f8afd8db8": [
     "Engagement scope: ",
     {
