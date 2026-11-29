@@ -289,10 +289,11 @@ const make = Effect.gen(function* () {
     const workspaceStrategy = input.workspaceStrategy ?? { type: "worktree", baseRef: "HEAD" };
 
     // A retry of an accepted start finds its swarm and launches again; each launch replays its receipt.
-    const swarmId = yield* Effect.gen(function* () {
+    const { swarmId, created } = yield* Effect.gen(function* () {
       const existing =
         yield* sql`SELECT id FROM swarms WHERE command_id = ${input.commandId} AND project_id = ${input.projectId}`;
-      if (existing[0] !== undefined) return SwarmId.make(String(existing[0].id));
+      if (existing[0] !== undefined)
+        return { swarmId: SwarmId.make(String(existing[0].id)), created: false };
       const projects =
         yield* sql`SELECT project_id FROM projection_projects WHERE project_id = ${input.projectId} AND deleted_at IS NULL`;
       if (projects.length === 0) return yield* new SwarmError({ reason: "not-found" });
@@ -307,7 +308,7 @@ const make = Effect.gen(function* () {
           VALUES (${id}, ${handles[ordinal]!}, ${ThreadId.make(yield* random.uuidV4())},
             ${yield* encodeModelSelection(member.modelSelection)}, ${ordinal})`;
       }
-      return id;
+      return { swarmId: id, created: true };
     }).pipe(sql.withTransaction, Effect.mapError(storageError));
 
     const members = yield* membersOf(swarmId).pipe(Effect.mapError(storageError));
@@ -353,7 +354,7 @@ const make = Effect.gen(function* () {
           ),
           // Nothing started, so nothing is left behind. Later failures keep the swarm for a retry.
           Effect.tapError(() =>
-            member.ordinal === 0
+            created && member.ordinal === 0
               ? sql`DELETE FROM swarms WHERE id = ${swarmId}`.pipe(Effect.ignore)
               : Effect.void,
           ),

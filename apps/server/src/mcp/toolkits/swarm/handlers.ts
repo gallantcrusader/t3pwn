@@ -17,14 +17,20 @@ const failure = (error: SwarmError) =>
     message: error.message,
   });
 
+// Reading the forum is open to plan-mode members, but only to a thread credential that may
+// reach other threads: a post wakes them.
 const member = Effect.gen(function* () {
-  const scope = yield* McpInvocationContext.McpInvocationContext;
-  const { thread } = yield* McpInvocationContext.requireThreadScope(scope, "The swarm forum");
-  return { threadId: thread.threadId, swarms: yield* Swarms.SwarmService };
+  const { caller } = yield* readCaller();
+  if (caller === undefined)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "This thread is not in a swarm.",
+    });
+  return { threadId: caller.id, swarms: yield* Swarms.SwarmService };
 });
 
 export const layer = McpToolAccess.toLayer(SwarmToolkit, {
-  // Moves only the caller's own read cursor, so read-only and plan-mode members can follow along.
+  // Moves only the caller's own read cursor.
   forum_read: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const { threadId, swarms } = yield* member;

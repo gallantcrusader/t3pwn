@@ -216,6 +216,11 @@ describe("SwarmService", () => {
         failing.add("bo");
         expect(yield* refused({})).toMatchObject({ reason: "launch-failed", subject: "bo" });
         failing.clear();
+        // ada's thread exists by now, so a retry that fails on ada must not drop the swarm.
+        failing.add("ada");
+        expect(yield* refused({})).toMatchObject({ reason: "launch-failed", subject: "ada" });
+        expect((yield* swarms.list({ projectId })).swarms).toHaveLength(1);
+        failing.clear();
         const swarm = yield* swarms.start(startInput);
         expect(launched.map((input) => input.threadId)).toEqual([
           swarm.members[0]!.threadId,
