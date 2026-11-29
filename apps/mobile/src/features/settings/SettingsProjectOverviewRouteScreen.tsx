@@ -41,6 +41,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { ProjectLearningSection } from "./components/ProjectLearningSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { ProjectFindings } from "../findings/ProjectFindings";
+import { ProjectSwarms } from "../swarms/ProjectSwarms";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection";
@@ -453,6 +454,7 @@ function ProjectOverviewContent(props: {
       {props.members.map((project) => (
         <Fragment key={`${project.environmentId}:${project.id}`}>
           <ProjectFindings project={project} />
+          <ProjectSwarms project={project} />
           <ProjectLearningSection project={project} />
         </Fragment>
       ))}
