@@ -37,6 +37,10 @@ export class LessonSuggestionService extends Context.Service<
 
 const MAX_SUGGESTIONS_PER_TURN = 3;
 const MAX_SOURCES_PER_SUGGESTION = 3;
+// A lesson is a sentence or two; longer output is a summary or a log, and lists stay small.
+const MAX_SUGGESTION_CHARS = 1_000;
+// Runners bound their own requests; this keeps one that does not from holding the queue.
+const GENERATION_TIMEOUT = "5 minutes";
 const MAX_TOUCHED_FILES = 20;
 const MAX_HINTS_PER_FILE = 6;
 const MAX_HINT_CHARS = 160;
@@ -225,8 +229,9 @@ const make = Effect.gen(function* () {
           { file, startLine: source.startLine, endLine: Math.min(source.endLine, lineCount) },
         ];
       });
-      if (lesson.text.trim().length === 0 || sources.length === 0) continue;
-      candidates.push({ text: lesson.text, sources: sources.slice(0, MAX_SOURCES_PER_SUGGESTION) });
+      const text = lesson.text.trim();
+      if (text.length === 0 || text.length > MAX_SUGGESTION_CHARS || sources.length === 0) continue;
+      candidates.push({ text, sources: sources.slice(0, MAX_SOURCES_PER_SUGGESTION) });
     }
     if (candidates.length === 0) return;
     yield* learning.addSuggestions({
@@ -241,6 +246,7 @@ const make = Effect.gen(function* () {
   const worker = yield* makeDrainableWorker(
     (input: { readonly threadId: ThreadId; readonly runId: RunId }) =>
       suggestForRun(input).pipe(
+        Effect.timeout(GENERATION_TIMEOUT),
         Effect.catch((cause) =>
           Effect.logWarning("Suggesting lessons for a settled turn failed", { ...input, cause }),
         ),
@@ -259,7 +265,11 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(LessonSuggestionService, make);
 
-/** Feeds committed domain events to the service for as long as the server runs. */
+/**
+ * Feeds committed domain events to the service for as long as the server runs. A reactor rather
+ * than an outbox effect: a suggestion lost to a restart costs nothing, while an outbox effect
+ * would hold the thread's effect lane, and the next turn behind it, for a whole generation.
+ */
 export const layerReactor = Layer.effectDiscard(
   Effect.gen(function* () {
     const engine = yield* Orchestrator.OrchestratorV2;

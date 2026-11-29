@@ -161,6 +161,7 @@ it.effect(
                   lesson("Parents are outside.", "../outside.ts", 1, 1),
                   lesson("Lines start at one.", "src/auth.ts", 0, 2),
                   lesson("Lines end with the file.", "src/auth.ts", 6, 7),
+                  lesson("A log is not a lesson. ".repeat(60), "src/auth.ts", 1, 1),
                   lesson("Idle sessions are dropped by the sweeper.", "./src/session.ts", 2, 99),
                   lesson("Refresh rotates the signing key.", "src/auth.ts", 5, 5),
                   lesson("A fourth valid lesson is one too many.", "src/auth.ts", 1, 1),
