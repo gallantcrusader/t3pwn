@@ -38,3 +38,12 @@ it.effect(
         assert.isTrue((yield* Effect.exit(search(invalid)))._tag === "Failure");
     }),
 );
+
+it("gives agents no way to approve, discard or read suggested lessons", () => {
+  assert.deepStrictEqual(Object.keys(LearningToolkit.tools), [
+    "t3_learning_search",
+    "t3_learning_record",
+    "t3_security_skills_list",
+    "t3_security_skills_load",
+  ]);
+});
