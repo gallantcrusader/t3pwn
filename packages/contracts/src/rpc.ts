@@ -122,6 +122,16 @@ import {
   FindingUpdateStatusInput,
 } from "./finding.ts";
 import {
+  Swarm,
+  SwarmError,
+  SwarmForumEvent,
+  SwarmKey,
+  SwarmListInput,
+  SwarmListResult,
+  SwarmResumeInput,
+  SwarmStartInput,
+} from "./swarm.ts";
+import {
   AuthAccessStreamError,
   AuthAccessStreamEvent,
   EnvironmentAuthorizationError,
@@ -694,6 +704,12 @@ export const WS_METHODS = {
   findingsGet: "findings.get",
   findingsUpdateStatus: "findings.updateStatus",
   findingsDelete: "findings.delete",
+  swarmsList: "swarms.list",
+  swarmsGet: "swarms.get",
+  swarmsStart: "swarms.start",
+  swarmsStop: "swarms.stop",
+  swarmsResume: "swarms.resume",
+  swarmsForumSubscribe: "swarms.forumSubscribe",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -2449,6 +2465,7 @@ const WsSubscribeServerLifecycleRpc = Rpc.make(WS_METHODS.subscribeServerLifecyc
 });
 
 const findingRpcError = Schema.Union([FindingError, EnvironmentAuthorizationError]);
+const swarmRpcError = Schema.Union([SwarmError, EnvironmentAuthorizationError]);
 const WsFindingsCreateRpc = Rpc.make(WS_METHODS.findingsCreate, {
   payload: FindingCreateInput,
   success: FindingSummary,
@@ -2715,6 +2732,29 @@ export const WsRpcGroup = RpcGroup.make(
   WsFindingsGetRpc,
   WsFindingsUpdateStatusRpc,
   WsFindingsDeleteRpc,
+  Rpc.make(WS_METHODS.swarmsList, {
+    payload: SwarmListInput,
+    success: SwarmListResult,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsGet, { payload: SwarmKey, success: Swarm, error: swarmRpcError }),
+  Rpc.make(WS_METHODS.swarmsStart, {
+    payload: SwarmStartInput,
+    success: Swarm,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsStop, { payload: SwarmKey, success: Swarm, error: swarmRpcError }),
+  Rpc.make(WS_METHODS.swarmsResume, {
+    payload: SwarmResumeInput,
+    success: Swarm,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsForumSubscribe, {
+    payload: SwarmKey,
+    success: SwarmForumEvent,
+    error: swarmRpcError,
+    stream: true,
+  }),
   Rpc.make(WS_METHODS.securityWorkflowsList, {
     payload: Schema.Struct({}),
     success: Schema.Array(SecurityWorkflowTemplate),

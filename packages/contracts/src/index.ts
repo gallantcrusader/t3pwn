@@ -56,6 +56,7 @@ export * from "./project.ts";
 export * from "./workspaceFolders.ts";
 export * from "./filesystem.ts";
 export * from "./finding.ts";
+export * from "./swarm.ts";
 export * from "./agentSessions.ts";
 export * from "./assets.ts";
 export * from "./review.ts";

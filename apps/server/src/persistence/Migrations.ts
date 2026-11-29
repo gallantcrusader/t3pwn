@@ -134,6 +134,7 @@ import Migration0120 from "./Migrations/120_PeerLinkReachabilityErrors.ts";
 import Migration0121 from "./Migrations/121_ProjectFindings.ts";
 import Migration0122 from "./Migrations/122_ProjectLearning.ts";
 import Migration0123 from "./Migrations/123_ScheduledTaskSecurityWorkflow.ts";
+import Migration0124 from "./Migrations/124_Swarms.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -260,6 +261,7 @@ const migrationEntries = [
   [121, "ProjectFindings", Migration0121],
   [122, "ProjectLearning", Migration0122],
   [123, "ScheduledTaskSecurityWorkflow", Migration0123],
+  [124, "Swarms", Migration0124],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -345,6 +347,7 @@ const FORK_MIGRATION_NAMES = [
   "ProjectFindings",
   "ProjectLearning",
   "ScheduledTaskSecurityWorkflow",
+  "Swarms",
 ];
 
 const reconcileForkMigrations = Effect.fn("reconcileForkMigrations")(function* () {

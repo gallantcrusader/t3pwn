@@ -139,6 +139,7 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Findings from "./findings/FindingsService.ts";
+import * as Swarms from "./swarms/SwarmService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1521,6 +1522,7 @@ export const layerWsRpc = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const findings = yield* Findings.FindingsService;
+      const swarms = yield* Swarms.SwarmService;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
@@ -2258,6 +2260,18 @@ export const layerWsRpc = (
                 ),
             ),
           ),
+        [WS_METHODS.swarmsList]: (input) => swarms.list(input),
+        [WS_METHODS.swarmsGet]: (input) => swarms.get(input),
+        [WS_METHODS.swarmsStart]: (input) =>
+          swarms.start({
+            ...input,
+            createdBy: "user",
+            creationSource: input.creationSource ?? "web",
+          }),
+        [WS_METHODS.swarmsStop]: (input) => swarms.stop(input),
+        [WS_METHODS.swarmsResume]: (input) =>
+          swarms.resume({ ...input, creationSource: input.creationSource ?? "web" }),
+        [WS_METHODS.swarmsForumSubscribe]: (input) => swarms.subscribeForum(input),
         [WS_METHODS.securityWorkflowsList]: () => securityWorkflows.listTemplates,
         [WS_METHODS.securityWorkflowsStart]: (input) =>
           securityWorkflows
@@ -3885,6 +3899,7 @@ export const layer = Layer.unwrap(
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
+    const swarms = yield* Swarms.SwarmService;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const sql = yield* SqlClient.SqlClient;
@@ -3993,6 +4008,8 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
+              // One forum for every client and for the agents posting over /mcp.
+              Layer.provide(Layer.succeed(Swarms.SwarmService, swarms)),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(
