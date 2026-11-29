@@ -252,6 +252,7 @@ describe("command permissions", () => {
     WS_METHODS.swarmsStop,
     WS_METHODS.swarmsDelete,
     WS_METHODS.swarmsResume,
+    WS_METHODS.swarmsPost,
     WS_METHODS.findingsMerge,
     WS_METHODS.findingsUnmerge,
     WS_METHODS.findingsStartWorkflow,

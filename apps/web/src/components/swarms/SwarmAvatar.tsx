@@ -1,5 +1,6 @@
 import { swarmMemberColor } from "@t3tools/client-runtime/state/swarms";
 import type { SwarmMemberState } from "@t3tools/contracts";
+import { UserIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const STATE_DOT: Record<SwarmMemberState, string> = {
@@ -34,6 +35,18 @@ export function SwarmAvatar({
           )}
         />
       )}
+    </span>
+  );
+}
+
+/** A person's post: no handle, no colour of its own and no thread behind it. */
+export function SwarmPersonAvatar() {
+  return (
+    <span
+      aria-hidden
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-foreground text-background"
+    >
+      <UserIcon className="size-3" />
     </span>
   );
 }

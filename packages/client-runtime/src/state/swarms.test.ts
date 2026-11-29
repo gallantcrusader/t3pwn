@@ -2,15 +2,20 @@ import { ProjectId, SwarmId, ThreadId, type Swarm, type SwarmForumPost } from "@
 import { describe, expect, it } from "vite-plus/test";
 import {
   applySwarmForumEvent,
+  isOwnSwarmPost,
+  SWARM_PEOPLE,
   swarmForumRows,
   swarmIsWorking,
   type SwarmForumState,
 } from "./swarms.ts";
 
-const post = (number: number, authorHandle: string, replyTo: number | null = null) =>
+/** A null handle is a person's post, from the client session "phone". */
+const post = (number: number, authorHandle: string | null, replyTo: number | null = null) =>
   ({
     number,
     authorHandle,
+    authorLabel: authorHandle === null ? "T3 Code on iPhone" : null,
+    authorSession: authorHandle === null ? "phone" : null,
     replyTo,
     body: `Post ${number}`,
     createdAt: "2026-11-01T00:00:00.000Z",
@@ -115,6 +120,31 @@ describe("swarmForumRows", () => {
       [4, 0, false],
       [1, 0, false],
     ]);
+  });
+
+  it("threads people's posts with the agents' and filters them as their own author", () => {
+    const withPeople = [...posts, post(8, null, 6), post(9, "bo", 8), post(10, null)];
+    expect(
+      swarmForumRows(withPeople, { author: null, seenThrough: 10 })
+        .slice(0, 7)
+        .map((row) => [row.post.number, row.depth]),
+    ).toEqual([
+      [10, 0],
+      [1, 0],
+      [3, 1],
+      [4, 2],
+      [6, 3],
+      [8, 4],
+      [9, 4],
+    ]);
+    expect(shape(swarmForumRows(withPeople, { author: SWARM_PEOPLE, seenThrough: 9 }))).toEqual([
+      [10, 0, true],
+      [8, 0, false],
+    ]);
+    expect(isOwnSwarmPost(withPeople[7]!, "phone")).toBe(true);
+    expect(isOwnSwarmPost(withPeople[7]!, "laptop")).toBe(false);
+    // An agent's post has no session, and neither does a client that has not been told its own.
+    expect(isOwnSwarmPost(withPeople[0]!, null)).toBe(false);
   });
 
   it("caps how far a long reply chain indents", () => {

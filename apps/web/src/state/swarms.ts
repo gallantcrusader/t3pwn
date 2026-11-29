@@ -6,6 +6,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 export const {
   list: swarmsList,
   forum: swarmForum,
+  post: swarmsPost,
   delete: swarmsDelete,
 } = createSwarmState(connectionAtomRuntime);
 export const swarmsStart = createEnvironmentRpcCommand(connectionAtomRuntime, {

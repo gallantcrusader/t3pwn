@@ -35,6 +35,26 @@ export function swarmDeleteFailureMessage(error: unknown, resolve: MFunctionType
     : errorDisplayMessage(error, resolve);
 }
 
+export function swarmPostFailureMessage(error: unknown, resolve: MFunctionType = mFallback) {
+  return isSwarmError(error) && error.reason === "resume-first"
+    ? resolve(msg("This swarm is stopped. Resume the swarm first."))
+    : errorDisplayMessage(error, resolve);
+}
+
+/** The filter that shows the posts people wrote, which carry no handle. */
+export const SWARM_PEOPLE: unique symbol = Symbol("swarm people");
+/** Everyone's posts, one agent's by handle, or people's. */
+export type SwarmForumFilter = string | typeof SWARM_PEOPLE | null;
+
+/**
+ * Whether the client whose session on the swarm's environment is `sessionId` wrote `post`. Decided
+ * by session, never by label: two browsers share "Chrome on Linux".
+ */
+export const isOwnSwarmPost = (
+  post: Pick<SwarmForumPost, "authorSession">,
+  sessionId: string | null | undefined,
+): boolean => post.authorSession !== null && post.authorSession === sessionId;
+
 export interface SwarmForumRow {
   readonly post: SwarmForumPost;
   /** How far the post nests under the posts it replies to. */
@@ -113,12 +133,12 @@ const MAX_DEPTH = 4;
  */
 export function swarmForumRows(
   posts: ReadonlyArray<SwarmForumPost>,
-  options: { readonly author: string | null; readonly seenThrough: number },
+  options: { readonly author: SwarmForumFilter; readonly seenThrough: number },
 ): ReadonlyArray<SwarmForumRow> {
   const isNew = (post: SwarmForumPost) => post.number > options.seenThrough;
   if (options.author !== null) {
     return posts
-      .filter((post) => post.authorHandle === options.author)
+      .filter((post) => (post.authorHandle ?? SWARM_PEOPLE) === options.author)
       .reverse()
       .map((post) => ({ post, depth: 0, isNew: isNew(post) }));
   }
@@ -171,6 +191,10 @@ export function createSwarmState<R, E>(runtime: Atom.AtomRuntime<EnvironmentRegi
             },
           ),
         ),
+    }),
+    post: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:swarms:post",
+      tag: WS_METHODS.swarmsPost,
     }),
     delete: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:swarms:delete",
