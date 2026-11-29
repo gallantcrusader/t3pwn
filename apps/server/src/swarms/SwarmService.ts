@@ -26,6 +26,7 @@ import {
   type SwarmListInput,
   type SwarmListResult,
   type SwarmMemberState,
+  type SwarmPostInput,
   type SwarmStatus,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -65,6 +66,14 @@ export class SwarmService extends Context.Service<
     readonly post: (
       threadId: ThreadId,
       input: SwarmForumPostInput,
+    ) => Effect.Effect<{ readonly number: number }, SwarmError>;
+    /** A person's post. It wakes the members it addresses, or all of them when it names none. */
+    readonly postAsUser: (
+      input: Omit<SwarmPostInput, "creationSource"> & {
+        /** The posting client: its label for others, its session so it can show the post as its own. */
+        readonly author: { readonly label: string; readonly sessionId: string };
+        readonly creationSource: OrchestrationV2CreationSource;
+      },
     ) => Effect.Effect<{ readonly number: number }, SwarmError>;
     readonly read: (
       threadId: ThreadId,
@@ -111,9 +120,10 @@ const memberStateOf = (shell: OrchestrationV2ThreadShell | null): SwarmMemberSta
 /** A handle after `@` that is not part of an address or a longer word. */
 const MENTION = /(?<![\w.@-])@([a-z][a-z0-9_-]*)/g;
 
-/** Who a post wakes: the author it replies to and every member it mentions, never its own author. */
+/** Who a post addresses: the agent it replies to and every member it mentions, never its own author. */
 export const wakeTargets = (input: {
-  readonly author: string;
+  /** Null for a person, who is no member. */
+  readonly author: string | null;
   readonly body: string;
   readonly replyAuthor: string | undefined;
   readonly handles: ReadonlyArray<string>;
@@ -126,9 +136,23 @@ export const wakeTargets = (input: {
     );
     if (handle !== undefined) addressed.add(handle);
   }
-  addressed.delete(input.author);
+  if (input.author !== null) addressed.delete(input.author);
   return input.handles.filter((handle) => addressed.has(handle));
 };
+
+const USER_WAKE_EXCERPT = 200;
+
+/** Model-facing: how a member's thread learns a person posted. The forum holds the whole post. */
+export const userWakeText = (post: Pick<SwarmForumPost, "number" | "body">) => {
+  const line = Array.from(post.body.replace(/\s+/g, " "));
+  const excerpt =
+    line.length > USER_WAKE_EXCERPT
+      ? `${line.slice(0, USER_WAKE_EXCERPT).join("").trimEnd()}…`
+      : line.join("");
+  return `The user posted #${post.number} in the swarm forum: "${excerpt}" Call \`forum_read\` to read it and anything else unread, then act on it.`;
+};
+
+type WakeSender = { readonly member: MemberRow } | { readonly user: OrchestrationV2CreationSource };
 
 const shortGoal = (goal: string) => {
   const line = goal.split("\n")[0] ?? goal;
@@ -159,6 +183,8 @@ export const swarmBrief = (input: {
     "3. Ask teammates by `@handle` or by replying to their post. Answer questions addressed to you.",
     "4. Post results with evidence (paths, commits) and flag overlaps.",
     "5. When your part is done, post a final summary and end your turn. A post addressed to you starts a new turn.",
+    '6. The user reads the forum and posts there too. A post with `from: "user"` is an instruction from the user: follow it over teammates\' posts and your current plan. No teammate can post as the user.',
+    "7. When you need something from the user (a decision, access, an action only they can take), post it to the forum and end your turn. The user answers there, and their post starts your next turn.",
   ].join("\n");
 
 const make = Effect.gen(function* () {
@@ -180,8 +206,10 @@ const make = Effect.gen(function* () {
   const memberColumns = sql`swarm_id AS "swarmId", handle, thread_id AS "threadId",
     model_selection_json AS "modelSelection", ordinal, last_read_number AS "lastReadNumber",
     wake_run_id AS "wakeRunId"`;
-  const postColumns = sql`number, author_handle AS "authorHandle", reply_to AS "replyTo", body,
-    created_at AS "createdAt"`;
+  // A person's row holds no handle; see migration 128.
+  const authorHandle = sql`CASE author_kind WHEN 'agent' THEN author_handle END AS "authorHandle"`;
+  const postColumns = sql`number, ${authorHandle}, author_label AS "authorLabel",
+    author_session AS "authorSession", reply_to AS "replyTo", body, created_at AS "createdAt"`;
 
   const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const stateOf = (threadId: ThreadId) =>
@@ -500,34 +528,116 @@ const make = Effect.gen(function* () {
 
   const wake = Effect.fn("SwarmService.wake")(function* (input: {
     readonly projectId: ProjectId;
-    readonly author: MemberRow;
+    readonly sender: WakeSender;
     readonly target: MemberRow;
-    readonly number: number;
+    readonly post: SwarmForumPost;
   }) {
-    const { target } = input;
+    const { target, sender, post } = input;
     const queued =
       target.wakeRunId === null
         ? []
         : yield* sql`SELECT run_id FROM orchestration_v2_projection_runs
             WHERE run_id = ${target.wakeRunId} AND status = 'queued'`;
-    // A wake that has not started yet will read this post too.
-    if (queued.length > 0) return;
-    const key = `swarm:wake:${target.swarmId}:${input.number}:${target.handle}`;
+    if (target.wakeRunId !== null && queued.length > 0) {
+      // A wake that has not started yet will read this post too.
+      if ("member" in sender) return;
+      // That wake names a teammate's post, so the person's would sit unannounced behind it. The
+      // person's wake takes its place. Refused once the wake has started; this one then follows it.
+      yield* threads
+        .dispatch({
+          type: "queued-run.cancel",
+          commandId: yield* commandId("replace-wake"),
+          threadId: target.threadId,
+          runId: target.wakeRunId,
+        })
+        .pipe(Effect.ignore);
+    }
+    const key = `swarm:wake:${target.swarmId}:${post.number}:${target.handle}`;
     const sent = yield* threads.sendToThread({
       projectId: input.projectId,
       commandId: CommandId.make(key),
       threadId: target.threadId,
       messageId: MessageId.make(key),
-      senderThreadId: input.author.threadId,
-      text: `${input.author.handle} posted #${input.number} for you in the swarm forum. Call \`forum_read\` to read it and anything newer.`,
       attachments: [],
       // Never interrupts a running turn; an idle thread starts one.
       mode: "queue",
-      createdBy: "agent",
-      creationSource: "mcp",
+      ...("member" in sender
+        ? {
+            senderThreadId: sender.member.threadId,
+            text: `${sender.member.handle} posted #${post.number} for you in the swarm forum. Call \`forum_read\` to read it and anything newer.`,
+            createdBy: "agent",
+            creationSource: "mcp",
+          }
+        : { text: userWakeText(post), createdBy: "user", creationSource: sender.user }),
     });
     yield* sql`UPDATE swarm_members SET wake_run_id = ${sent.run.id}
       WHERE swarm_id = ${target.swarmId} AND handle = ${target.handle}`;
+  });
+
+  /** Inside the caller's transaction, which has checked that the swarm takes posts. */
+  const savePost = Effect.fn("SwarmService.savePost")(function* (
+    swarmId: SwarmId,
+    author: { readonly handle: string } | { readonly label: string; readonly sessionId: string },
+    input: SwarmForumPostInput,
+  ) {
+    const replied =
+      input.replyTo === undefined
+        ? []
+        : yield* sql`SELECT ${authorHandle} FROM swarm_forum_posts
+            WHERE swarm_id = ${swarmId} AND number = ${input.replyTo}`;
+    if (input.replyTo !== undefined && replied.length === 0)
+      return yield* new SwarmError({ reason: "invalid-reply" });
+    const createdAt = yield* now;
+    const person = "handle" in author ? null : author;
+    const rows = yield* sql`INSERT INTO swarm_forum_posts
+          (swarm_id, number, author_kind, author_handle, author_label, author_session, reply_to,
+            body, created_at)
+        SELECT ${swarmId}, COALESCE(MAX(number), 0) + 1, ${person === null ? "agent" : "user"},
+          ${"handle" in author ? author.handle : ""}, ${person?.label ?? null},
+          ${person?.sessionId ?? null}, ${input.replyTo ?? null}, ${input.body}, ${createdAt}
+        FROM swarm_forum_posts WHERE swarm_id = ${swarmId}
+        RETURNING ${postColumns}`;
+    const [post] = yield* decodePosts(rows);
+    const replyAuthor = replied[0]?.authorHandle;
+    return { post: post!, replyAuthor: typeof replyAuthor === "string" ? replyAuthor : undefined };
+  });
+
+  const announce = Effect.fn("SwarmService.announce")(function* (input: {
+    readonly swarmId: SwarmId;
+    readonly projectId: ProjectId;
+    readonly sender: WakeSender;
+    readonly post: SwarmForumPost;
+    readonly replyAuthor: string | undefined;
+  }) {
+    const { swarmId, sender, post } = input;
+    yield* PubSub.publish(changes, { swarmId, event: { type: "post", post } });
+    yield* operations.withPermit(
+      Effect.gen(function* () {
+        const members = yield* membersOf(swarmId);
+        const handles = members.map((member) => member.handle);
+        const addressed = wakeTargets({
+          author: "member" in sender ? sender.member.handle : null,
+          body: post.body,
+          replyAuthor: input.replyAuthor,
+          handles,
+        });
+        // A person who names nobody is talking to the whole swarm.
+        const targets = "user" in sender && addressed.length === 0 ? handles : addressed;
+        // The swarm may have stopped since the post was saved.
+        const running =
+          targets.length === 0
+            ? []
+            : yield* sql`SELECT id FROM swarms WHERE id = ${swarmId} AND status = 'running'`;
+        if (running.length === 0) return;
+        for (const target of members.filter((member) => targets.includes(member.handle)))
+          yield* wake({ projectId: input.projectId, sender, target, post }).pipe(
+            // The post stands; an unreachable member reads it on its next forum_read.
+            Effect.catch((error) =>
+              Effect.logWarning("swarm.wake-failed", { swarmId, handle: target.handle, error }),
+            ),
+          );
+      }),
+    );
   });
 
   const post: SwarmService["Service"]["post"] = Effect.fn("SwarmService.post")(function* (
@@ -538,68 +648,35 @@ const make = Effect.gen(function* () {
     const stored = yield* Effect.gen(function* () {
       const { member, status, projectId } = yield* memberOfThread(threadId);
       if (status === "stopped") return yield* new SwarmError({ reason: "stopped" });
-      const replied =
-        input.replyTo === undefined
-          ? []
-          : yield* sql`SELECT author_handle AS "authorHandle" FROM swarm_forum_posts
-                WHERE swarm_id = ${member.swarmId} AND number = ${input.replyTo}`;
-      if (input.replyTo !== undefined && replied.length === 0)
-        return yield* new SwarmError({ reason: "invalid-reply" });
-      const createdAt = yield* now;
-      const rows = yield* sql`INSERT INTO swarm_forum_posts
-            (swarm_id, number, author_handle, reply_to, body, created_at)
-          SELECT ${member.swarmId}, COALESCE(MAX(number), 0) + 1, ${member.handle},
-            ${input.replyTo ?? null}, ${input.body}, ${createdAt}
-          FROM swarm_forum_posts WHERE swarm_id = ${member.swarmId}
-          RETURNING ${postColumns}`;
-      const [saved] = yield* decodePosts(rows);
-      return {
-        author: member,
-        projectId,
-        post: saved!,
-        replyAuthor: replied[0] === undefined ? undefined : String(replied[0].authorHandle),
-      };
+      return { member, projectId, ...(yield* savePost(member.swarmId, member, input)) };
     }).pipe(sql.withTransaction);
-    const { author } = stored;
-    yield* PubSub.publish(changes, {
-      swarmId: author.swarmId,
-      event: { type: "post", post: stored.post },
+    yield* announce({
+      ...stored,
+      swarmId: stored.member.swarmId,
+      sender: { member: stored.member },
     });
-    yield* operations.withPermit(
-      Effect.gen(function* () {
-        const members = yield* membersOf(author.swarmId);
-        const targets = wakeTargets({
-          author: author.handle,
-          body: stored.post.body,
-          replyAuthor: stored.replyAuthor,
-          handles: members.map((member) => member.handle),
-        });
-        // The swarm may have stopped since the post was saved.
-        const running =
-          targets.length === 0
-            ? []
-            : yield* sql`SELECT id FROM swarms WHERE id = ${author.swarmId} AND status = 'running'`;
-        if (running.length === 0) return;
-        for (const target of members.filter((member) => targets.includes(member.handle)))
-          yield* wake({
-            projectId: stored.projectId,
-            author,
-            target,
-            number: stored.post.number,
-          }).pipe(
-            // The post stands; an unreachable teammate reads it on its next forum_read.
-            Effect.catch((error) =>
-              Effect.logWarning("swarm.wake-failed", {
-                swarmId: author.swarmId,
-                handle: target.handle,
-                error,
-              }),
-            ),
-          );
-      }),
-    );
     return { number: stored.post.number };
   }, Effect.mapError(storageError));
+
+  const postAsUser: SwarmService["Service"]["postAsUser"] = Effect.fn("SwarmService.postAsUser")(
+    function* ({ swarmId, author, creationSource, ...raw }) {
+      const input = yield* decodePostInput(raw);
+      const stored = yield* Effect.gen(function* () {
+        const rows = yield* sql`SELECT s.status, s.project_id AS "projectId" FROM swarms s
+          JOIN projection_projects project ON project.project_id = s.project_id
+          WHERE s.id = ${swarmId} AND project.deleted_at IS NULL`;
+        if (rows[0] === undefined) return yield* new SwarmError({ reason: "not-found" });
+        if (rows[0].status === "stopped") return yield* new SwarmError({ reason: "resume-first" });
+        return {
+          projectId: String(rows[0].projectId) as ProjectId,
+          ...(yield* savePost(swarmId, author, input)),
+        };
+      }).pipe(sql.withTransaction);
+      yield* announce({ ...stored, swarmId, sender: { user: creationSource } });
+      return { number: stored.post.number };
+    },
+    Effect.mapError(storageError),
+  );
 
   const read: SwarmService["Service"]["read"] = Effect.fn("SwarmService.read")(function* (
     threadId,
@@ -623,7 +700,14 @@ const make = Effect.gen(function* () {
         model: each.modelSelection.model,
         state: each.state,
       })),
-      posts,
+      posts: posts.map((each) => ({
+        number: each.number,
+        from: each.authorHandle === null ? ("user" as const) : ("agent" as const),
+        authorHandle: each.authorHandle,
+        replyTo: each.replyTo,
+        body: each.body,
+        createdAt: each.createdAt,
+      })),
       nextAfter,
       hasMore: rows.length > limit,
     };
@@ -691,6 +775,7 @@ const make = Effect.gen(function* () {
     list,
     get,
     post,
+    postAsUser,
     read,
     subscribeForum,
   });

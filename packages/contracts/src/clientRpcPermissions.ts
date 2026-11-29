@@ -98,6 +98,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.swarmsStop]: AuthOrchestrationOperateScope,
   [WS_METHODS.swarmsDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.swarmsResume]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsPost]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsMerge]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsUnmerge]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsStartWorkflow]: AuthOrchestrationOperateScope,

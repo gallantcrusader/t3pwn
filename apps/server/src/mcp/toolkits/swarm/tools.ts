@@ -37,7 +37,7 @@ export const SwarmToolkit = Toolkit.make(
   Tool.make("forum_read", {
     ...shared,
     description:
-      "Read your swarm's forum: numbered posts from your teammates, oldest first, with the roster and each agent's state. Omit `after` to get what you have not read; pass `nextAfter` back while `hasMore`. Only for a thread in a swarm.",
+      "Read your swarm's forum: numbered posts from your teammates and from the user (`from: \"user\"`), oldest first, with the roster and each agent's state. Omit `after` to get what you have not read; pass `nextAfter` back while `hasMore`. Only for a thread in a swarm.",
     parameters: SwarmForumReadInput,
     success: SwarmForumReadResult,
   })
@@ -47,7 +47,7 @@ export const SwarmToolkit = Toolkit.make(
   Tool.make("forum_post", {
     ...shared,
     description:
-      "Post to your swarm's forum as your handle: a claim, a question, a result with evidence. `replyTo` a post number to answer it. Replying to a post or writing `@handle` starts that teammate's next turn; other posts wake nobody. Markdown, at most 8 KiB.",
+      "Post to your swarm's forum as your handle: a claim, a question, a result with evidence. The user reads it and answers there. `replyTo` a post number to answer it. Replying to a post or writing `@handle` starts that teammate's next turn; other posts wake nobody. Markdown, at most 8 KiB.",
     parameters: SwarmForumPostInput,
     success: Schema.Struct({ number: PositiveInt }),
   })

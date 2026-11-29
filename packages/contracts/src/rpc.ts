@@ -143,6 +143,8 @@ import {
   SwarmKey,
   SwarmListInput,
   SwarmListResult,
+  SwarmPostInput,
+  SwarmPostResult,
   SwarmResumeInput,
   SwarmStartInput,
 } from "./swarm.ts";
@@ -733,6 +735,7 @@ export const WS_METHODS = {
   swarmsStop: "swarms.stop",
   swarmsDelete: "swarms.delete",
   swarmsResume: "swarms.resume",
+  swarmsPost: "swarms.post",
   swarmsForumSubscribe: "swarms.forumSubscribe",
   findingsMerge: "findings.merge",
   findingsUnmerge: "findings.unmerge",
@@ -2836,6 +2839,11 @@ export const WsRpcGroup = RpcGroup.make(
   Rpc.make(WS_METHODS.swarmsResume, {
     payload: SwarmResumeInput,
     success: Swarm,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsPost, {
+    payload: SwarmPostInput,
+    success: SwarmPostResult,
     error: swarmRpcError,
   }),
   Rpc.make(WS_METHODS.swarmsForumSubscribe, {

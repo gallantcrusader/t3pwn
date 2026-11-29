@@ -2279,6 +2279,16 @@ export const layerWsRpc = (
         [WS_METHODS.swarmsDelete]: (input) => swarms.delete(input),
         [WS_METHODS.swarmsResume]: (input) =>
           swarms.resume({ ...input, creationSource: input.creationSource ?? "web" }),
+        [WS_METHODS.swarmsPost]: (input) =>
+          currentSessionLabel.pipe(
+            Effect.flatMap((label) =>
+              swarms.postAsUser({
+                ...input,
+                author: { label, sessionId: currentSessionId },
+                creationSource: input.creationSource ?? "web",
+              }),
+            ),
+          ),
         [WS_METHODS.swarmsForumSubscribe]: (input) => swarms.subscribeForum(input),
         [WS_METHODS.securityWorkflowsList]: () => securityWorkflows.listTemplates,
         [WS_METHODS.securityWorkflowsStart]: (input) =>

@@ -1,6 +1,12 @@
 import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+  type SwarmId,
+} from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -58,6 +64,12 @@ it.effect(
             threadId === supervised ? { runtimeMode: "approval-required" } : {},
           ),
         ),
+      // The person's post below wakes the members.
+      sendToThread: () =>
+        Effect.succeed({
+          run: { id: RunId.make("run-wake") },
+          delivery: "queued",
+        } as ThreadManagement.ThreadManagementSendResult),
     });
     const scopeFor = (threadId: ThreadId): McpInvocationContext.McpInvocationScope => ({
       environmentId: EnvironmentId.make("swarm-test"),
@@ -136,9 +148,36 @@ it.effect(
         expect(yield* call(ada, "forum_post", { body: "Claiming the lexer." })).toEqual({
           number: 1,
         });
-        expect(yield* call(scopeFor(launched[1]!.threadId!), "forum_read", {})).toMatchObject({
+        yield* swarms.postAsUser({
+          swarmId: (startedSwarm as { readonly swarmId: SwarmId }).swarmId,
+          body: "Use grammar version 2.",
+          author: { label: "Chrome on macOS", sessionId: "session" },
+          creationSource: "web",
+        });
+        expect(yield* call(scopeFor(launched[1]!.threadId!), "forum_read", {})).toEqual({
           you: "rex",
-          posts: [{ number: 1, authorHandle: "ada", body: "Claiming the lexer." }],
+          status: "running",
+          roster: expect.any(Array),
+          posts: [
+            {
+              number: 1,
+              from: "agent",
+              authorHandle: "ada",
+              replyTo: null,
+              body: "Claiming the lexer.",
+              createdAt: expect.any(String),
+            },
+            {
+              number: 2,
+              from: "user",
+              authorHandle: null,
+              replyTo: null,
+              body: "Use grammar version 2.",
+              createdAt: expect.any(String),
+            },
+          ],
+          nextAfter: 2,
+          hasMore: false,
         });
 
         // A caller cannot hand its members broader modes than its own.

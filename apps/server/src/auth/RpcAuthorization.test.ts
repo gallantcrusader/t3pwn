@@ -70,6 +70,7 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.swarmsStop,
       WS_METHODS.swarmsDelete,
       WS_METHODS.swarmsResume,
+      WS_METHODS.swarmsPost,
     ])
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
   });

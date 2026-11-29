@@ -68,12 +68,19 @@ export type SwarmSummary = typeof SwarmSummary.Type;
 export const Swarm = Schema.Struct({ ...swarmFields, members: Schema.Array(SwarmMember) });
 export type Swarm = typeof Swarm.Type;
 
-export const SwarmForumPost = Schema.Struct({
+const forumPostFields = {
   number: PositiveInt,
-  authorHandle: SwarmHandle,
+  /** The agent that wrote the post; null when a person did. */
+  authorHandle: Schema.NullOr(SwarmHandle),
   replyTo: Schema.NullOr(PositiveInt),
   body: Schema.String,
   createdAt: IsoDateTime,
+};
+export const SwarmForumPost = Schema.Struct({
+  ...forumPostFields,
+  /** A person's client. The label names it to others; the session tells its own client "you". */
+  authorLabel: Schema.NullOr(Schema.String),
+  authorSession: Schema.NullOr(Schema.String),
 });
 export type SwarmForumPost = typeof SwarmForumPost.Type;
 
@@ -116,6 +123,15 @@ export const SwarmForumPostInput = Schema.Struct({
   replyTo: Schema.optional(PositiveInt),
 });
 export type SwarmForumPostInput = typeof SwarmForumPostInput.Type;
+/** A person's post, from a client. */
+export const SwarmPostInput = Schema.Struct({
+  swarmId: SwarmId,
+  ...SwarmForumPostInput.fields,
+  creationSource: Schema.optional(OrchestrationV2CreationSource),
+});
+export type SwarmPostInput = typeof SwarmPostInput.Type;
+export const SwarmPostResult = Schema.Struct({ number: PositiveInt });
+export type SwarmPostResult = typeof SwarmPostResult.Type;
 export const SwarmForumReadInput = Schema.Struct({
   after: Schema.optional(NonNegativeInt),
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))),
@@ -128,7 +144,17 @@ export const SwarmForumReadResult = Schema.Struct({
   you: SwarmHandle,
   status: SwarmStatus,
   roster: SwarmForumRoster,
-  posts: Schema.Array(SwarmForumPost),
+  /** What an agent reads: `from` tells the user's posts from teammates', and no client is named. */
+  posts: Schema.Array(
+    Schema.Struct({
+      number: forumPostFields.number,
+      from: Schema.Literals(["user", "agent"]),
+      authorHandle: forumPostFields.authorHandle,
+      replyTo: forumPostFields.replyTo,
+      body: forumPostFields.body,
+      createdAt: forumPostFields.createdAt,
+    }),
+  ),
   /** Pass as `after` to continue; unread posts remain while `hasMore`. */
   nextAfter: NonNegativeInt,
   hasMore: Schema.Boolean,
@@ -163,6 +189,7 @@ export class SwarmError extends Schema.TaggedError<SwarmError>()("SwarmError", {
     "not-found",
     "not-a-member",
     "stopped",
+    "resume-first",
     "running",
     "invalid-members",
     "invalid-reply",
@@ -182,6 +209,8 @@ export class SwarmError extends Schema.TaggedError<SwarmError>()("SwarmError", {
         return "This thread is not in a swarm.";
       case "stopped":
         return "This swarm is stopped. Posts resume when a person resumes it.";
+      case "resume-first":
+        return "This swarm is stopped. Resume the swarm first.";
       case "running":
         return "Stop the swarm before deleting it.";
       case "invalid-members":
