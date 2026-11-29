@@ -40,6 +40,28 @@ export const layer = McpToolAccess.toLayer(FindingsToolkit, {
       return yield* service.list({ ...input, projectId });
     }),
   ),
+  get_finding: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const { projectId, service } = yield* target(input.projectId);
+      return yield* service.get({ projectId, id: input.id });
+    }),
+  ),
+  merge_findings: McpToolAccess.writes(
+    (input) =>
+      Effect.gen(function* () {
+        const { projectId, service } = yield* target(input.projectId);
+        return yield* service.merge({ ...input, projectId });
+      }),
+    { linkedCallers: "allowed" },
+  ),
+  unmerge_finding: McpToolAccess.writes(
+    (input) =>
+      Effect.gen(function* () {
+        const { projectId, service } = yield* target(input.projectId);
+        return yield* service.unmerge({ projectId, id: input.id });
+      }),
+    { linkedCallers: "allowed" },
+  ),
   update_finding_status: McpToolAccess.writes(
     (input) =>
       Effect.gen(function* () {

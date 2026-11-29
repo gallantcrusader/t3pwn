@@ -1,5 +1,11 @@
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
-import { renderSecurityWorkflow, securityWorkflowTag } from "@t3tools/shared/securityWorkflows";
+import {
+  findingTag,
+  renderFindingInput,
+  renderSecurityWorkflow,
+  securityWorkflowTag,
+} from "@t3tools/shared/securityWorkflows";
+import * as Findings from "../findings/FindingsService.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
@@ -20,6 +26,7 @@ import {
   type ChatAttachment,
   CommandId,
   DEFAULT_SERVER_SETTINGS,
+  FindingId,
   EnvironmentId,
   GitCommandError,
   MessageId,
@@ -35,6 +42,7 @@ import {
   ServerSettingsError,
   VcsProcessExitError,
 } from "@t3tools/contracts";
+import { ChildProcessSpawner } from "effect/process";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
@@ -169,6 +177,26 @@ interface HarnessOptions {
   ) => ReturnType<ThreadManagement.ThreadManagementService["Service"]["dispatch"]>;
   readonly isGitRepository?: CheckpointStore.CheckpointStore["Service"]["isGitRepository"];
 }
+
+/** Findings over the real workflow service, in a checkout that has one new commit. */
+const layerFindingWorkflows = (harness: ReturnType<typeof makeHarness>) =>
+  Findings.layer.pipe(
+    Layer.provide(SecurityWorkflows.layer),
+    Layer.provide(
+      Layer.mock(GitVcsDriver.GitVcsDriver)({
+        execute: (input) =>
+          Effect.succeed({
+            exitCode: ChildProcessSpawner.ExitCode(0),
+            stdout: input.args[0] === "rev-parse" ? "base\n" : "c1\u001fCheck the document owner\n",
+            stderr: "",
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          }),
+      }),
+    ),
+    Layer.provide(NodeCrypto.layer),
+    Layer.provideMerge(harness.layer),
+  );
 
 function makeHarness(options: HarnessOptions = {}) {
   const layerDatabase = SqlitePersistence.layerMemory;
@@ -453,6 +481,102 @@ it.effect(
         1,
       );
     }).pipe(Effect.provide(SecurityWorkflows.layer.pipe(Layer.provideMerge(harness.layer))));
+  },
+);
+
+it.effect(
+  "links a workflow started from a finding both ways, and keeps the link after the thread is deleted",
+  () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const findings = yield* Findings.FindingsService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
+        VALUES (${projectId}, 'Project', '/repo', '[]', '2026-01-01', '2026-01-01')`;
+      const finding = yield* findings.create({
+        projectId,
+        severity: "high",
+        title: "Missing ownership check",
+        description: "Any signed-in user can read another tenant's document.",
+        evidence: [
+          { path: "src/documents.ts", startLine: 12, endLine: 14, snippet: "return db.get(id)" },
+        ],
+        suggestedFix: "Compare the document owner with the session user.",
+      });
+      const input = {
+        templateId: "finding-verification",
+        revision: 1,
+        // The finding input is left empty: the service fills it from the finding.
+        inputs: { target: "/repo", scope: "Repository only." },
+        id: finding.id,
+        commandId: CommandId.make("workflow:verify-finding"),
+        projectId,
+        modelSelection,
+        runtimeMode: "approval-required" as const,
+        interactionMode: "default" as const,
+        workspaceStrategy: { type: "root" as const },
+        createdBy: "user" as const,
+        creationSource: "web" as const,
+      };
+      const result = yield* findings.startWorkflow(input);
+      // A retried command returns the same thread and does not record a second run.
+      yield* findings.startWorkflow(input);
+
+      const projection = yield* threads.getThreadProjection(result.threadId);
+      assert.deepEqual(projection.thread.tags, [
+        securityWorkflowTag("finding-verification"),
+        findingTag(finding.id),
+      ]);
+      const snapshot = renderFindingInput(yield* findings.get({ projectId, id: finding.id }));
+      assert.include(snapshot, "src/documents.ts:12-14");
+      assert.include(projection.messages[0]?.text ?? "", snapshot);
+      assert.deepEqual((yield* findings.get({ projectId, id: finding.id })).workflowRuns, [
+        {
+          threadId: result.threadId,
+          templateId: "finding-verification",
+          startedAt: (yield* findings.get({ projectId, id: finding.id })).workflowRuns[0]!
+            .startedAt,
+          threadTitle: "Finding verification",
+          status: "working",
+          commits: [{ sha: "c1", subject: "Check the document owner" }],
+        },
+      ]);
+
+      const supplied = yield* findings.startWorkflow({
+        ...input,
+        commandId: CommandId.make("workflow:verify-pasted"),
+        inputs: { ...input.inputs, finding: "Pasted text wins." },
+      });
+      const pasted = yield* threads.getThreadProjection(supplied.threadId);
+      assert.include(pasted.messages[0]?.text ?? "", "Pasted text wins.");
+      assert.notInclude(pasted.messages[0]?.text ?? "", "src/documents.ts:12-14");
+
+      const unknown = yield* findings
+        .startWorkflow({
+          ...input,
+          commandId: CommandId.make("workflow:unknown-finding"),
+          id: FindingId.make("missing"),
+        })
+        .pipe(Effect.flip);
+      assert.equal(unknown.reason, "not-found");
+      assert.equal(
+        (yield* threads.listProjectThreads({ projectId, includeSubagents: false })).length,
+        2,
+      );
+
+      yield* threads.dispatch({
+        type: "thread.delete",
+        commandId: CommandId.make("workflow:delete-run"),
+        threadId: result.threadId,
+      });
+      const afterDelete = yield* findings.get({ projectId, id: finding.id });
+      assert.deepInclude(
+        afterDelete.workflowRuns.find((run) => run.threadId === result.threadId),
+        { threadTitle: null, status: "unavailable", commits: [] },
+      );
+      assert.lengthOf(afterDelete.workflowRuns, 2);
+    }).pipe(Effect.provide(layerFindingWorkflows(harness)));
   },
 );
 

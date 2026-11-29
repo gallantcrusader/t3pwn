@@ -51,6 +51,9 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.findingsCreate,
       WS_METHODS.findingsUpdateStatus,
       WS_METHODS.findingsDelete,
+      WS_METHODS.findingsMerge,
+      WS_METHODS.findingsUnmerge,
+      WS_METHODS.findingsStartWorkflow,
     ])
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
   });

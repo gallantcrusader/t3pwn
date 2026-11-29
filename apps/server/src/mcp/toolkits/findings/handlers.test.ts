@@ -1,7 +1,13 @@
 import { expect, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  FindingId,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -11,6 +17,8 @@ import { Tool } from "effect/ai";
 import * as Findings from "../../../findings/FindingsService.ts";
 import { runMigrations } from "../../../persistence/Migrations.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
+import * as SecurityWorkflows from "../../../securityWorkflows/SecurityWorkflowService.ts";
+import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as Testkit from "../../McpToolAccess.testkit.ts";
@@ -24,6 +32,8 @@ const report = {
   evidence: [{ path: "src/files.ts", startLine: 2, endLine: 3, snippet: "readFile(path)" }],
   suggestedFix: "Validate the path.",
 };
+
+const idOf = Schema.decodeUnknownSync(Schema.Struct({ id: FindingId }));
 
 it("decodes MCP finding inputs and rejects malformed evidence, priorities and statuses", () => {
   const decode = Schema.decodeUnknownSync(FindingsToolkit.tools.report_finding.parametersSchema);
@@ -42,6 +52,17 @@ it("decodes MCP finding inputs and rejects malformed evidence, priorities and st
   expect(() => update({ id: "finding", status: "verified" })).toThrow();
   const list = Schema.decodeUnknownSync(FindingsToolkit.tools.list_findings.parametersSchema);
   expect(() => list({ limit: 101 })).toThrow();
+  expect(decode({ ...report, idempotencyKey: "path-escape" })).toMatchObject({
+    idempotencyKey: "path-escape",
+  });
+  expect(() => decode({ ...report, idempotencyKey: " " })).toThrow();
+  const merge = Schema.decodeUnknownSync(FindingsToolkit.tools.merge_findings.parametersSchema);
+  expect(merge({ id: "primary", duplicateIds: ["duplicate"] })).toEqual({
+    id: "primary",
+    duplicateIds: ["duplicate"],
+  });
+  for (const input of [{ id: "primary" }, { id: "primary", duplicateIds: [] }])
+    expect(() => merge(input)).toThrow();
   for (const tool of Object.values(FindingsToolkit.tools))
     expect(Tool.getJsonSchema(tool).type).toBe("object");
 });
@@ -96,10 +117,56 @@ it.effect(
           turnId: shell.activeRunId,
           status: "open",
         });
-        const listed = yield* toolkit
-          .handle("list_findings", {})
-          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
-        expect(listed.at(-1)?.result).toMatchObject({ findings: [result] });
+        const call = <Name extends keyof typeof FindingsToolkit.tools>(
+          name: Name,
+          input: Parameters<typeof toolkit.handle<Name>>[1],
+        ) =>
+          toolkit.handle(name, input).pipe(
+            Stream.unwrap,
+            Stream.runCollect,
+            Effect.provide(dependencies),
+            Effect.map((parts) => parts.at(-1)?.result as Record<string, unknown> | undefined),
+          );
+        const listed = yield* call("list_findings", {});
+        expect(listed).toMatchObject({ findings: [result] });
+        // A retried report returns the first finding; a second review of the issue adds another.
+        const keyed = yield* call("report_finding", { ...report, idempotencyKey: "path-escape" });
+        expect(yield* call("report_finding", { ...report, idempotencyKey: "path-escape" })).toEqual(
+          keyed,
+        );
+        const primaryId = idOf(result).id;
+        const duplicateId = idOf(keyed).id;
+        // An agent reads the evidence it needs to judge a duplicate, then merges and can undo it.
+        expect(yield* call("get_finding", { id: duplicateId })).toMatchObject({
+          id: duplicateId,
+          description: report.description,
+          evidence: report.evidence,
+          suggestedFix: report.suggestedFix,
+        });
+        expect(
+          yield* call("merge_findings", { id: primaryId, duplicateIds: [duplicateId] }),
+        ).toMatchObject({ id: primaryId, duplicateCount: 1 });
+        expect(yield* call("list_findings", {})).toMatchObject({
+          findings: [{ id: primaryId, duplicateCount: 1 }],
+        });
+        expect(yield* call("get_finding", { id: primaryId })).toMatchObject({
+          duplicates: [{ id: duplicateId, threadId, evidence: report.evidence }],
+          workflowRuns: [],
+        });
+        expect(
+          yield* call("merge_findings", { id: duplicateId, duplicateIds: [primaryId] }),
+        ).toMatchObject({ _tag: "FindingError", reason: "invalid-merge" });
+        expect(yield* call("unmerge_finding", { id: duplicateId })).toMatchObject({
+          id: duplicateId,
+          mergedInto: null,
+        });
+        expect(yield* call("list_findings", {})).toMatchObject({
+          findings: expect.arrayContaining([
+            expect.objectContaining({ id: duplicateId }),
+            expect.objectContaining({ id: primaryId, duplicateCount: 0 }),
+          ]),
+        });
+        yield* call("merge_findings", { id: primaryId, duplicateIds: [duplicateId] });
         const forbidden = yield* toolkit
           .handle("report_finding", { ...report, projectId: ProjectId.make("other") })
           .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
@@ -124,6 +191,19 @@ it.effect(
           .handle("report_finding", { ...report, projectId })
           .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(readOnlyDependencies));
         expect(denied.at(-1)?.result).toMatchObject({ code: "capability_denied" });
+        for (const [name, input] of [
+          ["merge_findings", { projectId, id: primaryId, duplicateIds: [duplicateId] }],
+          ["unmerge_finding", { projectId, id: duplicateId }],
+        ] as const) {
+          const refused = yield* reader
+            .handle(name, input)
+            .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(readOnlyDependencies));
+          expect(refused.at(-1)?.result).toMatchObject({ code: "capability_denied" });
+        }
+        const read = yield* reader
+          .handle("get_finding", { projectId, id: primaryId })
+          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(readOnlyDependencies));
+        expect(read.at(-1)?.result).toMatchObject({ duplicates: [{ id: duplicateId }] });
         expect(
           (yield* (yield* Findings.FindingsService).list({ projectId })).findings,
         ).toHaveLength(1);
@@ -133,6 +213,8 @@ it.effect(
         Findings.layer.pipe(
           Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
           Layer.provide(NodeCrypto.layer),
+          Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+          Layer.provide(Layer.mock(SecurityWorkflows.SecurityWorkflowService)({})),
         ),
       ),
     ),

@@ -1,4 +1,5 @@
 import {
+  FindingId,
   ModelSelection,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   OrchestratorMcpEnvironmentTarget,
@@ -13,6 +14,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import { Tool, Toolkit } from "effect/ai";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as Findings from "../../../findings/FindingsService.ts";
 import * as SecurityWorkflows from "../../../securityWorkflows/SecurityWorkflowService.ts";
 
 const shared = {
@@ -22,6 +24,7 @@ const shared = {
     McpInvocationContext.McpInvocationContext,
     ThreadManagement.ThreadManagementService,
     SecurityWorkflows.SecurityWorkflowService,
+    Findings.FindingsService,
     SecureRandom.SecureRandom,
   ],
 };
@@ -37,7 +40,7 @@ const ListTool = Tool.make("list_security_workflows", {
 const RunTool = Tool.make("run_security_workflow", {
   ...shared,
   description:
-    "Start a security workflow as a new thread; its first message is the filled template. Take `templateId`, `revision` and input names from `list_security_workflows`. Only for targets the user is authorized to test. Omit `projectId` and model to inherit yours; modes are yours. To repeat it, use `schedule_task` with `securityWorkflow`. Mention it with its `link`.",
+    "Start a security workflow as a new thread; its first message is the filled template. Take `templateId`, `revision` and input names from `list_security_workflows`. Only for targets the user is authorized to test. Pass `findingId` to verify or fix a recorded finding: the finding lists the run, and an omitted `finding` input is filled from it. Omit `projectId` and model to inherit yours; modes are yours. To repeat it, use `schedule_task` with `securityWorkflow`. Mention it with its `link`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     templateId: SecurityWorkflowSelection.fields.templateId,
@@ -45,6 +48,7 @@ const RunTool = Tool.make("run_security_workflow", {
     inputs: SecurityWorkflowSelection.fields.inputs.annotate({
       description: "Text per template input name, such as `target` and `scope`.",
     }),
+    findingId: Schema.optional(FindingId),
     projectId: Schema.optional(ProjectId),
     modelSelection: Schema.optional(ModelSelection),
     workspaceStrategy: Schema.optional(

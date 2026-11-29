@@ -2432,6 +2432,16 @@ export const layerWsRpc = (
         [WS_METHODS.findingsGet]: (input) => findings.get(input),
         [WS_METHODS.findingsUpdateStatus]: (input) => findings.updateStatus(input),
         [WS_METHODS.findingsDelete]: (input) => findings.delete(input),
+        [WS_METHODS.findingsMerge]: (input) => findings.merge(input),
+        [WS_METHODS.findingsUnmerge]: (input) => findings.unmerge(input),
+        [WS_METHODS.findingsStartWorkflow]: (input) =>
+          findings
+            .startWorkflow({
+              ...input,
+              createdBy: "user",
+              creationSource: input.creationSource ?? "web",
+            })
+            .pipe(Effect.map((result) => ({ threadId: result.threadId }))),
         [WS_METHODS.workflowsSubscribe]: (input) =>
           input.changes === true ? workflows.watch : Workflows.wholeLists(workflows.watch),
         [WS_METHODS.workflowsCounts]: (_input) => workflows.counts,
@@ -3861,7 +3871,7 @@ export const layerWsRpc = (
     }),
     // FindingsService holds no state, so each connection builds its own over the shared SqlClient.
   ).pipe(
-    Layer.provide(Findings.layer),
+    Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
     Layer.provide(ScopeService.layer),
     Layer.provide(BinaryAnalysis.layer),
   );
