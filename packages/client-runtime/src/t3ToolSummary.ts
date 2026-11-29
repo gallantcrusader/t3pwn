@@ -1869,6 +1869,56 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "forum-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Read the swarm forum {count} time} other {Read the swarm forum {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to read the swarm forum {count} time} other {Tried to read the swarm forum {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "forum-post": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Posted to the swarm forum {count} time} other {Posted to the swarm forum {count} times}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to post to the swarm forum {count} time} other {Tried to post to the swarm forum {count} times}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "swarm-start": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg("{count, plural, one {Started {count} swarm} other {Started {count} swarms}}", {
+              count,
+            }),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to start {count} swarm} other {Tried to start {count} swarms}}",
+              { count },
+            ),
+          );
+      break;
+    }
     case "finding-status": {
       const count = countEntities(entityIds("id"));
       label = done

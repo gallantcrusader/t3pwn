@@ -70,6 +70,9 @@ export type T3McpToolSummaryAction =
   | "finding-report"
   | "finding-list"
   | "finding-status"
+  | "forum-read"
+  | "forum-post"
+  | "swarm-start"
   | "list-issues"
   | "read-issue"
   | "create-issue"
@@ -449,6 +452,9 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Update", "Updating", "Updated", "a finding's status"],
     "finding-status",
   ),
+  forum_read: tool(["Read", "Reading", "Read", "the swarm forum"], "forum-read"),
+  forum_post: tool(["Post", "Posting", "Posted", "to the swarm forum"], "forum-post"),
+  swarm_start: tool(["Start", "Starting", "Started", "a swarm"], "swarm-start"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
 };
 
