@@ -82,8 +82,20 @@ in the originating thread, or in a project draft if that thread is unavailable. 
 to load findings reported by an agent or reviewed on another device. Findings stay with the project
 when their originating thread is removed.
 
+When several reviews report the same issue, open the finding you want to keep, choose **Merge
+duplicates** and select the others. They leave the queue and board, and the finding lists each
+under **Also reported by** with its thread, report time and evidence. **Unmerge** makes a report
+its own finding again, with the status it had. Deleting a finding restores the reports merged into
+it. Agents can merge duplicates too, and a retried report with the same idempotency key does not
+add a second finding.
+
+**Verify** and **Fix** start a [security workflow](security-workflows.md) with the finding filled
+in. The finding then lists its **Workflow runs**: the thread, its status, and the commits made in
+the run's checkout while it worked. A run whose thread was deleted stays listed as unavailable.
+
 On mobile, **Settings → Projects** shows a read-only findings list for the selected project’s
-connected checkouts. Review statuses and evidence on web or desktop.
+connected checkouts, including which threads also reported a merged finding. Review statuses and
+evidence, merge, and start workflows on web or desktop.
 
 ## Security skills and learning memory
 
