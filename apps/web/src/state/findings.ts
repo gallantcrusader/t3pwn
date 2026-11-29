@@ -14,3 +14,15 @@ export const findingsDelete = createEnvironmentRpcCommand(connectionAtomRuntime,
   label: "environment-data:findings:delete",
   tag: WS_METHODS.findingsDelete,
 });
+export const findingsMerge = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:findings:merge",
+  tag: WS_METHODS.findingsMerge,
+});
+export const findingsUnmerge = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:findings:unmerge",
+  tag: WS_METHODS.findingsUnmerge,
+});
+export const findingsStartWorkflow = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:findings:start-workflow",
+  tag: WS_METHODS.findingsStartWorkflow,
+});

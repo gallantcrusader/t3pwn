@@ -70,6 +70,9 @@ export type T3McpToolSummaryAction =
   | "finding-report"
   | "finding-list"
   | "finding-status"
+  | "finding-read"
+  | "finding-merge"
+  | "finding-unmerge"
   | "list-issues"
   | "read-issue"
   | "create-issue"
@@ -445,6 +448,9 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   report_finding: tool(["Report", "Reporting", "Reported", "a finding"], "finding-report"),
   list_findings: tool(["List", "Listing", "Listed", "findings"], "finding-list"),
+  get_finding: tool(["Read", "Reading", "Read", "a finding"], "finding-read"),
+  merge_findings: tool(["Merge", "Merging", "Merged", "duplicate findings"], "finding-merge"),
+  unmerge_finding: tool(["Unmerge", "Unmerging", "Unmerged", "a finding"], "finding-unmerge"),
   update_finding_status: tool(
     ["Update", "Updating", "Updated", "a finding's status"],
     "finding-status",

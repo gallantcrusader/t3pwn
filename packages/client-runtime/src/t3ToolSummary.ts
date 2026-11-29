@@ -1869,6 +1869,56 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "finding-read": {
+      const count = countEntities(entityIds("id"));
+      label = done
+        ? resolve(
+            msg("{count, plural, one {Read {count} finding} other {Read {count} findings}}", {
+              count,
+            }),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to read {count} finding} other {Tried to read {count} findings}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "finding-merge": {
+      const count = countEntities(entityIds("id"));
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Merged duplicates into {count} finding} other {Merged duplicates into {count} findings}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to merge duplicates into {count} finding} other {Tried to merge duplicates into {count} findings}}",
+              { count },
+            ),
+          );
+      break;
+    }
+    case "finding-unmerge": {
+      const count = countEntities(entityIds("id"));
+      label = done
+        ? resolve(
+            msg(
+              "{count, plural, one {Unmerged {count} finding} other {Unmerged {count} findings}}",
+              { count },
+            ),
+          )
+        : resolve(
+            msg(
+              "{count, plural, one {Tried to unmerge {count} finding} other {Tried to unmerge {count} findings}}",
+              { count },
+            ),
+          );
+      break;
+    }
     case "finding-status": {
       const count = countEntities(entityIds("id"));
       label = done

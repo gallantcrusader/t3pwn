@@ -4,12 +4,19 @@ import { useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT } from "gt-react";
-import { CommandId, type EnvironmentId, type SecurityWorkflowInputs } from "@t3tools/contracts";
-import { securityWorkflowTag } from "@t3tools/shared/securityWorkflows";
+import { T, Var, useGT } from "gt-react";
+import {
+  CommandId,
+  type EnvironmentId,
+  type Finding,
+  type SecurityWorkflowInputs,
+} from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { renderFindingInput, securityWorkflowTag } from "@t3tools/shared/securityWorkflows";
 import { useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { findingsStartWorkflow } from "../../state/findings";
 import { securityWorkflowsEnvironment } from "../../state/securityWorkflows";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -67,10 +74,12 @@ function Picker({
 function WorkflowForm({
   project,
   initialTemplateId,
+  finding,
   close,
 }: {
   readonly project: EnvironmentProject;
   readonly initialTemplateId: string | null;
+  readonly finding: Finding | null;
   readonly close: () => void;
 }) {
   const gt = useGT();
@@ -78,7 +87,10 @@ function WorkflowForm({
   const query = useEnvironmentQuery(
     securityWorkflowsEnvironment.templates({ environmentId, input: {} }),
   );
-  const templates = query.data ?? [];
+  // A run for a finding uses a template that takes one.
+  const templates = (query.data ?? []).filter(
+    (entry) => finding === null || entry.inputs.some((field) => field.name === "finding"),
+  );
   const providersByEnvironment = useEnvironmentProviders();
   const providers = providersByEnvironment.get(environmentId) ?? [];
   const settings = useEnvironmentSettings(environmentId);
@@ -101,12 +113,19 @@ function WorkflowForm({
   const [inputs, setInputs] = useState<SecurityWorkflowInputs>({
     target: project.workspaceRoot,
     scope: "",
+    // A copy of the finding as it is now; the run keeps it if the finding changes later.
+    ...(finding === null ? {} : { finding: renderFindingInput(finding) }),
   });
   const [pending, setPending] = useState(false);
   const [scheduled, setScheduled] = useState(false);
   const start = useAtomCommand(securityWorkflowsEnvironment.start);
+  const startForFinding = useAtomCommand(findingsStartWorkflow);
   const schedule = useAtomCommand(serverEnvironment.upsertScheduledTask);
-  const canStart = useAtomValue(securityWorkflowsEnvironment.start.permissionAtom(environmentId));
+  const canStart = useAtomValue(
+    (finding === null ? securityWorkflowsEnvironment.start : findingsStartWorkflow).permissionAtom(
+      environmentId,
+    ),
+  );
   const canSchedule = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
@@ -135,7 +154,9 @@ function WorkflowForm({
       commandId: CommandId.make(randomUUID()),
       projectId: project.id,
       modelSelection: chosenModel.selection,
-      runtimeMode: settings.defaultRuntimeMode,
+      // The project's permission mode, as a new thread in it gets.
+      runtimeMode: resolveProjectSettings(settings, project.id, project).settings
+        .defaultRuntimeMode,
       interactionMode: "default" as const,
       workspaceStrategy: { type: "root" as const },
     };
@@ -156,7 +177,10 @@ function WorkflowForm({
       setPending(false);
       if (AsyncResult.isSuccess(result)) setScheduled(true);
     } else {
-      const result = await start({ environmentId, input });
+      const result =
+        finding === null
+          ? await start({ environmentId, input })
+          : await startForFinding({ environmentId, input: { ...input, id: finding.id } });
       setPending(false);
       if (AsyncResult.isSuccess(result)) {
         close();
@@ -182,6 +206,13 @@ function WorkflowForm({
       <p className="text-sm text-muted-foreground">
         {template?.description ?? gt("Loading templates…")}
       </p>
+      {finding === null ? null : (
+        <p className="text-sm text-muted-foreground">
+          <T>
+            This run is linked to the finding “<Var>{finding.title}</Var>” and appears on it.
+          </T>
+        </p>
+      )}
       <Picker
         label={gt("Provider and model")}
         value={chosenModel?.value ?? ""}
@@ -215,13 +246,16 @@ function WorkflowForm({
         <Button disabled={!ready || !canStart || pending} onClick={() => void submit(false)}>
           <T>Start workflow</T>
         </Button>
-        <Button
-          variant="outline"
-          disabled={!ready || !canSchedule || pending}
-          onClick={() => void submit(true)}
-        >
-          <T>Schedule weekly</T>
-        </Button>
+        {/* A schedule holds no finding link, so it is offered only without one. */}
+        {finding === null ? (
+          <Button
+            variant="outline"
+            disabled={!ready || !canSchedule || pending}
+            onClick={() => void submit(true)}
+          >
+            <T>Schedule weekly</T>
+          </Button>
+        ) : null}
       </div>
       {scheduled ? (
         <p role="status" className="text-sm">
@@ -263,7 +297,8 @@ function WorkflowForm({
 export function SecurityWorkflowDialog() {
   const gt = useGT();
   const state = useSecurityWorkflowDialog();
-  const projects = useProjects().filter(
+  const allProjects = useProjects();
+  const projects = allProjects.filter(
     (project) => project.archivedAt == null && !project.isScratch,
   );
   const { environments } = useEnvironments();
@@ -272,17 +307,21 @@ export function SecurityWorkflowDialog() {
   const [projectKey, setProjectKey] = useState<string | null>(null);
   const keyFor = (project: { readonly environmentId: EnvironmentId; readonly id: string }) =>
     `${project.environmentId}/${project.id}`;
+  // A finding's project is used as it is, archived or not.
   const requested = state.projectRef
-    ? projects.find(
+    ? (state.finding === null ? projects : allProjects).find(
         (project) =>
           project.environmentId === state.projectRef?.environmentId &&
           project.id === state.projectRef.projectId,
       )
     : undefined;
+  // A finding belongs to one project, so its run cannot move to another.
   const project =
-    projects.find((entry) => keyFor(entry) === projectKey) ?? requested ?? projects[0];
+    state.finding === null
+      ? (projects.find((entry) => keyFor(entry) === projectKey) ?? requested ?? projects[0])
+      : requested;
   const close = () => {
-    useSecurityWorkflowDialog.setState({ open: false });
+    useSecurityWorkflowDialog.setState({ open: false, finding: null });
     setProjectKey(null);
   };
   return (
@@ -302,24 +341,27 @@ export function SecurityWorkflowDialog() {
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <Picker
-            label={gt("Project")}
-            value={project ? keyFor(project) : ""}
-            options={projects.map((entry) => ({
-              value: keyFor(entry),
-              label:
-                environments.length > 1
-                  ? `${entry.title} · ${environmentLabel(entry.environmentId)}`
-                  : entry.title,
-            }))}
-            onChange={setProjectKey}
-          />
+          {state.finding === null ? (
+            <Picker
+              label={gt("Project")}
+              value={project ? keyFor(project) : ""}
+              options={projects.map((entry) => ({
+                value: keyFor(entry),
+                label:
+                  environments.length > 1
+                    ? `${entry.title} · ${environmentLabel(entry.environmentId)}`
+                    : entry.title,
+              }))}
+              onChange={setProjectKey}
+            />
+          ) : null}
           {state.open && project ? (
             <div className="mt-4">
               <WorkflowForm
-                key={keyFor(project)}
+                key={`${keyFor(project)}/${state.finding?.id ?? ""}`}
                 project={project}
                 initialTemplateId={state.templateId}
+                finding={state.finding}
                 close={close}
               />
             </div>
