@@ -23,7 +23,7 @@ it.effect(
       yield* insertProject(sql);
       yield* sql`INSERT INTO project_learning_lessons (id, project_id, thread_id, text, sources_json, created_at)
         VALUES ('lesson', 'project', 'thread', 'Kept', '[]', '2026-01-01')`;
-      expect(yield* runMigrations()).toEqual([[125, "ProjectLearningSuggestions"]]);
+      expect(yield* runMigrations()).toContainEqual([125, "ProjectLearningSuggestions"]);
       expect(yield* sql`SELECT text FROM project_learning_lessons`).toEqual([{ text: "Kept" }]);
       yield* insertSuggestion(sql);
       yield* sql`INSERT INTO project_learning_settings (project_id, suggest_lessons) VALUES ('project', 1)`;
@@ -57,10 +57,7 @@ it.effect("keeps suggestions when the migration was recorded under another id", 
     yield* insertProject(sql);
     yield* insertSuggestion(sql);
 
-    expect(yield* runMigrations()).toEqual([
-      [124, "Swarms"],
-      [125, "ProjectLearningSuggestions"],
-    ]);
+    expect(yield* runMigrations()).toContainEqual([125, "ProjectLearningSuggestions"]);
     expect(yield* sql`SELECT id FROM project_learning_suggestions`).toEqual([{ id: "suggestion" }]);
     expect(
       yield* sql`SELECT migration_id FROM effect_sql_migrations WHERE name = 'ProjectLearningSuggestions'`,

@@ -16,9 +16,17 @@ model, then fill the template's inputs. Every template takes the target and the
 authorized scope, exclusions and limits. Verification and fix templates also
 take the finding, and a fix candidate takes the test command that proves it.
 
-The run starts in the project folder with your default permission mode. A fix
-candidate may change source files there; review them like any other thread's
-changes.
+The run starts in the project folder with the permission mode a new thread in
+that project gets. A fix candidate may change source files there; review them
+like any other thread's changes.
+
+## Start from a finding
+
+Open a finding on the **Findings** page and choose **Verify** or **Fix**. The
+workflow opens with the finding's description, evidence and suggested fix
+already filled in; edit them if you need to. The text is a copy, so the run
+keeps it when the finding changes later. The thread shows a **Finding** badge
+that opens the finding, and the finding lists the run.
 
 On mobile, **Start a security workflow** is on the new-task screen and uses the
 project and model of your draft.
@@ -38,4 +46,6 @@ tasks**. Rewriting its prompt there turns it into an ordinary scheduled task.
 ## From an agent
 
 Agents can list templates with `list_security_workflows`, start a run with
-`run_security_workflow`, and repeat one with `schedule_task`.
+`run_security_workflow`, and repeat one with `schedule_task`. Passing a
+`findingId` to `run_security_workflow` links the run to that finding and fills
+the finding input from it.

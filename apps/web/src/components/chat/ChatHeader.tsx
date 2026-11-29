@@ -45,6 +45,7 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
+import { FindingBadge } from "../findings/FindingBadge";
 import { SecurityWorkflowBadge } from "../securityWorkflows/SecurityWorkflowBadge";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -55,6 +56,8 @@ interface ChatHeaderProps {
   activeThreadLinkOrigin?: string | null | undefined;
   /** The security workflow template this thread is a run of, if any. */
   activeThreadSecurityWorkflowId?: string | null | undefined;
+  /** The finding this thread's workflow was started from. */
+  activeThreadFindingId?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
@@ -81,6 +84,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadTitle,
   activeThreadLinkOrigin,
   activeThreadSecurityWorkflowId,
+  activeThreadFindingId,
   isServerThread,
   activeProject,
   parentThreadLink,
@@ -416,6 +420,12 @@ export const ChatHeader = memo(function ChatHeader({
             <SecurityWorkflowBadge
               projectRef={scopeProjectRef(activeProject.environmentId, activeProject.id)}
               templateId={activeThreadSecurityWorkflowId}
+            />
+          ) : null}
+          {renamingTitle === null && activeThreadFindingId && activeProject ? (
+            <FindingBadge
+              projectRef={scopeProjectRef(activeProject.environmentId, activeProject.id)}
+              findingId={activeThreadFindingId}
             />
           ) : null}
         </WorkspaceBreadcrumbItem>

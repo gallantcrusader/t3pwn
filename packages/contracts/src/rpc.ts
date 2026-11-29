@@ -130,6 +130,8 @@ import {
   FindingKey,
   FindingListInput,
   FindingListResult,
+  FindingMergeInput,
+  FindingStartWorkflowInput,
   FindingSummary,
   FindingUpdateStatusInput,
 } from "./finding.ts";
@@ -732,6 +734,9 @@ export const WS_METHODS = {
   swarmsDelete: "swarms.delete",
   swarmsResume: "swarms.resume",
   swarmsForumSubscribe: "swarms.forumSubscribe",
+  findingsMerge: "findings.merge",
+  findingsUnmerge: "findings.unmerge",
+  findingsStartWorkflow: "findings.startWorkflow",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -2550,6 +2555,21 @@ const WsFindingsUpdateStatusRpc = Rpc.make(WS_METHODS.findingsUpdateStatus, {
   success: FindingSummary,
   error: findingRpcError,
 });
+const WsFindingsMergeRpc = Rpc.make(WS_METHODS.findingsMerge, {
+  payload: FindingMergeInput,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsUnmergeRpc = Rpc.make(WS_METHODS.findingsUnmerge, {
+  payload: FindingKey,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsStartWorkflowRpc = Rpc.make(WS_METHODS.findingsStartWorkflow, {
+  payload: FindingStartWorkflowInput,
+  success: SecurityWorkflowStartResult,
+  error: Schema.Union([FindingError, SecurityWorkflowError, EnvironmentAuthorizationError]),
+});
 const WsFindingsDeleteRpc = Rpc.make(WS_METHODS.findingsDelete, {
   payload: FindingKey,
   success: Schema.Void,
@@ -2824,6 +2844,9 @@ export const WsRpcGroup = RpcGroup.make(
     error: swarmRpcError,
     stream: true,
   }),
+  WsFindingsMergeRpc,
+  WsFindingsUnmergeRpc,
+  WsFindingsStartWorkflowRpc,
   Rpc.make(WS_METHODS.securityWorkflowsList, {
     payload: Schema.Struct({}),
     success: Schema.Array(SecurityWorkflowTemplate),

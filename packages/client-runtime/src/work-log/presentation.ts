@@ -763,6 +763,8 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "finding-status":
     case "forum-post":
     case "swarm-start":
+    case "finding-merge":
+    case "finding-unmerge":
       return 0;
     case "other":
     case "update":

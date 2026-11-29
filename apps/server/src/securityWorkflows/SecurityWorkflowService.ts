@@ -9,10 +9,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 
-type StartInput = Omit<SecurityWorkflowStartInput, "creationSource"> &
+export type StartInput = Omit<SecurityWorkflowStartInput, "creationSource"> &
   Pick<ThreadLaunch.ThreadLaunchInput, "createdBy" | "creationSource" | "linkOrigin"> & {
     /** Defaults to the template's name. */
     readonly title?: string | undefined;
+    /** Added after the template's own tag. */
+    readonly tags?: ReadonlyArray<string> | undefined;
     readonly initialMessage?:
       | Pick<
           ThreadLaunch.ThreadLaunchInitialMessage,
@@ -50,7 +52,7 @@ const make = Effect.gen(function* () {
         commandId: input.commandId,
         projectId: input.projectId,
         title: input.title ?? rendered.template.name,
-        tags: [securityWorkflowTag(rendered.template.id)],
+        tags: [securityWorkflowTag(rendered.template.id), ...(input.tags ?? [])],
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
         interactionMode: input.interactionMode,

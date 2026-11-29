@@ -1,4 +1,8 @@
-import type { SecurityWorkflowSelection, SecurityWorkflowTemplate } from "@t3tools/contracts";
+import type {
+  Finding,
+  SecurityWorkflowSelection,
+  SecurityWorkflowTemplate,
+} from "@t3tools/contracts";
 
 type TemplateInput = SecurityWorkflowTemplate["inputs"][number];
 
@@ -230,6 +234,48 @@ export function securityWorkflowTemplateIdFromTags(
 ): string | null {
   const tag = tags?.find((entry) => entry.startsWith(SECURITY_WORKFLOW_TAG_PREFIX));
   return tag === undefined ? null : tag.slice(SECURITY_WORKFLOW_TAG_PREFIX.length);
+}
+
+const FINDING_TAG_PREFIX = "finding:";
+
+/** The thread tag that names the finding a workflow run was started from. */
+export function findingTag(findingId: string): string {
+  return `${FINDING_TAG_PREFIX}${findingId}`;
+}
+
+export function findingIdFromTags(tags: ReadonlyArray<string> | undefined): string | null {
+  const tag = tags?.find((entry) => entry.startsWith(FINDING_TAG_PREFIX));
+  return tag === undefined ? null : tag.slice(FINDING_TAG_PREFIX.length);
+}
+
+/** The templates whose `finding` input a finding fills. */
+export const FINDING_WORKFLOW_TEMPLATE_IDS = {
+  verify: "finding-verification",
+  fix: "fix-candidate",
+} as const;
+
+// SecurityWorkflowInputs caps one input at this many characters.
+const FINDING_INPUT_LIMIT = 32_000;
+
+/**
+ * A finding as the text of a template's `finding` input. It is a copy: a run keeps the text it
+ * started with when the finding later changes or is deleted.
+ */
+export function renderFindingInput(
+  finding: Pick<Finding, "id" | "severity" | "title" | "description" | "evidence" | "suggestedFix">,
+): string {
+  const text = [
+    `Finding ${finding.id} (${finding.severity}): ${finding.title}`,
+    finding.description,
+    ...finding.evidence.map(
+      (evidence) =>
+        `Evidence: ${evidence.path}:${evidence.startLine}-${evidence.endLine}\n${evidence.snippet}`,
+    ),
+    ...(finding.suggestedFix.trim() === "" ? [] : [`Suggested fix:\n${finding.suggestedFix}`]),
+  ].join("\n\n");
+  if (text.length <= FINDING_INPUT_LIMIT) return text;
+  const note = `\n\n[Truncated. Read the whole finding with get_finding, id ${finding.id}.]`;
+  return `${text.slice(0, FINDING_INPUT_LIMIT - note.length)}${note}`;
 }
 
 export type SecurityWorkflowRender =

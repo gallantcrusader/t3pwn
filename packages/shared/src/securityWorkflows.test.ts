@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import { SecurityWorkflowTemplate, ThreadTag } from "@t3tools/contracts";
 import {
+  FindingId,
+  SecurityWorkflowInputs,
+  SecurityWorkflowTemplate,
+  ThreadTag,
+} from "@t3tools/contracts";
+import {
+  FINDING_WORKFLOW_TEMPLATE_IDS,
   SECURITY_WORKFLOW_TEMPLATES,
+  findingIdFromTags,
+  findingTag,
+  renderFindingInput,
   renderSecurityWorkflow,
   securityWorkflowTag,
   securityWorkflowTemplateIdFromTags,
@@ -10,6 +19,7 @@ import {
 
 const decodeTemplate = Schema.decodeSync(SecurityWorkflowTemplate);
 const decodeThreadTag = Schema.decodeSync(ThreadTag);
+const decodeInputs = Schema.decodeSync(SecurityWorkflowInputs);
 
 const inputs = {
   target: "/home/user/acme/app",
@@ -73,5 +83,44 @@ describe("security workflow templates", () => {
       { templateId: "repository-review", revision: 2, inputs },
     ])
       expect(renderSecurityWorkflow(selection)).toEqual({ problem: "unknown-template" });
+  });
+
+  it("tags a run with its finding and fills the finding input within the input limit", () => {
+    const id = FindingId.make("3f0c2a7e-6c1d-4a55-9d0b-7a1e2c9b4f10");
+    const tag = decodeThreadTag(findingTag(id));
+    expect(findingIdFromTags([securityWorkflowTag("fix-candidate"), tag])).toBe(id);
+    expect(findingIdFromTags([securityWorkflowTag("fix-candidate")])).toBeNull();
+    // Verify and Fix open templates that take a finding.
+    for (const templateId of Object.values(FINDING_WORKFLOW_TEMPLATE_IDS))
+      expect(
+        SECURITY_WORKFLOW_TEMPLATES.find((template) => template.id === templateId)?.inputs,
+      ).toContainEqual(expect.objectContaining({ name: "finding", required: true }));
+
+    const finding = {
+      id,
+      severity: "high" as const,
+      title: "Missing ownership check",
+      description: "Any signed-in user can read another tenant's document.",
+      evidence: [
+        { path: "api/documents.ts", startLine: 42, endLine: 44, snippet: "return db.get(id)" },
+      ],
+      suggestedFix: "Compare the owner with the session user.",
+    };
+    expect(renderFindingInput(finding)).toBe(
+      [
+        `Finding ${id} (high): Missing ownership check`,
+        "Any signed-in user can read another tenant's document.",
+        "Evidence: api/documents.ts:42-44\nreturn db.get(id)",
+        "Suggested fix:\nCompare the owner with the session user.",
+      ].join("\n\n"),
+    );
+    expect(renderFindingInput({ ...finding, suggestedFix: " " })).not.toContain("Suggested fix");
+    // A finding larger than one input is cut, and says where the rest is.
+    const large = renderFindingInput({ ...finding, description: "x".repeat(40_000) });
+    expect(decodeInputs({ finding: large })).toEqual({
+      finding: large,
+    });
+    expect(large).toHaveLength(32_000);
+    expect(large.endsWith(`get_finding, id ${id}.]`)).toBe(true);
   });
 });

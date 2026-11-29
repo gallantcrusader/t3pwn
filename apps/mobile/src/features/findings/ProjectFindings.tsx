@@ -1,6 +1,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createFindingsQueries } from "@t3tools/client-runtime/state/findings";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { FindingId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
@@ -12,9 +13,48 @@ import { SettingsSection } from "../settings/components/SettingsSection";
 
 const queries = createFindingsQueries(connectionAtomRuntime);
 
+/** Read-only: the reports merged into a finding, with the thread and time each came from. */
+function MergedReports({ project, id }: { project: EnvironmentProject; id: FindingId }) {
+  const gt = useGT();
+  const result = useAtomValue(
+    queries.detail({ environmentId: project.environmentId, input: { projectId: project.id, id } }),
+  );
+  const finding = AsyncResult.getOrElse(result, () => null);
+  if (result._tag === "Failure")
+    return (
+      <Text className="text-sm text-danger">
+        <T>Could not load the merged reports.</T>
+      </Text>
+    );
+  if (finding === null)
+    return (
+      <Text className="text-sm text-foreground-muted">
+        <T>Loading merged reports…</T>
+      </Text>
+    );
+  return (
+    <View className="gap-2 pl-3">
+      {finding.duplicates.map((duplicate) => (
+        <View key={duplicate.id} className="gap-0.5">
+          <Text className="text-sm text-foreground">
+            {duplicate.threadTitle ??
+              (duplicate.threadId === null
+                ? gt("Reported outside a thread")
+                : gt("Thread unavailable"))}
+          </Text>
+          <Text className="text-sm text-foreground-muted">
+            {duplicate.severity} · {new Date(duplicate.createdAt).toLocaleString()}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function ProjectFindings({ project }: { project: EnvironmentProject }) {
   const gt = useGT();
   const [cursor, setCursor] = useState(0);
+  const [expanded, setExpanded] = useState<FindingId | null>(null);
   const atom = queries.list({
     environmentId: project.environmentId,
     input: { projectId: project.id, cursor, limit: 20 },
@@ -44,6 +84,20 @@ export function ProjectFindings({ project }: { project: EnvironmentProject }) {
                 {finding.severity} · {finding.status}
               </Text>
               <Text className="font-t3-medium text-foreground">{finding.title}</Text>
+              {finding.duplicateCount > 0 ? (
+                <View className="items-start">
+                  <Button
+                    label={gt(
+                      "{count, plural, one {Also reported {count} more time} other {Also reported {count} more times}}",
+                      { count: finding.duplicateCount },
+                    )}
+                    tone="text"
+                    size="compact"
+                    onPress={() => setExpanded(expanded === finding.id ? null : finding.id)}
+                  />
+                </View>
+              ) : null}
+              {expanded === finding.id ? <MergedReports project={project} id={finding.id} /> : null}
             </View>
           ))
         )}

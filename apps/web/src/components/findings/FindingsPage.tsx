@@ -1,26 +1,19 @@
-import { Dialog, DialogPopup, DialogHeader, DialogTitle, DialogPanel } from "../ui/dialog";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef, scopedProjectKey } from "@t3tools/client-runtime/environment";
+import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { FindingStatus, type FindingId, type FindingSummary } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
-import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useRightPanelStore } from "../../rightPanelStore";
-import { readThreadShell, useProjects } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
-import {
-  findingsDelete,
-  findingsDetail,
-  findingsList,
-  findingsUpdateStatus,
-} from "../../state/findings";
+import { findingsList, findingsUpdateStatus } from "../../state/findings";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { FindingDetail } from "./FindingDetail";
+import type { FindingsTarget } from "./findingsSearch.logic";
 
 const statusLabels = {
   open: msg("Open", { $context: "finding status" }),
@@ -33,11 +26,15 @@ const statusLabels = {
 const projectKeyOf = (project: EnvironmentProject) =>
   scopedProjectKey({ environmentId: project.environmentId, projectId: project.id });
 
-export function FindingsPage() {
+export function FindingsPage({ environmentId, projectId, findingId }: FindingsTarget) {
   const gt = useGT();
   const projects = useProjects();
   const { environments } = useEnvironments();
-  const [projectKey, setProjectKey] = useState<string | null>(null);
+  const [projectKey, setProjectKey] = useState<string | null>(
+    environmentId !== undefined && projectId !== undefined
+      ? scopedProjectKey({ environmentId, projectId })
+      : null,
+  );
   const project =
     projects.find((candidate) => projectKeyOf(candidate) === projectKey) ?? projects[0];
   const projectLabel = (candidate: EnvironmentProject) => {
@@ -70,7 +67,15 @@ export function FindingsPage() {
           </Select>
         </div>
         {project ? (
-          <ProjectFindings key={projectKeyOf(project)} project={project} />
+          <ProjectFindings
+            key={projectKeyOf(project)}
+            project={project}
+            initialFindingId={
+              project.environmentId === environmentId && project.id === projectId
+                ? (findingId ?? null)
+                : null
+            }
+          />
         ) : (
           <p className="text-muted-foreground">
             <T>Add a project to review its findings.</T>
@@ -81,12 +86,18 @@ export function FindingsPage() {
   );
 }
 
-function ProjectFindings({ project }: { project: EnvironmentProject }) {
+function ProjectFindings({
+  project,
+  initialFindingId,
+}: {
+  project: EnvironmentProject;
+  initialFindingId: FindingId | null;
+}) {
   const gt = useGT();
   const m = useMessages();
   const [mode, setMode] = useState<"queue" | "board">("queue");
   const [cursor, setCursor] = useState(0);
-  const [selected, setSelected] = useState<FindingId | null>(null);
+  const [selected, setSelected] = useState<FindingId | null>(initialFindingId);
   const [pending, setPending] = useState(false);
   const atom = findingsList({
     environmentId: project.environmentId,
@@ -122,6 +133,14 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
           {finding.severity} · {m(statusLabels[finding.status])}
         </span>
         <h3 className="mt-1 break-words text-sm font-medium">{finding.title}</h3>
+        {finding.duplicateCount > 0 ? (
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {gt(
+              "{count, plural, one {Also reported {count} more time} other {Also reported {count} more times}}",
+              { count: finding.duplicateCount },
+            )}
+          </span>
+        ) : null}
       </button>
       <div className="mt-3">
         <Select
@@ -245,138 +264,12 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
           key={selected}
           project={project}
           id={selected}
+          candidates={(data?.findings ?? []).filter((finding) => finding.id !== selected)}
           onClose={() => setSelected(null)}
           onChanged={refresh}
+          onOpen={setSelected}
         />
       ) : null}
     </>
-  );
-}
-
-function FindingDetail({
-  project,
-  id,
-  onClose,
-  onChanged,
-}: {
-  project: EnvironmentProject;
-  id: FindingId;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  const gt = useGT();
-  const result = useAtomValue(
-    findingsDetail({ environmentId: project.environmentId, input: { projectId: project.id, id } }),
-  );
-  const finding = AsyncResult.getOrElse(result, () => null);
-  const remove = useAtomCommand(findingsDelete);
-  const canDelete = useAtomValue(findingsDelete.permissionAtom(project.environmentId));
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [pending, setPending] = useState(false);
-  const navigate = useNavigate();
-  const newThread = useNewThreadHandler();
-  const openEvidence = async (path: string, line: number) => {
-    const existingRef = finding?.threadId
-      ? scopeThreadRef(project.environmentId, finding.threadId)
-      : null;
-    if (existingRef !== null && readThreadShell(existingRef) !== null) {
-      useRightPanelStore.getState().openFile(existingRef, path, line);
-      await navigate({
-        to: "/$environmentId/$threadId",
-        params: { environmentId: project.environmentId, threadId: existingRef.threadId },
-      });
-    } else {
-      const draft = await newThread({
-        environmentId: project.environmentId,
-        projectId: project.id,
-      });
-      if (draft !== null)
-        useRightPanelStore
-          .getState()
-          .openFile(scopeThreadRef(project.environmentId, draft.threadId), path, line);
-    }
-  };
-  const deleteFinding = async () => {
-    setPending(true);
-    const outcome = await remove({
-      environmentId: project.environmentId,
-      input: { projectId: project.id, id },
-    });
-    setPending(false);
-    if (outcome._tag === "Success") {
-      onChanged();
-      onClose();
-    }
-  };
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogPopup>
-        <DialogHeader>
-          <DialogTitle>{finding?.title ?? gt("Finding")}</DialogTitle>
-        </DialogHeader>
-        <DialogPanel>
-          {result._tag === "Failure" ? (
-            <p role="alert">
-              <T>Could not load this finding.</T>
-            </p>
-          ) : finding === null ? (
-            <p>
-              <T>Loading details…</T>
-            </p>
-          ) : (
-            <>
-              <p className="whitespace-pre-wrap text-sm">{finding.description}</p>
-              <h3 className="mt-5 mb-2 text-sm font-semibold">
-                <T>Evidence</T>
-              </h3>
-              <div className="grid gap-3">
-                {finding.evidence.map((evidence) => (
-                  <div
-                    key={`${evidence.path}:${evidence.startLine}:${evidence.endLine}:${evidence.snippet}`}
-                  >
-                    <Button
-                      variant="link"
-                      size="sm"
-                      onClick={() => void openEvidence(evidence.path, evidence.startLine)}
-                    >
-                      {evidence.path}:{evidence.startLine}–{evidence.endLine}
-                    </Button>
-                    <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
-                      {evidence.snippet}
-                    </pre>
-                  </div>
-                ))}
-              </div>
-              <h3 className="mt-5 mb-2 text-sm font-semibold">
-                <T>Suggested fix</T>
-              </h3>
-              <p className="whitespace-pre-wrap text-sm">
-                {finding.suggestedFix || gt("No fix suggested.")}
-              </p>
-              <div className="mt-5 flex gap-2">
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  disabled={!canDelete || pending}
-                  onClick={() => (confirmDelete ? void deleteFinding() : setConfirmDelete(true))}
-                >
-                  {confirmDelete ? gt("Confirm deletion") : gt("Delete finding")}
-                </Button>
-                {confirmDelete ? (
-                  <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-                    <T>Cancel</T>
-                  </Button>
-                ) : null}
-              </div>
-            </>
-          )}
-        </DialogPanel>
-      </DialogPopup>
-    </Dialog>
   );
 }
