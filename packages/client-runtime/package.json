@@ -291,6 +291,10 @@
       "types": "./src/state/orchestration.ts",
       "default": "./src/state/orchestration.ts"
     },
+    "./state/swarms": {
+      "types": "./src/state/swarms.ts",
+      "default": "./src/state/swarms.ts"
+    },
     "./state/thread-stream": {
       "types": "./src/state/threadStream.ts",
       "default": "./src/state/threadStream.ts"

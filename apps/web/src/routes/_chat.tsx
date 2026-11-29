@@ -1,4 +1,5 @@
 import { SecurityWorkflowDialog } from "../components/securityWorkflows/SecurityWorkflowDialog";
+import { SwarmStartDialog } from "../components/swarms/SwarmStartDialog";
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
@@ -27,6 +28,7 @@ function ChatRouteLayout() {
       )}
       {modalOpen ? <Outlet /> : null}
       <SecurityWorkflowDialog />
+      <SwarmStartDialog />
       <GlobalVoiceInputIndicator hidden={modalOpen} />
     </>
   );

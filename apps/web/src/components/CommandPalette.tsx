@@ -1,4 +1,5 @@
 import { openSecurityWorkflowDialog } from "./securityWorkflows/dialogStore";
+import { openSwarmStartDialog } from "./swarms/dialogStore";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -80,6 +81,7 @@ import {
   RotateCcwIcon,
   SettingsIcon,
   ShieldAlertIcon,
+  UsersIcon,
   MonitorIcon,
   PinIcon,
   PinOffIcon,
@@ -1892,6 +1894,27 @@ function OpenCommandPaletteDialog(props: {
     icon: <ShieldAlertIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/findings" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:swarms",
+    searchTerms: ["swarms", "swarm", "agents", "forum", "team"],
+    title: gt("Open swarms"),
+    icon: <UsersIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/swarms" });
+    },
+  });
+  actionItems.push({
+    kind: "action",
+    value: "action:start-swarm",
+    searchTerms: ["swarm", "agents", "team", "forum", "start", "parallel"],
+    title: gt("Start swarm"),
+    icon: <UsersIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openSwarmStartDialog(defaultProjectRef);
     },
   });
 

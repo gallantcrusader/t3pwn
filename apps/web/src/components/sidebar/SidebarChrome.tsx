@@ -4,6 +4,7 @@ import {
   ChartNoAxesColumnIcon,
   SettingsIcon,
   ShieldAlertIcon,
+  UsersIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -312,6 +313,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/findings" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<UsersIcon />}
+            label={gt("Swarms", { $context: "sidebar link to the agent swarms page" })}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/swarms" });
             }}
           />
           <SidebarUtilityItem
