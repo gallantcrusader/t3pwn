@@ -4347,8 +4347,10 @@
   "445f39cb8938d2a8": "Доступно после первого сообщения",
   "8245b10a0b796312": "Для этого действия нужен сохранённый тред.",
   "6e77208b9fd783df": "Не удалось выполнить pull",
+  "9422ad692db2fd40": "Версия {revision} · Последнее изменение: {author}, {time}",
   "ee3faf4c3d1b7fe6": "No targets authorized",
   "72d44537aca78e3d": "Edit in web or desktop project Settings.",
+  "4bbf6fd3c79c77f2": "Область тестирования удалена",
   "91cce09f8afd8db8": [
     "Engagement scope: ",
     {

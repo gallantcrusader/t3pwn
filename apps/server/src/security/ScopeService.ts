@@ -1,8 +1,15 @@
 import {
   EngagementScopeError,
+  ScopeRevisionConflict,
+  ScopeRevisionNotFound,
   type EngagementScope,
   type ProjectId,
+  type ScopeAuditEntry,
   type ScopeCheckResult,
+  type ScopeHistoryInput,
+  type ScopeHistoryPage,
+  type ScopeRestoreInput,
+  type ScopeUpdateInput,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -19,9 +26,19 @@ export class ScopeService extends Context.Service<
       projectId: ProjectId,
     ) => Effect.Effect<EngagementScope | null, EngagementScopeError>;
     readonly update: (
-      projectId: ProjectId,
-      scope: EngagementScope | null,
-    ) => Effect.Effect<EngagementScope | null, EngagementScopeError>;
+      input: ScopeUpdateInput,
+      changedBy: string,
+    ) => Effect.Effect<ScopeAuditEntry, EngagementScopeError | ScopeRevisionConflict>;
+    readonly restore: (
+      input: ScopeRestoreInput,
+      changedBy: string,
+    ) => Effect.Effect<
+      ScopeAuditEntry,
+      EngagementScopeError | ScopeRevisionConflict | ScopeRevisionNotFound
+    >;
+    readonly history: (
+      input: ScopeHistoryInput,
+    ) => Effect.Effect<ScopeHistoryPage, EngagementScopeError>;
     readonly check: (
       projectId: ProjectId,
       target: string,
@@ -36,20 +53,71 @@ const make = Effect.gen(function* () {
     const current = yield* settings.getSettings.pipe(
       Effect.mapError((cause) => new EngagementScopeError({ operation: "read", cause })),
     );
-    return current.engagementScopes[projectId] ?? null;
+    return Object.hasOwn(current.engagementScopes, projectId)
+      ? (current.engagementScopes[projectId] ?? null)
+      : null;
   });
-  const update = Effect.fn("ScopeService.update")(function* (
-    projectId: ProjectId,
-    scope: EngagementScope | null,
-  ) {
-    yield* Effect.try({
-      try: () => scope?.allowedTargets.forEach(parseScopeRule),
-      catch: (cause) => new EngagementScopeError({ operation: "validate", cause }),
-    });
-    yield* settings
-      .updateSettings({ engagementScopes: { [projectId]: scope } })
-      .pipe(Effect.mapError((cause) => new EngagementScopeError({ operation: "update", cause })));
-    return scope;
+  const change = <E extends EngagementScopeError | ScopeRevisionNotFound>(
+    input: { readonly projectId: ProjectId; readonly baseRevision: number },
+    changedBy: string,
+    choose: (entries: ReadonlyArray<ScopeAuditEntry>) => Effect.Effect<EngagementScope | null, E>,
+  ) =>
+    settings
+      .updateEngagementScope(
+        { projectId: input.projectId, changedBy },
+        Effect.fnUntraced(function* (entries) {
+          const currentRevision = entries[0]?.revision ?? 0;
+          if (input.baseRevision !== currentRevision) {
+            return yield* new ScopeRevisionConflict({
+              baseRevision: input.baseRevision,
+              currentRevision,
+            });
+          }
+          return yield* choose(entries);
+        }),
+      )
+      .pipe(
+        Effect.mapError((cause) =>
+          cause._tag === "ServerSettingsError"
+            ? new EngagementScopeError({ operation: "update", cause })
+            : cause,
+        ),
+      );
+  const update = Effect.fn("ScopeService.update")((input: ScopeUpdateInput, changedBy: string) =>
+    change(input, changedBy, () =>
+      Effect.try({
+        try: () => {
+          input.scope?.allowedTargets.forEach(parseScopeRule);
+          return input.scope;
+        },
+        catch: (cause) => new EngagementScopeError({ operation: "validate", cause }),
+      }),
+    ),
+  );
+  const restore = Effect.fn("ScopeService.restore")((input: ScopeRestoreInput, changedBy: string) =>
+    change(input, changedBy, (entries) => {
+      const entry = entries.find((entry) => entry.revision === input.revision);
+      return entry === undefined
+        ? Effect.fail(new ScopeRevisionNotFound({ revision: input.revision }))
+        : Effect.succeed(entry.after);
+    }),
+  );
+  const history = Effect.fn("ScopeService.history")(function* (input: ScopeHistoryInput) {
+    const entries = yield* settings
+      .getScopeAudit(input.projectId)
+      .pipe(Effect.mapError((cause) => new EngagementScopeError({ operation: "read", cause })));
+    const beforeRevision = input.beforeRevision;
+    const start =
+      beforeRevision === undefined
+        ? 0
+        : entries.findIndex((entry) => entry.revision < beforeRevision);
+    const pageSize = 5;
+    const page = start < 0 ? [] : entries.slice(start, start + pageSize);
+    return {
+      entries: page,
+      nextBeforeRevision:
+        start + pageSize < entries.length ? (page.at(-1)?.revision ?? null) : null,
+    };
   });
   const check = Effect.fn("ScopeService.check")(function* (projectId: ProjectId, target: string) {
     const scope = yield* get(projectId);
@@ -70,6 +138,6 @@ const make = Effect.gen(function* () {
     }
     return checkScope({ allowedTargets: [] }, realTarget.value);
   });
-  return ScopeService.of({ get, update, check });
+  return ScopeService.of({ get, update, restore, history, check });
 });
 export const layer = Layer.effect(ScopeService, make);

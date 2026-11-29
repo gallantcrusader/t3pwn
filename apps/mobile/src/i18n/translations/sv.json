@@ -4299,8 +4299,10 @@
   "445f39cb8938d2a8": "Tillgängligt efter det första meddelandet",
   "8245b10a0b796312": "Åtgärden kräver en sparad tråd.",
   "6e77208b9fd783df": "Kunde inte pulla",
+  "9422ad692db2fd40": "Revision {revision} · Senast ändrad av {author} den {time}",
   "ee3faf4c3d1b7fe6": "No targets authorized",
   "72d44537aca78e3d": "Edit in web or desktop project Settings.",
+  "4bbf6fd3c79c77f2": "Testets omfattning har tagits bort",
   "91cce09f8afd8db8": [
     "Engagement scope: ",
     {

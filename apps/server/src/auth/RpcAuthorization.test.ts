@@ -111,7 +111,10 @@ describe("RPC authorization scopes", () => {
   });
 
   it("protects scope changes and environment capability reads", () => {
-    expect(requiredScopeForRpcMethod(WS_METHODS.scopeUpdate)).toBe(AuthSettingsWriteScope);
+    for (const method of [WS_METHODS.scopeUpdate, WS_METHODS.scopeRestore]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
+    }
+    expect(requiredScopeForRpcMethod(WS_METHODS.scopeHistory)).toBe(AuthOrchestrationReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.binaryAnalysisCapabilities)).toBe(
       AuthOrchestrationReadScope,
     );

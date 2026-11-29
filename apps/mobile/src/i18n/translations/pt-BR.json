@@ -4293,8 +4293,10 @@
   "445f39cb8938d2a8": "Disponível após a primeira mensagem",
   "8245b10a0b796312": "Esta ação precisa de uma thread salva.",
   "6e77208b9fd783df": "Não foi possível fazer pull",
+  "9422ad692db2fd40": "Revisão {revision} · Última alteração por {author} em {time}",
   "ee3faf4c3d1b7fe6": "No targets authorized",
   "72d44537aca78e3d": "Edit in web or desktop project Settings.",
+  "4bbf6fd3c79c77f2": "Escopo do teste removido",
   "91cce09f8afd8db8": [
     "Engagement scope: ",
     {

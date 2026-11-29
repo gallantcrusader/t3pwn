@@ -4296,8 +4296,10 @@
   "445f39cb8938d2a8": "发送第一条消息后可用",
   "8245b10a0b796312": "此操作需要已保存的会话。",
   "6e77208b9fd783df": "无法拉取",
+  "9422ad692db2fd40": "版本 {revision} · 最后由 {author} 于 {time} 修改",
   "ee3faf4c3d1b7fe6": "No targets authorized",
   "72d44537aca78e3d": "Edit in web or desktop project Settings.",
+  "4bbf6fd3c79c77f2": "已移除测试范围",
   "91cce09f8afd8db8": [
     "Engagement scope: ",
     {

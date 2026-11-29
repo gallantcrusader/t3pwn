@@ -445,6 +445,8 @@ function makeMutableServerSettingsService(
           yield* PubSub.publish(changes, next);
           return next;
         }),
+      getScopeAudit: () => Effect.succeed([]),
+      updateEngagementScope: () => Effect.die("Unexpected scope mutation"),
       updateProviderInstance: (mutation, patch = {}) =>
         Effect.gen(function* () {
           const current = yield* Ref.get(settingsRef);

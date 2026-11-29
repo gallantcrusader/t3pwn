@@ -159,6 +159,7 @@ describe("command permissions", () => {
     { method: WS_METHODS.learningDelete, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.securitySkillsSet, scope: AuthOrchestrationOperateScope },
     { method: WS_METHODS.scopeUpdate, scope: AuthSettingsWriteScope },
+    { method: WS_METHODS.scopeRestore, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverRunStorageCleanup, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
     { method: WS_METHODS.workspaceAddTaskFolderRepository, scope: AuthSourceControlWriteScope },

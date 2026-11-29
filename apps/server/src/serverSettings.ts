@@ -15,6 +15,8 @@ import {
   ResponseStreamingMode,
   ServerSettings,
   ServerSettingsError,
+  ScopeAuditEntry,
+  type EngagementScope,
   type ServerSettingsPatch,
   type ManagedPolicySummary,
   globalIdleCompaction,
@@ -25,6 +27,7 @@ import {
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
@@ -78,7 +81,16 @@ export {
 } from "@t3tools/shared/serverSettings";
 
 const encodeServerSettings = Schema.encodeEffect(ServerSettings);
-const encodeServerSettingsJson = Schema.encodeUnknownEffect(fromJsonStringPretty(ServerSettings));
+const ScopeAudit = Schema.Record(ProjectId, Schema.Array(ScopeAuditEntry));
+type ScopeAudit = typeof ScopeAudit.Type;
+
+const storedSettingsFields = {
+  ...ServerSettings.fields,
+  scopeAudit: Schema.optionalKey(ScopeAudit),
+};
+const encodeServerSettingsJson = Schema.encodeUnknownEffect(
+  fromJsonStringPretty(Schema.Struct(storedSettingsFields)),
+);
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
 
 const textEncoder = new TextEncoder();
@@ -268,6 +280,109 @@ function ensureProviderInstanceMutationAllowed(
   return Effect.void;
 }
 
+type ScopeEdit = { readonly projectId: ProjectId; readonly changedBy: string };
+
+function appendScopeAudit(
+  audit: ScopeAudit,
+  projectId: ProjectId,
+  after: EngagementScope | null,
+  changedAt: string,
+  changedBy: string | null,
+): ScopeAudit {
+  const entries = scopeAuditEntries(audit, projectId);
+  const previous = entries[0];
+  return {
+    ...audit,
+    [projectId]: [
+      {
+        revision: (previous?.revision ?? 0) + 1,
+        changedAt,
+        changedBy,
+        before: previous?.after ?? null,
+        after,
+      },
+      ...entries,
+    ],
+  };
+}
+
+function reconcileScopeAudit(settings: ServerSettings, stored: ScopeAudit, changedAt: string) {
+  let audit = stored;
+  for (const id of new Set([...Object.keys(settings.engagementScopes), ...Object.keys(stored)])) {
+    const projectId = ProjectId.make(id);
+    const scope = Object.hasOwn(settings.engagementScopes, projectId)
+      ? (settings.engagementScopes[projectId] ?? null)
+      : null;
+    const previous = scopeAuditEntries(stored, projectId)[0]?.after ?? null;
+    if (
+      (scope === null) !== (previous === null) ||
+      scope?.notes !== previous?.notes ||
+      scope?.allowedTargets.length !== previous?.allowedTargets.length ||
+      scope?.allowedTargets.some((target, index) => target !== previous?.allowedTargets[index])
+    ) {
+      audit = appendScopeAudit(audit, projectId, scope, changedAt, null);
+    }
+  }
+  return audit;
+}
+
+function withScopeRevisions(settings: ServerSettings, audit: ScopeAudit): ServerSettings {
+  return {
+    ...settings,
+    engagementScopeRevisions: Object.fromEntries(
+      Object.entries(audit).flatMap(([projectId, entries]) => {
+        const latest = entries[0];
+        return latest === undefined
+          ? []
+          : [
+              [
+                projectId,
+                {
+                  revision: latest.revision,
+                  changedAt: latest.changedAt,
+                  changedBy: latest.changedBy,
+                },
+              ],
+            ];
+      }),
+    ),
+  };
+}
+
+function replaceEngagementScope(
+  settings: ServerSettings,
+  projectId: ProjectId,
+  scope: EngagementScope | null,
+): ServerSettings {
+  const engagementScopes: Record<ProjectId, EngagementScope | null> = {
+    ...settings.engagementScopes,
+    [projectId]: scope,
+  };
+  if (scope === null) delete engagementScopes[projectId];
+  return { ...settings, engagementScopes };
+}
+
+const scopeAuditEntries = (audit: ScopeAudit, projectId: ProjectId) =>
+  Object.hasOwn(audit, projectId) ? (audit[projectId] ?? []) : [];
+
+function latestScopeEntry(audit: ScopeAudit, projectId: ProjectId): ScopeAuditEntry {
+  const entry = scopeAuditEntries(audit, projectId)[0];
+  if (entry === undefined) throw new Error("A scope edit must append an audit entry");
+  return entry;
+}
+
+const scopeUpdater =
+  <E>(
+    projectId: ProjectId,
+    chooseScope: (
+      entries: ReadonlyArray<ScopeAuditEntry>,
+    ) => Effect.Effect<EngagementScope | null, E>,
+  ) =>
+  (settings: ServerSettings, audit: ScopeAudit) =>
+    chooseScope(scopeAuditEntries(audit, projectId)).pipe(
+      Effect.map((scope) => replaceEngagementScope(settings, projectId, scope)),
+    );
+
 export class ServerSettingsService extends Context.Service<
   ServerSettingsService,
   {
@@ -283,6 +398,17 @@ export class ServerSettingsService extends Context.Service<
     readonly updateSettings: (
       patch: ServerSettingsPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
+
+    readonly getScopeAudit: (
+      projectId: ProjectId,
+    ) => Effect.Effect<ReadonlyArray<ScopeAuditEntry>, ServerSettingsError>;
+
+    readonly updateEngagementScope: <E>(
+      edit: ScopeEdit,
+      chooseScope: (
+        entries: ReadonlyArray<ScopeAuditEntry>,
+      ) => Effect.Effect<EngagementScope | null, E>,
+    ) => Effect.Effect<ScopeAuditEntry, ServerSettingsError | E>;
 
     readonly updateProviderInstance: (
       mutation: ProviderInstanceMutation,
@@ -321,20 +447,48 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
       ? { providerHealthRefreshInterval: providerHealthRefreshInterval as Duration.Duration }
       : {}),
   });
-  const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
+  const initialScopeAudit = reconcileScopeAudit(
+    initialSettings,
+    {},
+    DateTime.formatIso(yield* DateTime.now),
+  );
+  const currentSettingsRef = yield* Ref.make({
+    settings: initialSettings,
+    scopeAudit: initialScopeAudit,
+  });
   const writeSemaphore = yield* Semaphore.make(1);
-  const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
+  const getSettings = Ref.get(currentSettingsRef).pipe(
+    Effect.map(({ settings, scopeAudit }) =>
+      resolveTextGenerationProvider(withScopeRevisions(settings, scopeAudit)),
+    ),
+  );
 
-  const updateTestSettings = (
-    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
-  ): Effect.Effect<ServerSettings, ServerSettingsError> =>
+  const updateTestSettings = <E>(
+    update: (current: ServerSettings, audit: ScopeAudit) => Effect.Effect<ServerSettings, E>,
+    edit?: ScopeEdit,
+  ) =>
     writeSemaphore.withPermits(1)(
-      Ref.get(currentSettingsRef).pipe(
-        Effect.flatMap(update),
-        Effect.flatMap(normalizeServerSettings),
-        Effect.tap((nextSettings) => Ref.set(currentSettingsRef, nextSettings)),
-        Effect.map(resolveTextGenerationProvider),
-      ),
+      Effect.gen(function* () {
+        const current = yield* Ref.get(currentSettingsRef);
+        const settings = yield* normalizeServerSettings(
+          yield* update(current.settings, current.scopeAudit),
+        );
+        const scopeAudit =
+          edit === undefined
+            ? current.scopeAudit
+            : appendScopeAudit(
+                current.scopeAudit,
+                edit.projectId,
+                settings.engagementScopes[edit.projectId] ?? null,
+                DateTime.formatIso(yield* DateTime.now),
+                edit.changedBy,
+              );
+        yield* Ref.set(currentSettingsRef, { settings, scopeAudit });
+        return {
+          settings: resolveTextGenerationProvider(withScopeRevisions(settings, scopeAudit)),
+          scopeAudit,
+        };
+      }),
     );
 
   return {
@@ -345,6 +499,14 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     updateSettings: (patch) =>
       updateTestSettings((currentSettings) =>
         Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+      ).pipe(Effect.map(({ settings }) => settings)),
+    getScopeAudit: (projectId) =>
+      Ref.get(currentSettingsRef).pipe(
+        Effect.map(({ scopeAudit }) => scopeAuditEntries(scopeAudit, projectId)),
+      ),
+    updateEngagementScope: (edit, chooseScope) =>
+      updateTestSettings(scopeUpdater(edit.projectId, chooseScope), edit).pipe(
+        Effect.map(({ scopeAudit }) => latestScopeEntry(scopeAudit, edit.projectId)),
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateTestSettings((currentSettings) =>
@@ -353,7 +515,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
           const patched = applyServerSettingsPatch(currentSettings, patch);
           return applyProviderInstanceMutation(patched, mutation);
         }),
-      ),
+      ).pipe(Effect.map(({ settings }) => settings)),
     withSettingsSnapshot: (use) =>
       writeSemaphore.withPermits(1)(getSettings.pipe(Effect.flatMap(use))),
     streamChanges: Stream.empty,
@@ -381,7 +543,7 @@ const PersistedResponseStreamingMode = Schema.Union([
   ),
 );
 const PersistedServerSettings = Schema.Struct({
-  ...ServerSettings.fields,
+  ...storedSettingsFields,
   responseStreamingMode: PersistedResponseStreamingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("paragraph" as const)),
   ),
@@ -398,6 +560,13 @@ const PersistedServerSettings = Schema.Struct({
 // Parse first and decode second, so a managed policy can fill its defaults in between.
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
+
+function withoutScopeAudit({
+  scopeAudit: _scopeAudit,
+  ...settings
+}: typeof PersistedServerSettings.Type) {
+  return settings;
+}
 
 /**
  * The settings on disk with the managed policy laid over them, read without the service: no
@@ -441,7 +610,7 @@ function decodeSettingsFile(
       : undefined;
   const settings: ServerSettings =
     Exit.isSuccess(decoded) && failure === undefined
-      ? decoded.value
+      ? withoutScopeAudit(decoded.value)
       : // The file may hold choices we can no longer read, so opt-in behaviour stays off.
         {
           ...managed.defaults,
@@ -452,7 +621,12 @@ function decodeSettingsFile(
           enableAgentBrowserAccess: false,
           defaultRuntimeMode: "approval-required",
         };
-  return { settings, legacy: Exit.isSuccess(legacy) ? legacy.value : undefined, failure };
+  return {
+    settings,
+    scopeAudit: Exit.isSuccess(decoded) ? (decoded.value.scopeAudit ?? {}) : {},
+    legacy: Exit.isSuccess(legacy) ? legacy.value : undefined,
+    failure,
+  };
 }
 
 const LEGACY_BITBUCKET_SECRET_NAMES: Readonly<Record<string, string>> = {
@@ -781,8 +955,9 @@ const make = Effect.gen(function* () {
   });
 
   const writeSettingsAtomically = Effect.fnUntraced(
-    function* (settings: ServerSettings) {
-      const stripped = stripDefaultServerSettings(settings, managed.defaults) ?? {};
+    function* (settings: ServerSettings, scopeAudit: ScopeAudit) {
+      const stored = Object.keys(scopeAudit).length === 0 ? settings : { ...settings, scopeAudit };
+      const stripped = stripDefaultServerSettings(stored, managed.defaults) ?? {};
       const sparseSettingsJson = yield* encodeServerSettingsJson(
         managed.keepStored === undefined
           ? stripped
@@ -841,6 +1016,7 @@ const make = Effect.gen(function* () {
 
   const loadSettingsFromDisk = Effect.gen(function* () {
     let settings = managed.defaults;
+    let storedScopeAudit: ScopeAudit = {};
     let legacyProviders: Readonly<Record<string, unknown>> | undefined;
     let legacySourceControl: Parameters<typeof migrateLegacySourceControlSettings>[1] = {};
     let parseFailure = Option.none<unknown>();
@@ -852,6 +1028,7 @@ const make = Effect.gen(function* () {
         legacySourceControl = { bitbucket: file.legacy.bitbucket, github: file.legacy.github };
       }
       settings = file.settings;
+      storedScopeAudit = file.scopeAudit;
       if (file.failure !== undefined) {
         parseFailure = Option.some(Cause.squash(file.failure));
         yield* Effect.logWarning("failed to parse settings.json, using defaults", {
@@ -955,17 +1132,21 @@ const make = Effect.gen(function* () {
     const migrated = settingsFileTrusted
       ? yield* moveInlineSettingsSecrets(sourceControlMigration.settings)
       : folded;
+    const scopeAudit = settingsFileTrusted
+      ? reconcileScopeAudit(migrated, storedScopeAudit, DateTime.formatIso(yield* DateTime.now))
+      : storedScopeAudit;
     if (
+      scopeAudit !== storedScopeAudit ||
       migrated !== loaded ||
       (settingsFileTrusted && legacyProviders !== undefined) ||
       hasLegacySourceControl
     ) {
-      yield* writeSettingsAtomically(migrated);
+      yield* writeSettingsAtomically(migrated, scopeAudit);
       for (const move of sourceControlMigration.secretMoves) {
         yield* secretStore.remove(move.from).pipe(Effect.ignore);
       }
     }
-    return { settings: migrated, parseFailure };
+    return { settings: withScopeRevisions(migrated, scopeAudit), scopeAudit, parseFailure };
   });
 
   const settingsCache = yield* Cache.makeWith((_key: typeof cacheKey) => loadSettingsFromDisk, {
@@ -1225,13 +1406,14 @@ const make = Effect.gen(function* () {
     );
   };
 
-  const updateAndPersistSettings = (
+  const updateAndPersistSettings = <E>(
     patch: ServerSettingsPatch,
-    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
-  ): Effect.Effect<ServerSettings, ServerSettingsError> =>
+    update: (current: ServerSettings, audit: ScopeAudit) => Effect.Effect<ServerSettings, E>,
+    edit?: ScopeEdit,
+  ) =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        const { settings: current, parseFailure } = yield* reloadSettings;
+        const { settings: current, scopeAudit, parseFailure } = yield* reloadSettings;
         if (Option.isSome(parseFailure)) {
           return yield* new ServerSettingsError({
             settingsPath,
@@ -1243,10 +1425,22 @@ const make = Effect.gen(function* () {
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withoutRedirectedSecrets(
           current,
-          withEchoedSecretReferences(current, yield* update(current)),
+          withEchoedSecretReferences(current, yield* update(current, scopeAudit)),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
-        const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);
+        const proposedPatch =
+          edit === undefined
+            ? patch
+            : {
+                engagementScopes: {
+                  [edit.projectId]: updated.engagementScopes[edit.projectId] ?? null,
+                },
+              };
+        const vetted = managed.vetWrite(
+          current,
+          yield* normalizeServerSettings(updated),
+          proposedPatch,
+        );
         if (vetted._tag === "Locked") {
           return yield* new ServerSettingsError({
             settingsPath,
@@ -1278,29 +1472,47 @@ const make = Effect.gen(function* () {
           current,
           withoutRemovedSecretProviderReferences(current, vettedProviders.settings),
         );
-        const next = yield* normalizeServerSettings(persisted.settings);
-        const materializedNext = yield* Effect.uninterruptibleMask(() =>
+        const normalized = yield* normalizeServerSettings(persisted.settings);
+        const nextAudit =
+          edit === undefined
+            ? scopeAudit
+            : appendScopeAudit(
+                scopeAudit,
+                edit.projectId,
+                normalized.engagementScopes[edit.projectId] ?? null,
+                DateTime.formatIso(yield* DateTime.now),
+                edit.changedBy,
+              );
+        const { engagementScopeRevisions: _revisions, ...stored } = normalized;
+        const next = withScopeRevisions(stored, nextAudit);
+        return yield* Effect.uninterruptibleMask(() =>
           Effect.gen(function* () {
-            yield* invalidateMaterialized;
-            const rollbackSecretChanges = yield* applySettingsSecretChanges(persisted.changes);
-            const materializedExit = yield* Effect.exit(materializeSettingsSecrets(next));
-            if (Exit.isFailure(materializedExit)) {
-              yield* rollbackSecretChanges;
-              return yield* Effect.failCause(materializedExit.cause);
-            }
-            const writeExit = yield* Effect.exit(writeSettingsAtomically(next));
-            if (Exit.isFailure(writeExit)) {
-              yield* rollbackSecretChanges;
-              return yield* Effect.failCause(writeExit.cause);
-            }
-            return materializedExit.value;
-          }).pipe(Effect.ensuring(invalidateMaterialized)),
+            const materializedNext = yield* Effect.gen(function* () {
+              yield* invalidateMaterialized;
+              const rollbackSecretChanges = yield* applySettingsSecretChanges(persisted.changes);
+              const materializedExit = yield* Effect.exit(materializeSettingsSecrets(next));
+              if (Exit.isFailure(materializedExit)) {
+                yield* rollbackSecretChanges;
+                return yield* Effect.failCause(materializedExit.cause);
+              }
+              const writeExit = yield* Effect.exit(writeSettingsAtomically(stored, nextAudit));
+              if (Exit.isFailure(writeExit)) {
+                yield* rollbackSecretChanges;
+                return yield* Effect.failCause(writeExit.cause);
+              }
+              return materializedExit.value;
+            }).pipe(Effect.ensuring(invalidateMaterialized));
+            yield* Cache.set(settingsCache, cacheKey, {
+              settings: next,
+              scopeAudit: nextAudit,
+              parseFailure: Option.none(),
+            });
+            const resolved = toEffective(materializedNext);
+            materialized = { source: next, value: resolved };
+            yield* emitChange(next);
+            return { settings: resolved, scopeAudit: nextAudit };
+          }),
         );
-        yield* Cache.set(settingsCache, cacheKey, { settings: next, parseFailure: Option.none() });
-        const resolved = toEffective(materializedNext);
-        materialized = { source: next, value: resolved };
-        yield* emitChange(next);
-        return resolved;
       }),
     );
 
@@ -1455,6 +1667,14 @@ const make = Effect.gen(function* () {
         ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
           Effect.as(applyServerSettingsPatch(current, patch)),
         ),
+      ).pipe(Effect.map(({ settings }) => settings)),
+    getScopeAudit: (projectId) =>
+      Cache.get(settingsCache, cacheKey).pipe(
+        Effect.map(({ scopeAudit }) => scopeAuditEntries(scopeAudit, projectId)),
+      ),
+    updateEngagementScope: (edit, chooseScope) =>
+      updateAndPersistSettings({}, scopeUpdater(edit.projectId, chooseScope), edit).pipe(
+        Effect.map(({ scopeAudit }) => latestScopeEntry(scopeAudit, edit.projectId)),
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings(patch, (current) =>
@@ -1464,7 +1684,7 @@ const make = Effect.gen(function* () {
           const patched = applyServerSettingsPatch(current, patch);
           return applyProviderInstanceMutation(patched, mutation);
         }),
-      ),
+      ).pipe(Effect.map(({ settings }) => settings)),
     withSettingsSnapshot,
     get streamChanges() {
       return materializeChanges(Stream.fromPubSub(changesPubSub));

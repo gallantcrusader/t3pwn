@@ -208,6 +208,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsListEntries]: "workspace",
   [WS_METHODS.projectsListIgnoredFiles]: "workspace",
   [WS_METHODS.scopeUpdate]: "scope",
+  [WS_METHODS.scopeRestore]: "scope",
+  [WS_METHODS.scopeHistory]: "scope",
   [WS_METHODS.binaryAnalysisCapabilities]: "binaryAnalysis",
   [WS_METHODS.projectsReadFile]: "workspace",
   [WS_METHODS.projectsSearchContents]: "workspace",

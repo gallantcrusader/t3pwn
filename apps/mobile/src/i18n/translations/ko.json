@@ -4293,8 +4293,10 @@
   "445f39cb8938d2a8": "첫 메시지 후 사용 가능",
   "8245b10a0b796312": "이 작업에는 저장된 스레드가 필요합니다.",
   "6e77208b9fd783df": "풀할 수 없습니다",
+  "9422ad692db2fd40": "리비전 {revision} · 마지막 변경 {author} · {time}",
   "ee3faf4c3d1b7fe6": "No targets authorized",
   "72d44537aca78e3d": "Edit in web or desktop project Settings.",
+  "4bbf6fd3c79c77f2": "테스트 범위 제거됨",
   "91cce09f8afd8db8": [
     "Engagement scope: ",
     {

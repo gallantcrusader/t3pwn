@@ -5,10 +5,15 @@ import {
   SecurityWorkflowError,
 } from "./securityWorkflow.ts";
 import {
-  EngagementScope,
-  EngagementScopeError,
-  ScopeUpdateInput,
   BinaryAnalysisCapabilities,
+  EngagementScopeError,
+  ScopeAuditEntry,
+  ScopeHistoryInput,
+  ScopeHistoryPage,
+  ScopeRestoreInput,
+  ScopeRevisionConflict,
+  ScopeRevisionNotFound,
+  ScopeUpdateInput,
 } from "./engagementScope.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -531,6 +536,8 @@ export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   scopeUpdate: "scope.update",
+  scopeRestore: "scope.restore",
+  scopeHistory: "scope.history",
   binaryAnalysisCapabilities: "binaryAnalysis.capabilities",
   projectsReadFile: "projects.readFile",
   projectsSearchContents: "projects.searchContents",
@@ -1726,7 +1733,22 @@ const WsProjectsListIgnoredFilesRpc = Rpc.make(WS_METHODS.projectsListIgnoredFil
 
 const WsScopeUpdateRpc = Rpc.make(WS_METHODS.scopeUpdate, {
   payload: ScopeUpdateInput,
-  success: Schema.NullOr(EngagementScope),
+  success: ScopeAuditEntry,
+  error: Schema.Union([EngagementScopeError, ScopeRevisionConflict, EnvironmentAuthorizationError]),
+});
+const WsScopeRestoreRpc = Rpc.make(WS_METHODS.scopeRestore, {
+  payload: ScopeRestoreInput,
+  success: ScopeAuditEntry,
+  error: Schema.Union([
+    EngagementScopeError,
+    ScopeRevisionConflict,
+    ScopeRevisionNotFound,
+    EnvironmentAuthorizationError,
+  ]),
+});
+const WsScopeHistoryRpc = Rpc.make(WS_METHODS.scopeHistory, {
+  payload: ScopeHistoryInput,
+  success: ScopeHistoryPage,
   error: Schema.Union([EngagementScopeError, EnvironmentAuthorizationError]),
 });
 const WsBinaryAnalysisCapabilitiesRpc = Rpc.make(WS_METHODS.binaryAnalysisCapabilities, {
@@ -2799,6 +2821,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsListEntriesRpc,
   WsProjectsListIgnoredFilesRpc,
   WsScopeUpdateRpc,
+  WsScopeRestoreRpc,
+  WsScopeHistoryRpc,
   WsBinaryAnalysisCapabilitiesRpc,
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,
