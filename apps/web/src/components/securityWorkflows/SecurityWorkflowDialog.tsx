@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
+import { T, useGT } from "gt-react";
 import { CommandId, type EnvironmentId, type SecurityWorkflowInputs } from "@t3tools/contracts";
 import { securityWorkflowTag } from "@t3tools/shared/securityWorkflows";
 import { useProjects, useVisibleThreadShells } from "../../state/entities";
@@ -72,6 +73,7 @@ function WorkflowForm({
   readonly initialTemplateId: string | null;
   readonly close: () => void;
 }) {
+  const gt = useGT();
   const environmentId = project.environmentId;
   const query = useEnvironmentQuery(
     securityWorkflowsEnvironment.templates({ environmentId, input: {} }),
@@ -169,7 +171,7 @@ function WorkflowForm({
   return (
     <div className="space-y-4">
       <Picker
-        label="Template"
+        label={gt("Template", { $context: "label for the workflow template picker" })}
         value={template?.id ?? ""}
         options={templates.map((entry) => ({ value: entry.id, label: entry.name }))}
         onChange={(value) => {
@@ -178,17 +180,19 @@ function WorkflowForm({
         }}
       />
       <p className="text-sm text-muted-foreground">
-        {template?.description ?? "Loading templates…"}
+        {template?.description ?? gt("Loading templates…")}
       </p>
       <Picker
-        label="Provider and model"
+        label={gt("Provider and model")}
         value={chosenModel?.value ?? ""}
         options={models}
         onChange={setModelKey}
       />
       <p className="text-sm text-muted-foreground">
-        Runs in the project folder with your default permissions. The agent may change source files
-        for a fix candidate.
+        <T>
+          Runs in the project folder with your default permissions. The agent may change source
+          files for a fix candidate.
+        </T>
       </p>
       {template?.inputs.map((field) => (
         <label className="block space-y-1" key={field.name}>
@@ -209,24 +213,26 @@ function WorkflowForm({
       ))}
       <div className="flex flex-wrap gap-2">
         <Button disabled={!ready || !canStart || pending} onClick={() => void submit(false)}>
-          Start workflow
+          <T>Start workflow</T>
         </Button>
         <Button
           variant="outline"
           disabled={!ready || !canSchedule || pending}
           onClick={() => void submit(true)}
         >
-          Schedule weekly
+          <T>Schedule weekly</T>
         </Button>
       </div>
       {scheduled ? (
         <p role="status" className="text-sm">
-          Scheduled every seven days. Manage or pause it in Settings → Scheduled tasks.
+          <T>Scheduled every seven days. Manage or pause it in Settings → Scheduled tasks.</T>
         </p>
       ) : null}
       <div className="space-y-2">
         <h3 className="text-sm font-medium">
-          {template ? `${template.name} runs in this project` : "Runs in this project"}
+          {template
+            ? gt("{name} runs in this project", { name: template.name })
+            : gt("Runs in this project")}
         </h3>
         {runs.map((run) => (
           <div key={run.id}>
@@ -245,7 +251,9 @@ function WorkflowForm({
           </div>
         ))}
         {runs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No runs of this template yet.</p>
+          <p className="text-sm text-muted-foreground">
+            <T>No runs of this template yet.</T>
+          </p>
         ) : null}
       </div>
     </div>
@@ -253,6 +261,7 @@ function WorkflowForm({
 }
 
 export function SecurityWorkflowDialog() {
+  const gt = useGT();
   const state = useSecurityWorkflowDialog();
   const projects = useProjects().filter(
     (project) => project.archivedAt == null && !project.isScratch,
@@ -285,14 +294,16 @@ export function SecurityWorkflowDialog() {
     >
       <DialogPopup>
         <DialogHeader>
-          <DialogTitle>Security workflows</DialogTitle>
+          <DialogTitle>
+            <T>Security workflows</T>
+          </DialogTitle>
           <DialogDescription>
-            Start a thread from a security template, or review its runs.
+            <T>Start a thread from a security template, or review its runs.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <Picker
-            label="Project"
+            label={gt("Project")}
             value={project ? keyFor(project) : ""}
             options={projects.map((entry) => ({
               value: keyFor(entry),
@@ -313,7 +324,9 @@ export function SecurityWorkflowDialog() {
               />
             </div>
           ) : (
-            <p>Choose a project to start.</p>
+            <p>
+              <T>Choose a project to start.</T>
+            </p>
           )}
         </DialogPanel>
       </DialogPopup>

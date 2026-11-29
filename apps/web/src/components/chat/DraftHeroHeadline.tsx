@@ -377,7 +377,7 @@ export function DraftHeroHeadline({
       {activeProjectRef ? (
         <div className="mt-2">
           <InlineButton onClick={() => openSecurityWorkflowDialog(activeProjectRef)}>
-            Start a security workflow
+            <T>Start a security workflow</T>
           </InlineButton>
         </div>
       ) : null}

@@ -5,6 +5,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { FindingStatus, type FindingId, type FindingSummary } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useRightPanelStore } from "../../rightPanelStore";
@@ -22,17 +23,18 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 
 const statusLabels = {
-  open: "Open",
-  confirmed: "Confirmed",
-  fixed: "Fixed",
-  "false-positive": "False positive",
-  "wont-fix": "Won’t fix",
+  open: msg("Open", { $context: "finding status" }),
+  confirmed: msg("Confirmed", { $context: "finding status" }),
+  fixed: msg("Fixed", { $context: "finding status" }),
+  "false-positive": msg("False positive"),
+  "wont-fix": msg("Won’t fix"),
 };
 
 const projectKeyOf = (project: EnvironmentProject) =>
   scopedProjectKey({ environmentId: project.environmentId, projectId: project.id });
 
 export function FindingsPage() {
+  const gt = useGT();
   const projects = useProjects();
   const { environments } = useEnvironments();
   const [projectKey, setProjectKey] = useState<string | null>(null);
@@ -50,11 +52,13 @@ export function FindingsPage() {
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <WorkspacePageContainer width="expanded">
-        <h1 className="text-xl font-semibold">Findings</h1>
+        <h1 className="text-xl font-semibold">
+          <T>Findings</T>
+        </h1>
         <div className="max-w-lg">
           <Select value={project ? projectKeyOf(project) : null} onValueChange={setProjectKey}>
-            <SelectTrigger aria-label="Project">
-              <SelectValue>{project ? projectLabel(project) : "Choose a project"}</SelectValue>
+            <SelectTrigger aria-label={gt("Project")}>
+              <SelectValue>{project ? projectLabel(project) : gt("Choose a project")}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
               {projects.map((candidate) => (
@@ -68,7 +72,9 @@ export function FindingsPage() {
         {project ? (
           <ProjectFindings key={projectKeyOf(project)} project={project} />
         ) : (
-          <p className="text-muted-foreground">Add a project to review its findings.</p>
+          <p className="text-muted-foreground">
+            <T>Add a project to review its findings.</T>
+          </p>
         )}
       </WorkspacePageContainer>
     </div>
@@ -76,6 +82,8 @@ export function FindingsPage() {
 }
 
 function ProjectFindings({ project }: { project: EnvironmentProject }) {
+  const gt = useGT();
+  const m = useMessages();
   const [mode, setMode] = useState<"queue" | "board">("queue");
   const [cursor, setCursor] = useState(0);
   const [selected, setSelected] = useState<FindingId | null>(null);
@@ -111,7 +119,7 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
     >
       <button type="button" className="w-full text-left" onClick={() => setSelected(finding.id)}>
         <span className="text-xs font-medium uppercase text-muted-foreground">
-          {finding.severity} · {statusLabels[finding.status]}
+          {finding.severity} · {m(statusLabels[finding.status])}
         </span>
         <h3 className="mt-1 break-words text-sm font-medium">{finding.title}</h3>
       </button>
@@ -123,13 +131,16 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
             if (status !== null) void changeStatus(finding.id, status);
           }}
         >
-          <SelectTrigger size="sm" aria-label={`Move ${finding.title} to status`}>
-            <SelectValue>{statusLabels[finding.status]}</SelectValue>
+          <SelectTrigger
+            size="sm"
+            aria-label={gt("Move {title} to status", { title: finding.title })}
+          >
+            <SelectValue>{m(statusLabels[finding.status])}</SelectValue>
           </SelectTrigger>
           <SelectPopup>
             {FindingStatus.literals.map((status) => (
               <SelectItem key={status} value={status}>
-                {statusLabels[status]}
+                {m(statusLabels[status])}
               </SelectItem>
             ))}
           </SelectPopup>
@@ -142,25 +153,27 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
     <>
       <div className="flex flex-wrap gap-2">
         <Button variant={mode === "queue" ? "secondary" : "ghost"} onClick={() => setMode("queue")}>
-          Queue
+          <T>Queue</T>
         </Button>
         <Button variant={mode === "board" ? "secondary" : "ghost"} onClick={() => setMode("board")}>
-          Board
+          <T>Board</T>
         </Button>
         <Button variant="outline" onClick={refresh} disabled={result.waiting}>
-          Refresh
+          <T>Refresh</T>
         </Button>
       </div>
       {result._tag === "Failure" ? (
         <p role="alert">
-          Could not load findings. Check this environment’s connection and try Refresh.
+          <T>Could not load findings. Check this environment’s connection and try Refresh.</T>
         </p>
       ) : null}
       {data === null ? (
-        <p>Loading findings…</p>
+        <p>
+          <T>Loading findings…</T>
+        </p>
       ) : data.findings.length === 0 ? (
         <p className="text-muted-foreground">
-          No findings on this page. Agents can record findings with report_finding.
+          <T>No findings on this page. Agents can record findings with report_finding.</T>
         </p>
       ) : mode === "queue" ? (
         <div className="grid gap-3">{data.findings.map(card)}</div>
@@ -169,7 +182,7 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
           {FindingStatus.literals.map((status) => (
             <section
               key={status}
-              aria-label={statusLabels[status]}
+              aria-label={m(statusLabels[status])}
               className="min-h-40"
               onDragOver={(event) => {
                 if (
@@ -188,7 +201,7 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
               }}
             >
               <h2 className="mb-3 text-sm font-semibold">
-                {statusLabels[status]} (
+                {m(statusLabels[status])} (
                 {data.findings.filter((finding) => finding.status === status).length})
               </h2>
               <div className="grid gap-3">
@@ -207,7 +220,7 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
             setCursor(Math.max(0, cursor - 100));
           }}
         >
-          Previous
+          <T>Previous</T>
         </Button>
         <span className="text-xs text-muted-foreground">
           {data
@@ -224,7 +237,7 @@ function ProjectFindings({ project }: { project: EnvironmentProject }) {
             }
           }}
         >
-          Next
+          <T>Next</T>
         </Button>
       </div>
       {selected !== null ? (
@@ -251,6 +264,7 @@ function FindingDetail({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const gt = useGT();
   const result = useAtomValue(
     findingsDetail({ environmentId: project.environmentId, input: { projectId: project.id, id } }),
   );
@@ -303,17 +317,23 @@ function FindingDetail({
     >
       <DialogPopup>
         <DialogHeader>
-          <DialogTitle>{finding?.title ?? "Finding"}</DialogTitle>
+          <DialogTitle>{finding?.title ?? gt("Finding")}</DialogTitle>
         </DialogHeader>
         <DialogPanel>
           {result._tag === "Failure" ? (
-            <p role="alert">Could not load this finding.</p>
+            <p role="alert">
+              <T>Could not load this finding.</T>
+            </p>
           ) : finding === null ? (
-            <p>Loading details…</p>
+            <p>
+              <T>Loading details…</T>
+            </p>
           ) : (
             <>
               <p className="whitespace-pre-wrap text-sm">{finding.description}</p>
-              <h3 className="mt-5 mb-2 text-sm font-semibold">Evidence</h3>
+              <h3 className="mt-5 mb-2 text-sm font-semibold">
+                <T>Evidence</T>
+              </h3>
               <div className="grid gap-3">
                 {finding.evidence.map((evidence) => (
                   <div
@@ -332,9 +352,11 @@ function FindingDetail({
                   </div>
                 ))}
               </div>
-              <h3 className="mt-5 mb-2 text-sm font-semibold">Suggested fix</h3>
+              <h3 className="mt-5 mb-2 text-sm font-semibold">
+                <T>Suggested fix</T>
+              </h3>
               <p className="whitespace-pre-wrap text-sm">
-                {finding.suggestedFix || "No fix suggested."}
+                {finding.suggestedFix || gt("No fix suggested.")}
               </p>
               <div className="mt-5 flex gap-2">
                 <Button
@@ -343,11 +365,11 @@ function FindingDetail({
                   disabled={!canDelete || pending}
                   onClick={() => (confirmDelete ? void deleteFinding() : setConfirmDelete(true))}
                 >
-                  {confirmDelete ? "Confirm deletion" : "Delete finding"}
+                  {confirmDelete ? gt("Confirm deletion") : gt("Delete finding")}
                 </Button>
                 {confirmDelete ? (
                   <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-                    Cancel
+                    <T>Cancel</T>
                   </Button>
                 ) : null}
               </div>

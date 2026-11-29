@@ -715,8 +715,8 @@ function ProjectDetail({
             projectId={member.id}
             label={
               group.memberProjects.length > 1
-                ? `Engagement scope · ${member.workspaceRoot}`
-                : "Engagement scope"
+                ? gt("Engagement scope · {path}", { path: member.workspaceRoot })
+                : gt("Engagement scope")
             }
           />
         ))}
@@ -726,8 +726,10 @@ function ProjectDetail({
             environmentId={environmentId}
             label={
               checkoutsByEnvironment.size > 1
-                ? `Binary analysis · ${members[0]?.environmentLabel ?? "Environment"}`
-                : "Binary analysis"
+                ? gt("Binary analysis · {environment}", {
+                    environment: members[0]?.environmentLabel ?? gt("Environment"),
+                  })
+                : gt("Binary analysis")
             }
           />
         ))}

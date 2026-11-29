@@ -308,7 +308,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
           <SidebarUtilityItem
             icon={<ShieldAlertIcon />}
-            label="Findings"
+            label={gt("Findings", { $context: "sidebar link to the security findings page" })}
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/findings" });

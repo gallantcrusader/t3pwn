@@ -255,7 +255,7 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
 export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "project-learning",
-    title: "Learning memory and security skills",
+    title: msg("Learning memory and security skills"),
     to: "/settings/projects",
     targetId: "project-learning",
     searchTerms: ["lessons", "security", "skills", "memory", "learning"],

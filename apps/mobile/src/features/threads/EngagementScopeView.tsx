@@ -4,6 +4,7 @@ import {
   projectEngagementScope,
 } from "@t3tools/client-runtime/state/engagementScope";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -16,6 +17,8 @@ export function EngagementScopeView({
   environmentId: EnvironmentId;
   projectId: ProjectId;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const scope = projectEngagementScope(settings, projectId);
   const [expanded, setExpanded] = useState(false);
@@ -28,16 +31,18 @@ export function EngagementScopeView({
         onPress={() => setExpanded(!expanded)}
       >
         <Text textRole="footnote">
-          Engagement scope: {scope.allowedTargets.length} authorized targets
+          <T>
+            Engagement scope: <Var>{scope.allowedTargets.length}</Var> authorized targets
+          </T>
         </Text>
       </Pressable>
       {expanded ? (
         <Text textRole="footnote" className="text-foreground-muted">
           {scope.allowedTargets.length === 0
-            ? "No targets authorized"
+            ? gt("No targets authorized")
             : scope.allowedTargets.join("\n")}
           {scope.notes ? `\n${scope.notes}` : ""}
-          {`\n${ENGAGEMENT_SCOPE_ENFORCEMENT_NOTE} Edit in web or desktop project Settings.`}
+          {`\n${m(ENGAGEMENT_SCOPE_ENFORCEMENT_NOTE)} ${gt("Edit in web or desktop project Settings.")}`}
         </Text>
       ) : null}
     </View>

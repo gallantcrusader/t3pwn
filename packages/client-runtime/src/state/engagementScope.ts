@@ -1,10 +1,12 @@
 import { WS_METHODS, type ProjectId, type ServerSettings } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-i18n";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
-export const ENGAGEMENT_SCOPE_ENFORCEMENT_NOTE =
-  "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.";
+export const ENGAGEMENT_SCOPE_ENFORCEMENT_NOTE = msg(
+  "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.",
+);
 
 export function projectEngagementScope(
   settings: ServerSettings | null | undefined,

@@ -1,4 +1,5 @@
 import type { ScopedProjectRef } from "@t3tools/contracts";
+import { T, Var } from "gt-react";
 import { securityWorkflowsEnvironment } from "../../state/securityWorkflows";
 import { useEnvironmentQuery } from "../../state/query";
 import { Badge } from "../ui/badge";
@@ -32,7 +33,9 @@ export function SecurityWorkflowBadge({
         {name}
       </TooltipTrigger>
       <TooltipPopup side="top">
-        Started from the {name} security workflow. Click to see its runs.
+        <T>
+          Started from the <Var>{name}</Var> security workflow. Click to see its runs.
+        </T>
       </TooltipPopup>
     </Tooltip>
   );

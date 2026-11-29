@@ -2,6 +2,7 @@ import { useState } from "react";
 import { TextInput, View } from "react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
+import { T, useGT } from "gt-react-native";
 import {
   CommandId,
   type EnvironmentId,
@@ -30,6 +31,7 @@ function WorkflowSheet(props: {
   readonly close: () => void;
   readonly onStarted: (threadId: string) => void;
 }) {
+  const gt = useGT();
   const query = useEnvironmentQuery(
     securityWorkflowsEnvironment.templates({ environmentId: props.environmentId, input: {} }),
   );
@@ -72,18 +74,24 @@ function WorkflowSheet(props: {
     }
   };
   return (
-    <Sheet title="Security workflows" onClose={props.close} dismissDisabled={pending}>
+    <Sheet title={gt("Security workflows")} onClose={props.close} dismissDisabled={pending}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-4 px-5 pt-2 pb-8"
       >
         <Text>
-          Choose a template. Runs use this project folder and the model selected in your draft.
+          <T>
+            Choose a template. Runs use this project folder and the model selected in your draft.
+          </T>
         </Text>
         {query.error ? <Text accessibilityRole="alert">{query.error}</Text> : null}
-        {templates.length === 0 && !query.error ? <Text>Loading templates…</Text> : null}
-        <ListSection title="Template">
+        {templates.length === 0 && !query.error ? (
+          <Text>
+            <T>Loading templates…</T>
+          </Text>
+        ) : null}
+        <ListSection title={gt("Template", { $context: "heading for the workflow template list" })}>
           {templates.map((entry, index) => (
             <ListChoiceRow
               key={entry.id}
@@ -114,7 +122,7 @@ function WorkflowSheet(props: {
           </View>
         ))}
         <Button
-          label="Start workflow"
+          label={gt("Start workflow")}
           disabled={!ready || !canStart || pending}
           loading={pending}
           onPress={() => void submit()}
@@ -132,11 +140,12 @@ export function SecurityWorkflowButton(props: {
   readonly runtimeMode: RuntimeMode;
   readonly onStarted: (threadId: string) => void;
 }) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
-        label="Start a security workflow"
+        label={gt("Start a security workflow")}
         tone="text"
         size="compact"
         disabled={!props.modelSelection}

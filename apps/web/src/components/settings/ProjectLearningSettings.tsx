@@ -4,6 +4,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { LearningLesson } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
+import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import type { SidebarProjectGroupMember } from "../../sidebarProjectGrouping";
@@ -18,6 +19,7 @@ import { SettingsRow, SettingsSection } from "./settingsLayout";
 const learning = createLearningEnvironmentAtoms(connectionAtomRuntime);
 
 function SkillContent({ member, id }: { member: SidebarProjectGroupMember; id: string }) {
+  const gt = useGT();
   const result = useAtomValue(
     learning.loadSkill({
       environmentId: member.environmentId,
@@ -28,8 +30,8 @@ function SkillContent({ member, id }: { member: SidebarProjectGroupMember; id: s
   return (
     <div className="max-h-96 overflow-auto whitespace-pre-wrap text-xs">
       {result._tag === "Failure"
-        ? "Could not load this skill."
-        : (content?.content ?? "Loading skill…")}
+        ? gt("Could not load this skill.")
+        : (content?.content ?? gt("Loading skill…"))}
     </div>
   );
 }
@@ -43,6 +45,7 @@ function LessonRow({
   lesson: LearningLesson;
   onChange: () => void;
 }) {
+  const gt = useGT();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(lesson.text);
@@ -56,7 +59,7 @@ function LessonRow({
     <article className="space-y-2 rounded-md border p-3">
       {editing ? (
         <Textarea
-          aria-label="Lesson text"
+          aria-label={gt("Lesson text")}
           value={text}
           maxLength={8000}
           onChange={(event) => setText(event.target.value)}
@@ -65,7 +68,10 @@ function LessonRow({
         <p className="whitespace-pre-wrap text-sm">{lesson.text}</p>
       )}
       <p className="text-xs text-muted-foreground">
-        {new Date(lesson.createdAt).toLocaleString()} · Thread {lesson.threadId}
+        <T>
+          <Var>{new Date(lesson.createdAt).toLocaleString()}</Var> · Thread{" "}
+          <Var>{lesson.threadId}</Var>
+        </T>
       </p>
       <div className="flex flex-wrap gap-2">
         {lesson.sources.map((source) => (
@@ -111,7 +117,7 @@ function LessonRow({
                 }
               }}
             >
-              Save lesson
+              <T>Save lesson</T>
             </Button>
             <Button
               size="xs"
@@ -122,7 +128,7 @@ function LessonRow({
                 setText(lesson.text);
               }}
             >
-              Cancel
+              <T>Cancel</T>
             </Button>
           </>
         ) : (
@@ -135,7 +141,7 @@ function LessonRow({
               setEditing(true);
             }}
           >
-            Edit
+            <T>Edit</T>
           </Button>
         )}
         <Button
@@ -156,11 +162,11 @@ function LessonRow({
             if (result._tag === "Success") onChange();
           }}
         >
-          {confirmDelete ? "Confirm delete" : "Delete"}
+          {confirmDelete ? gt("Confirm delete") : gt("Delete")}
         </Button>
         {confirmDelete ? (
           <Button variant="ghost" size="xs" onClick={() => setConfirmDelete(false)}>
-            Cancel delete
+            <T>Cancel delete</T>
           </Button>
         ) : null}
       </div>
@@ -169,6 +175,7 @@ function LessonRow({
 }
 
 export function ProjectLearningSettings({ member }: { member: SidebarProjectGroupMember }) {
+  const gt = useGT();
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const [beforeId, setBeforeId] = useState<string | undefined>();
@@ -190,11 +197,15 @@ export function ProjectLearningSettings({ member }: { member: SidebarProjectGrou
   return (
     <SettingsSection
       id="project-learning"
-      title={`Learning · ${member.environmentLabel ?? member.workspaceRoot}`}
+      title={gt("Learning · {location}", {
+        location: member.environmentLabel ?? member.workspaceRoot,
+      })}
     >
       <p className="text-sm text-muted-foreground">
-        Saved lessons belong to this project on this environment. Agents search memory when needed;
-        cited code may have changed.
+        <T>
+          Saved lessons belong to this project on this environment. Agents search memory when
+          needed; cited code may have changed.
+        </T>
       </p>
       <form
         className="flex gap-2"
@@ -206,29 +217,31 @@ export function ProjectLearningSettings({ member }: { member: SidebarProjectGrou
       >
         <div className="min-w-0 flex-1">
           <Input
-            aria-label="Search project lessons"
-            placeholder="Search lessons or source files"
+            aria-label={gt("Search project lessons")}
+            placeholder={gt("Search lessons or source files")}
             value={draft}
             maxLength={500}
             onChange={(event) => setDraft(event.target.value)}
           />
         </div>
         <Button type="submit" size="sm">
-          Search
+          <T context="verb, runs the search">Search</T>
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={refresh}>
-          Refresh
+          <T>Refresh</T>
         </Button>
       </form>
       {result._tag === "Failure" ? (
         <p role="alert">
-          Could not load project lessons. Reconnect to the environment and refresh.
+          <T>Could not load project lessons. Reconnect to the environment and refresh.</T>
         </p>
       ) : data === null ? (
-        <p>Loading lessons…</p>
+        <p>
+          <T>Loading lessons…</T>
+        </p>
       ) : data.lessons.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No lessons found. Agents can record verified lessons with source references.
+          <T>No lessons found. Agents can record verified lessons with source references.</T>
         </p>
       ) : (
         data.lessons.map((lesson) => (
@@ -238,7 +251,7 @@ export function ProjectLearningSettings({ member }: { member: SidebarProjectGrou
       <div className="flex gap-2">
         {beforeId ? (
           <Button size="xs" variant="outline" onClick={() => setBeforeId(undefined)}>
-            First page
+            <T>First page</T>
           </Button>
         ) : null}
         {data?.nextCursor ? (
@@ -247,17 +260,23 @@ export function ProjectLearningSettings({ member }: { member: SidebarProjectGrou
             variant="outline"
             onClick={() => setBeforeId(data.nextCursor ?? undefined)}
           >
-            Next page
+            <T>Next page</T>
           </Button>
         ) : null}
       </div>
-      <h3 className="text-sm font-medium">Built-in security skills</h3>
+      <h3 className="text-sm font-medium">
+        <T>Built-in security skills</T>
+      </h3>
       <p className="text-sm text-muted-foreground">
-        Enable skills for this project. Codex, Claude, Cursor, Grok, OpenCode, Antigravity and Kiro
-        discover and load them through T3 tools.
+        <T>
+          Enable skills for this project. Codex, Claude, Cursor, Grok, OpenCode, Antigravity and
+          Kiro discover and load them through T3 tools.
+        </T>
       </p>
       {skillsResult._tag === "Failure" ? (
-        <p role="alert">Could not load security skills.</p>
+        <p role="alert">
+          <T>Could not load security skills.</T>
+        </p>
       ) : (
         skills.map((skill) => (
           <div key={skill.id}>
@@ -266,7 +285,7 @@ export function ProjectLearningSettings({ member }: { member: SidebarProjectGrou
               description={skill.description}
               control={
                 <Switch
-                  aria-label={`Enable ${skill.name}`}
+                  aria-label={gt("Enable {name}", { name: skill.name })}
                   checked={skill.enabled}
                   disabled={!maySetSkills || pendingSkill !== null}
                   onCheckedChange={async (enabled) => {
@@ -286,7 +305,7 @@ export function ProjectLearningSettings({ member }: { member: SidebarProjectGrou
               size="xs"
               onClick={() => setSelectedSkill(selectedSkill === skill.id ? null : skill.id)}
             >
-              {selectedSkill === skill.id ? "Hide instructions" : "View instructions"}
+              {selectedSkill === skill.id ? gt("Hide instructions") : gt("View instructions")}
             </Button>
             {selectedSkill === skill.id ? <SkillContent member={member} id={skill.id} /> : null}
           </div>

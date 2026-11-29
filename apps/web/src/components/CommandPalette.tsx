@@ -1480,7 +1480,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:security-workflows",
-      title: "Security workflows",
+      title: gt("Security workflows"),
       searchTerms: ["security", "assessment", "pentest", "verification", "fix", "research", "runs"],
       icon: <ShieldCheckIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
@@ -1888,7 +1888,7 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:findings",
     searchTerms: ["findings", "security", "queue", "board", "vulnerability"],
-    title: "Open findings",
+    title: gt("Open findings"),
     icon: <ShieldAlertIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/findings" });
