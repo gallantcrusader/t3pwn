@@ -272,6 +272,14 @@
       "types": "./src/state/assets.ts",
       "default": "./src/state/assets.ts"
     },
+    "./state/target-assets": {
+      "types": "./src/state/targetAssets.ts",
+      "default": "./src/state/targetAssets.ts"
+    },
+    "./state/assessments": {
+      "types": "./src/state/assessments.ts",
+      "default": "./src/state/assessments.ts"
+    },
     "./state/attachments": {
       "types": "./src/state/attachments.ts",
       "default": "./src/state/attachments.ts"

@@ -26,6 +26,8 @@ import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-reques
 import { Route as ChatNewRouteImport } from './routes/_chat.new'
 import { Route as ChatIssuesRouteImport } from './routes/_chat.issues'
 import { Route as ChatFindingsRouteImport } from './routes/_chat.findings'
+import { Route as ChatAssetsRouteImport } from './routes/_chat.assets'
+import { Route as ChatAssessmentsRouteImport } from './routes/_chat.assessments'
 import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threads.$environmentId.$threadId'
 import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
 import { Route as ChatSettingsVoiceRouteImport } from './routes/_chat.settings.voice'
@@ -141,6 +143,16 @@ const ChatIssuesRoute = ChatIssuesRouteImport.update({
 const ChatFindingsRoute = ChatFindingsRouteImport.update({
   id: '/findings',
   path: '/findings',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatAssetsRoute = ChatAssetsRouteImport.update({
+  id: '/assets',
+  path: '/assets',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatAssessmentsRoute = ChatAssessmentsRouteImport.update({
+  id: '/assessments',
+  path: '/assessments',
   getParentRoute: () => ChatRoute,
 } as any)
 const ThreadsEnvironmentIdThreadIdRoute =
@@ -321,6 +333,8 @@ export interface FileRoutesByFullPath {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/assessments': typeof ChatAssessmentsRoute
+  '/assets': typeof ChatAssetsRoute
   '/findings': typeof ChatFindingsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
@@ -370,6 +384,8 @@ export interface FileRoutesByTo {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/assessments': typeof ChatAssessmentsRoute
+  '/assets': typeof ChatAssetsRoute
   '/findings': typeof ChatFindingsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
@@ -422,6 +438,8 @@ export interface FileRoutesById {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/_chat/assessments': typeof ChatAssessmentsRoute
+  '/_chat/assets': typeof ChatAssetsRoute
   '/_chat/findings': typeof ChatFindingsRoute
   '/_chat/issues': typeof ChatIssuesRoute
   '/_chat/new': typeof ChatNewRoute
@@ -475,6 +493,8 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/assessments'
+    | '/assets'
     | '/findings'
     | '/issues'
     | '/new'
@@ -524,6 +544,8 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/assessments'
+    | '/assets'
     | '/findings'
     | '/issues'
     | '/new'
@@ -575,6 +597,8 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/_chat/assessments'
+    | '/_chat/assets'
     | '/_chat/findings'
     | '/_chat/issues'
     | '/_chat/new'
@@ -750,6 +774,20 @@ declare module '@tanstack/react-router' {
       path: '/findings'
       fullPath: '/findings'
       preLoaderRoute: typeof ChatFindingsRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/assets': {
+      id: '/_chat/assets'
+      path: '/assets'
+      fullPath: '/assets'
+      preLoaderRoute: typeof ChatAssetsRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/assessments': {
+      id: '/_chat/assessments'
+      path: '/assessments'
+      fullPath: '/assessments'
+      preLoaderRoute: typeof ChatAssessmentsRouteImport
       parentRoute: typeof ChatRoute
     }
     '/threads/$environmentId/$threadId': {
@@ -1046,6 +1084,8 @@ const ChatSettingsRouteWithChildren = ChatSettingsRoute._addFileChildren(
 )
 
 interface ChatRouteChildren {
+  ChatAssessmentsRoute: typeof ChatAssessmentsRoute
+  ChatAssetsRoute: typeof ChatAssetsRoute
   ChatFindingsRoute: typeof ChatFindingsRoute
   ChatIssuesRoute: typeof ChatIssuesRoute
   ChatNewRoute: typeof ChatNewRoute
@@ -1061,6 +1101,8 @@ interface ChatRouteChildren {
 }
 
 const ChatRouteChildren: ChatRouteChildren = {
+  ChatAssessmentsRoute: ChatAssessmentsRoute,
+  ChatAssetsRoute: ChatAssetsRoute,
   ChatFindingsRoute: ChatFindingsRoute,
   ChatIssuesRoute: ChatIssuesRoute,
   ChatNewRoute: ChatNewRoute,

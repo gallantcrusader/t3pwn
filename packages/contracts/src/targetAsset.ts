@@ -114,6 +114,7 @@ export const TargetAssetListInput = Schema.Struct({
   type: Schema.optional(TargetAssetType),
   companyId: Schema.optional(TargetCompanyId),
   query: Schema.optional(Schema.String.check(Schema.isMaxLength(512))),
+  dsl: Schema.optional(Schema.String.check(Schema.isMaxLength(2_000))),
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))),
   offset: Schema.optional(NonNegativeInt),
 });

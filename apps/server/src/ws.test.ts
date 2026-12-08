@@ -128,6 +128,8 @@ import * as BuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as LearningService from "./learning/LearningService.ts";
+import * as TargetAssets from "./assets/TargetAssetService.ts";
+import * as Assessments from "./assessments/AssessmentService.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import {
   applyThreadStreamItem,
@@ -1609,6 +1611,8 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
   Layer.mock(LearningService.LearningService)({}),
+  Layer.mock(TargetAssets.TargetAssetService)({}),
+  Layer.mock(Assessments.AssessmentService)({}),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
   Layer.mock(SecretCheck.SecretCheck)({}),

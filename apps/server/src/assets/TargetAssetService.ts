@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { assetDslToSql, parseAssetDsl } from "./AssetDsl.ts";
 
 export class TargetAssetService extends Context.Service<
   TargetAssetService,
@@ -360,6 +361,14 @@ const make = Effect.gen(function* () {
           );
           const pattern = `%${query}%`;
           params.push(pattern, pattern, pattern, pattern, pattern);
+        }
+        if (input.dsl !== undefined && input.dsl.trim().length > 0) {
+          const parsed = yield* Effect.try({
+            try: () => assetDslToSql(parseAssetDsl(input.dsl!)),
+            catch: (cause) => new TargetAssetError({ reason: "invalid", cause }),
+          });
+          conditions.push(...parsed.conditions);
+          params.push(...parsed.params);
         }
         const where = conditions.length === 0 ? "" : ` WHERE ${conditions.join(" AND ")}`;
         const totalRows = yield* sql.unsafe<{ readonly total: number }>(

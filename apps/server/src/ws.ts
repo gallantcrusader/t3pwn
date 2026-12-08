@@ -165,6 +165,8 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Findings from "./findings/FindingsService.ts";
+import * as TargetAssets from "./assets/TargetAssetService.ts";
+import * as Assessments from "./assessments/AssessmentService.ts";
 import * as Swarms from "./swarms/SwarmService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -2054,6 +2056,8 @@ export const layerWsRpc = (
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const findings = yield* Findings.FindingsService;
+      const targetAssets = yield* TargetAssets.TargetAssetService;
+      const assessments = yield* Assessments.AssessmentService;
       const swarms = yield* Swarms.SwarmService;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const workflows = yield* Workflows.Workflows;
@@ -3173,6 +3177,19 @@ export const layerWsRpc = (
           ),
         [ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion]: (input) =>
           providerSessionManager.subscribePromptSuggestion(input.threadId),
+        [WS_METHODS.assetsList]: (input) => targetAssets.list(input),
+        [WS_METHODS.assetsUpsert]: (input) => targetAssets.upsert(input),
+        [WS_METHODS.assetsCompanies]: () => targetAssets.listCompanies(),
+        [WS_METHODS.assessmentsCreate]: (input) => assessments.create(input),
+        [WS_METHODS.assessmentsList]: (input) => assessments.list(input),
+        [WS_METHODS.assessmentsGet]: (input) => assessments.get(input.id),
+        [WS_METHODS.assessmentsControl]: (input) => assessments.control(input),
+        [WS_METHODS.assessmentsOverview]: (input) => assessments.overview(input.id),
+        [WS_METHODS.assessmentTargetsAdd]: (input) => assessments.addTargets(input),
+        [WS_METHODS.assessmentTargetsList]: (input) => assessments.listTargets(input.id),
+        [WS_METHODS.assessmentGoalsAdd]: (input) => assessments.addGoals(input),
+        [WS_METHODS.assessmentIntentsAdd]: (input) => assessments.addIntents(input),
+        [WS_METHODS.assessmentFactsRecord]: (input) => assessments.recordFact(input),
         [WS_METHODS.findingsCreate]: (input) => findings.create(input),
         [WS_METHODS.findingsList]: (input) => findings.list(input),
         [WS_METHODS.findingsGet]: (input) => findings.get(input),

@@ -17,7 +17,7 @@ const target = Effect.fn("mcp.assetsTarget")(function* (projectId: ProjectId | u
 });
 
 export const layer = McpToolAccess.toLayer(AssetsToolkit, {
-  record_target_assets: McpToolAccess.writes(
+  target_asset_record: McpToolAccess.writes(
     (input) =>
       Effect.gen(function* () {
         const { projectId, service } = yield* target(input.projectId);
@@ -25,7 +25,7 @@ export const layer = McpToolAccess.toLayer(AssetsToolkit, {
       }),
     { linkedCallers: "allowed" },
   ),
-  list_target_assets: McpToolAccess.reads((input) =>
+  target_asset_search: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const { projectId, service } = yield* target(input.projectId);
       return yield* service.list({ ...input, projectId });

@@ -70,7 +70,7 @@ export const AssessmentsToolkit = Toolkit.make(
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, true),
-  Tool.make("add_assessment_goals", {
+  Tool.make("assessment_goal_add", {
     ...shared,
     description:
       "Add goals to an assessment. Goals describe the outcomes to prove; intents are the concrete checks that produce evidence.",
@@ -79,7 +79,7 @@ export const AssessmentsToolkit = Toolkit.make(
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, false),
-  Tool.make("add_assessment_intents", {
+  Tool.make("assessment_intent_add", {
     ...shared,
     description:
       "Add exploration intents to an assessment: concrete checks or leads to test. Give each a clear summary and optionally anchor it to assets.",
@@ -88,7 +88,7 @@ export const AssessmentsToolkit = Toolkit.make(
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, false),
-  Tool.make("record_assessment_fact", {
+  Tool.make("assessment_fact_record", {
     ...shared,
     description:
       "Record a fact confirmed by an intent. Facts are evidence the assessment keeps; record only what was observed, and link the intent and assets it came from.",

@@ -31,7 +31,7 @@ const target = {
 };
 
 export const AssetsToolkit = Toolkit.make(
-  Tool.make("record_target_assets", {
+  Tool.make("target_asset_record", {
     ...shared,
     description:
       "Record or refresh target assets discovered while assessing a project: root domains, subdomains, IPs, mobile apps, services and endpoints. Repeating an asset with the same identity refreshes it instead of adding a duplicate. Omit projectId to use this thread's project.",
@@ -43,7 +43,7 @@ export const AssetsToolkit = Toolkit.make(
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, false),
-  Tool.make("list_target_assets", {
+  Tool.make("target_asset_search", {
     ...shared,
     description:
       "List a project's target inventory, newest seen first. Filter by type or a text query. Omit projectId to use this thread's project.",

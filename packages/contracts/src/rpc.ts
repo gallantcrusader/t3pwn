@@ -139,6 +139,30 @@ import {
 } from "./acpRegistry.ts";
 import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
 import {
+  Assessment,
+  AssessmentControlInput,
+  AssessmentCreateInput,
+  AssessmentError,
+  AssessmentFactInput,
+  AssessmentGoalInput,
+  AssessmentIntentInput,
+  AssessmentKey,
+  AssessmentListInput,
+  AssessmentListResult,
+  AssessmentNodeSummary,
+  AssessmentOverview,
+  AssessmentTarget,
+  AssessmentTargetAddInput,
+} from "./assessment.ts";
+import {
+  TargetAsset,
+  TargetAssetError,
+  TargetAssetListInput,
+  TargetAssetListResult,
+  TargetAssetUpsertInput,
+  TargetCompany,
+} from "./targetAsset.ts";
+import {
   Finding,
   FindingCreateInput,
   FindingError,
@@ -761,6 +785,19 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  assetsList: "assets.list",
+  assetsUpsert: "assets.upsert",
+  assetsCompanies: "assets.companies",
+  assessmentsCreate: "assessments.create",
+  assessmentsList: "assessments.list",
+  assessmentsGet: "assessments.get",
+  assessmentsControl: "assessments.control",
+  assessmentsOverview: "assessments.overview",
+  assessmentTargetsAdd: "assessments.targetsAdd",
+  assessmentTargetsList: "assessments.targetsList",
+  assessmentGoalsAdd: "assessments.goalsAdd",
+  assessmentIntentsAdd: "assessments.intentsAdd",
+  assessmentFactsRecord: "assessments.factsRecord",
   findingsCreate: "findings.create",
   findingsList: "findings.list",
   findingsGet: "findings.get",
@@ -2719,6 +2756,73 @@ const WsSubscribeServerLifecycleRpc = Rpc.make(WS_METHODS.subscribeServerLifecyc
   stream: true,
 });
 
+const targetAssetRpcError = Schema.Union([TargetAssetError, EnvironmentAuthorizationError]);
+const assessmentRpcError = Schema.Union([AssessmentError, EnvironmentAuthorizationError]);
+const WsAssetsListRpc = Rpc.make(WS_METHODS.assetsList, {
+  payload: TargetAssetListInput,
+  success: TargetAssetListResult,
+  error: targetAssetRpcError,
+});
+const WsAssetsUpsertRpc = Rpc.make(WS_METHODS.assetsUpsert, {
+  payload: TargetAssetUpsertInput,
+  success: Schema.Array(TargetAsset),
+  error: targetAssetRpcError,
+});
+const WsAssetsCompaniesRpc = Rpc.make(WS_METHODS.assetsCompanies, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(TargetCompany),
+  error: targetAssetRpcError,
+});
+const WsAssessmentsCreateRpc = Rpc.make(WS_METHODS.assessmentsCreate, {
+  payload: AssessmentCreateInput,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const WsAssessmentsListRpc = Rpc.make(WS_METHODS.assessmentsList, {
+  payload: AssessmentListInput,
+  success: AssessmentListResult,
+  error: assessmentRpcError,
+});
+const WsAssessmentsGetRpc = Rpc.make(WS_METHODS.assessmentsGet, {
+  payload: AssessmentKey,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const WsAssessmentsControlRpc = Rpc.make(WS_METHODS.assessmentsControl, {
+  payload: AssessmentControlInput,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const WsAssessmentsOverviewRpc = Rpc.make(WS_METHODS.assessmentsOverview, {
+  payload: AssessmentKey,
+  success: AssessmentOverview,
+  error: assessmentRpcError,
+});
+const WsAssessmentTargetsAddRpc = Rpc.make(WS_METHODS.assessmentTargetsAdd, {
+  payload: AssessmentTargetAddInput,
+  success: Schema.Array(AssessmentTarget),
+  error: assessmentRpcError,
+});
+const WsAssessmentTargetsListRpc = Rpc.make(WS_METHODS.assessmentTargetsList, {
+  payload: AssessmentKey,
+  success: Schema.Array(AssessmentTarget),
+  error: assessmentRpcError,
+});
+const WsAssessmentGoalsAddRpc = Rpc.make(WS_METHODS.assessmentGoalsAdd, {
+  payload: AssessmentGoalInput,
+  success: Schema.Array(AssessmentNodeSummary),
+  error: assessmentRpcError,
+});
+const WsAssessmentIntentsAddRpc = Rpc.make(WS_METHODS.assessmentIntentsAdd, {
+  payload: AssessmentIntentInput,
+  success: Schema.Array(AssessmentNodeSummary),
+  error: assessmentRpcError,
+});
+const WsAssessmentFactsRecordRpc = Rpc.make(WS_METHODS.assessmentFactsRecord, {
+  payload: AssessmentFactInput,
+  success: AssessmentNodeSummary,
+  error: assessmentRpcError,
+});
 const findingRpcError = Schema.Union([FindingError, EnvironmentAuthorizationError]);
 const swarmRpcError = Schema.Union([SwarmError, EnvironmentAuthorizationError]);
 const WsFindingsCreateRpc = Rpc.make(WS_METHODS.findingsCreate, {
@@ -3003,6 +3107,19 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerSignalProcessRpc,
+  WsAssetsListRpc,
+  WsAssetsUpsertRpc,
+  WsAssetsCompaniesRpc,
+  WsAssessmentsCreateRpc,
+  WsAssessmentsListRpc,
+  WsAssessmentsGetRpc,
+  WsAssessmentsControlRpc,
+  WsAssessmentsOverviewRpc,
+  WsAssessmentTargetsAddRpc,
+  WsAssessmentTargetsListRpc,
+  WsAssessmentGoalsAddRpc,
+  WsAssessmentIntentsAddRpc,
+  WsAssessmentFactsRecordRpc,
   WsFindingsCreateRpc,
   WsFindingsListRpc,
   WsFindingsGetRpc,

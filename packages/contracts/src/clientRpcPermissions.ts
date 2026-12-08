@@ -95,6 +95,13 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
 
   // Starts an agent session on this environment that can read its logs and database.
   [WS_METHODS.serverPrepareTriage]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assetsUpsert]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assessmentsCreate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assessmentsControl]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assessmentTargetsAdd]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assessmentGoalsAdd]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assessmentIntentsAdd]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assessmentFactsRecord]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsUpdateStatus]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsDelete]: AuthOrchestrationOperateScope,

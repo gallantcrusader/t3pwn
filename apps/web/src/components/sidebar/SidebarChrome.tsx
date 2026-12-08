@@ -1,7 +1,9 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BoxesIcon,
   ChartNoAxesColumnIcon,
+  ClipboardListIcon,
   SettingsIcon,
   ShieldAlertIcon,
   UsersIcon,
@@ -315,6 +317,22 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/findings" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<BoxesIcon />}
+            label={gt({ context: "sidebar link to the target asset inventory" })`Assets`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/assets" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<ClipboardListIcon />}
+            label={gt({ context: "sidebar link to the assessments page" })`Assessments`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/assessments" });
             }}
           />
           <SidebarUtilityItem

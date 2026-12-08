@@ -50,19 +50,19 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
       return yield* service.overview(input.id);
     }),
   ),
-  add_assessment_goals: McpToolAccess.writes((input) =>
+  assessment_goal_add: McpToolAccess.writes((input) =>
     Effect.gen(function* () {
       const { service } = yield* ownedTarget(input.assessmentId);
       return yield* service.addGoals(input);
     }),
   ),
-  add_assessment_intents: McpToolAccess.writes((input) =>
+  assessment_intent_add: McpToolAccess.writes((input) =>
     Effect.gen(function* () {
       const { service } = yield* ownedTarget(input.assessmentId);
       return yield* service.addIntents(input);
     }),
   ),
-  record_assessment_fact: McpToolAccess.writes((input) =>
+  assessment_fact_record: McpToolAccess.writes((input) =>
     Effect.gen(function* () {
       const { service } = yield* ownedTarget(input.assessmentId);
       return yield* service.recordFact(input);
