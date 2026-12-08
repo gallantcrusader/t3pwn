@@ -64,6 +64,7 @@ export const FindingSummary = Schema.Struct({
   title: content.title,
   status: FindingStatus,
   createdAt: IsoDateTime,
+  assetIds: Schema.Array(TargetAssetId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   // The fields below are absent from environments that predate merging.
   /** The primary this report was merged into. A merged report is left out of lists. */
   mergedInto: Schema.NullOr(FindingId).pipe(Schema.withDecodingDefault(Effect.succeed(null))),

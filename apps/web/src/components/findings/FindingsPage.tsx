@@ -91,6 +91,46 @@ export function FindingsPage({ environmentId, projectId, findingId }: FindingsTa
   );
 }
 
+function AssetFindingTree({
+  findings,
+  card,
+}: {
+  readonly findings: ReadonlyArray<FindingSummary>;
+  readonly card: (finding: FindingSummary) => React.ReactNode;
+}) {
+  const grouped = new Map<string, FindingSummary[]>();
+  const unlinked: FindingSummary[] = [];
+  for (const finding of findings) {
+    if (finding.assetIds.length === 0) {
+      unlinked.push(finding);
+      continue;
+    }
+    for (const assetId of finding.assetIds) {
+      const entries = grouped.get(assetId) ?? [];
+      entries.push(finding);
+      grouped.set(assetId, entries);
+    }
+  }
+  return (
+    <div className="grid gap-5">
+      {[...grouped.entries()].map(([assetId, entries]) => (
+        <section key={assetId}>
+          <h2 className="mb-2 font-mono text-xs text-muted-foreground">{assetId}</h2>
+          <div className="grid gap-3">{entries.map(card)}</div>
+        </section>
+      ))}
+      {unlinked.length === 0 ? null : (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold">
+            <T>Unlinked reports</T>
+          </h2>
+          <div className="grid gap-3">{unlinked.map(card)}</div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 function ProjectFindings({
   project,
   initialFindingId,
@@ -100,7 +140,7 @@ function ProjectFindings({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [mode, setMode] = useState<"queue" | "board">("queue");
+  const [mode, setMode] = useState<"queue" | "board" | "assets">("queue");
   const [severity, setSeverity] = useState<FindingSeverity | "all">("all");
   const [status, setStatus] = useState<FindingStatus | "all">("all");
   const [cursor, setCursor] = useState(0);
@@ -183,6 +223,12 @@ function ProjectFindings({
         <Button variant={mode === "board" ? "secondary" : "ghost"} onClick={() => setMode("board")}>
           <T>Board</T>
         </Button>
+        <Button
+          variant={mode === "assets" ? "secondary" : "ghost"}
+          onClick={() => setMode("assets")}
+        >
+          <T>Assets</T>
+        </Button>
         <Button variant="outline" onClick={refresh} disabled={result.waiting}>
           <T>Refresh</T>
         </Button>
@@ -242,6 +288,8 @@ function ProjectFindings({
         </p>
       ) : mode === "queue" ? (
         <div className="grid gap-3">{data.findings.map(card)}</div>
+      ) : mode === "assets" ? (
+        <AssetFindingTree findings={data.findings} card={card} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-5">
           {FindingStatus.literals.map((status) => (

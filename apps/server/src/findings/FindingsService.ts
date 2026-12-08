@@ -63,7 +63,18 @@ const decodeEvidence = Schema.decodeUnknownEffect(evidenceJson);
 const encodeEvidence = Schema.encodeEffect(evidenceJson);
 const decodeFinding = Schema.decodeUnknownEffect(Finding);
 const decodeSummary = Schema.decodeUnknownEffect(FindingSummary);
-const decodeSummaries = Schema.decodeUnknownEffect(Schema.Array(FindingSummary));
+const parseAssetIds = (json: string): ReadonlyArray<string> => {
+  try {
+    return JSON.parse(json) as ReadonlyArray<string>;
+  } catch {
+    return [];
+  }
+};
+const toSummary = (row: unknown): Effect.Effect<FindingSummary, FindingError> =>
+  decodeSummary({
+    ...(row as object),
+    assetIds: parseAssetIds((row as { assetIdsJson: string }).assetIdsJson),
+  }).pipe(Effect.mapError(storageError));
 const decodeCreate = Schema.decodeEffect(FindingCreateInput);
 const storageError = (cause: unknown) =>
   isFindingError(cause) ? cause : new FindingError({ reason: "storage", cause });
@@ -105,6 +116,8 @@ const make = Effect.gen(function* () {
   const workflows = yield* SecurityWorkflows.SecurityWorkflowService;
   const summaryColumns = sql`id, project_id AS "projectId", thread_id AS "threadId", turn_id AS "turnId",
     severity, title, status, created_at AS "createdAt", merged_into AS "mergedInto",
+    COALESCE((SELECT json_group_array(asset_id) FROM finding_assets
+      WHERE finding_assets.finding_id = project_findings.id), '[]') AS "assetIdsJson",
     (SELECT COUNT(*) FROM project_findings AS merged
       WHERE merged.merged_into = project_findings.id) AS "duplicateCount"`;
 
@@ -120,7 +133,7 @@ const make = Effect.gen(function* () {
     const rows = yield* sql`SELECT ${summaryColumns} FROM project_findings
       WHERE project_id = ${input.projectId} AND id = ${input.id}`;
     if (rows[0] === undefined) return yield* new FindingError({ reason: "not-found" });
-    return yield* decodeSummary(rows[0]);
+    return yield* toSummary(rows[0]);
   });
 
   const read = Effect.fn("FindingsService.read")(function* (input: FindingKey) {
@@ -296,7 +309,7 @@ const make = Effect.gen(function* () {
         CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
         created_at DESC, id DESC LIMIT ${limit + 1} OFFSET ${cursor}`;
       return {
-        findings: yield* decodeSummaries(rows.slice(0, limit)),
+        findings: yield* Effect.forEach(rows.slice(0, limit), toSummary),
         nextCursor: rows.length > limit ? cursor + limit : null,
       };
     },

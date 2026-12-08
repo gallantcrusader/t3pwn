@@ -2,6 +2,8 @@ import {
   Assessment,
   AssessmentControlInput,
   AssessmentCoverage,
+  AssessmentTarget,
+  AssessmentTargetAddInput,
   AssessmentCreateInput,
   AssessmentError,
   AssessmentFactInput,
@@ -59,6 +61,24 @@ export const AssessmentsToolkit = Toolkit.make(
       ...target,
     }),
     success: AssessmentListResult,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, true),
+  Tool.make("assessment_target_add", {
+    ...shared,
+    description:
+      "Declare targets for an assessment: domains, IPs, CIDRs, keywords or discovered assets. Targets must fall inside the project's engagement scope. Discovered assets are targeted automatically when recorded with the assessment.",
+    parameters: Schema.Struct(AssessmentTargetAddInput.fields),
+    success: Schema.Array(AssessmentTarget),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_target_list", {
+    ...shared,
+    description:
+      "List an assessment's declared and automatically discovered targets, with each target's source.",
+    parameters: Schema.Struct(AssessmentKey.fields),
+    success: Schema.Array(AssessmentTarget),
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, true),

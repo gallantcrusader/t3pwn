@@ -84,6 +84,11 @@ export function ProjectFindings({ project }: { project: EnvironmentProject }) {
                 {finding.severity} · {finding.status}
               </Text>
               <Text className="font-t3-medium text-foreground">{finding.title}</Text>
+              {finding.assetIds.length === 0 ? null : (
+                <Text className="text-xs text-foreground-muted">
+                  {gt`Assets: ${{ assets: finding.assetIds.join(", ") }}`}
+                </Text>
+              )}
               {finding.duplicateCount > 0 ? (
                 <View className="items-start">
                   <Button

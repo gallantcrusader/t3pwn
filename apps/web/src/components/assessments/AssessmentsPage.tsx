@@ -1,13 +1,15 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AssessmentId } from "@t3tools/contracts";
+import { AssessmentId, type AssessmentTarget } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import {
+  assessmentTargets,
+  assessmentTargetsAdd,
   assessmentsCoverage,
   assessmentsCreate,
   assessmentsList,
@@ -170,7 +172,11 @@ function AssessmentsList({
           </div>
         )}
         {selected !== null ? (
-          <AssessmentOverviewPanel environmentId={project.environmentId} assessmentId={selected} />
+          <AssessmentOverviewPanel
+            environmentId={project.environmentId}
+            assessmentId={selected}
+            onChanged={refresh}
+          />
         ) : null}
       </div>
     </WorkspacePageContainer>
@@ -180,11 +186,42 @@ function AssessmentsList({
 function AssessmentOverviewPanel({
   environmentId,
   assessmentId,
+  onChanged,
 }: {
   readonly environmentId: EnvironmentProject["environmentId"];
   readonly assessmentId: string;
+  readonly onChanged: () => void;
 }) {
   const gt = useGT();
+  const [targetValue, setTargetValue] = useState("");
+  const [targetKind, setTargetKind] = useState<AssessmentTarget["kind"]>("root_domain");
+  const [adding, setAdding] = useState(false);
+  const targetsAtom = assessmentTargets({
+    environmentId,
+    input: { id: AssessmentId.make(assessmentId) },
+  });
+  const targetsResult = useAtomValue(targetsAtom);
+  const targets = AsyncResult.getOrElse(targetsResult, () => []);
+  const refreshTargets = useAtomRefresh(targetsAtom);
+  const addTargets = useAtomCommand(assessmentTargetsAdd);
+  const addTarget = async () => {
+    const value = targetValue.trim();
+    if (value.length === 0) return;
+    setAdding(true);
+    const outcome = await addTargets({
+      environmentId,
+      input: {
+        assessmentId: AssessmentId.make(assessmentId),
+        entries: [{ kind: targetKind, value }],
+      },
+    });
+    setAdding(false);
+    if (outcome._tag === "Success") {
+      setTargetValue("");
+      refreshTargets();
+      onChanged();
+    }
+  };
   const atom = assessmentsOverview({
     environmentId,
     input: { id: AssessmentId.make(assessmentId) },
@@ -211,6 +248,50 @@ function AssessmentOverviewPanel({
       <p className="mt-3 text-sm">
         {gt`Coverage: ${{ covered: coverage?.counts.covered ?? 0 }} of ${{ total: coverage?.counts.targets ?? 0 }} targets`}
       </p>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <Select
+          value={targetKind}
+          onValueChange={(value) => {
+            if (value !== null) setTargetKind(value as AssessmentTarget["kind"]);
+          }}
+        >
+          <SelectTrigger aria-label={gt`Target kind`} className="w-36">
+            <SelectValue>{targetKind}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {(["root_domain", "subdomain", "ip", "cidr", "keyword", "asset"] as const).map(
+              (kind) => (
+                <SelectItem key={kind} value={kind}>
+                  {kind}
+                </SelectItem>
+              ),
+            )}
+          </SelectPopup>
+        </Select>
+        <Input
+          value={targetValue}
+          onChange={(event) => setTargetValue(event.target.value)}
+          placeholder={gt`Target value`}
+          className="w-64"
+        />
+        <Button
+          type="button"
+          disabled={adding || targetValue.trim().length === 0}
+          onClick={() => void addTarget()}
+        >
+          <T>Add target</T>
+        </Button>
+      </div>
+      {targets.length === 0 ? null : (
+        <ul className="mt-3 grid gap-1 text-sm">
+          {targets.map((target) => (
+            <li key={target.id}>
+              <span className="font-mono text-xs">{target.kind}</span> {target.value}{" "}
+              <span className="text-xs text-muted-foreground">({target.source})</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
         <div>
           <dt className="text-muted-foreground">

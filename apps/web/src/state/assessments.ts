@@ -7,3 +7,5 @@ export const assessmentsList = atoms.list;
 export const assessmentsOverview = atoms.overview;
 export const assessmentsCoverage = atoms.coverage;
 export const assessmentsCreate = atoms.create;
+export const assessmentTargets = atoms.targets;
+export const assessmentTargetsAdd = atoms.targetsAdd;

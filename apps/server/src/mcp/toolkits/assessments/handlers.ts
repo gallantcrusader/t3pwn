@@ -44,6 +44,18 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
       return yield* service.list({ ...input, projectId });
     }),
   ),
+  assessment_target_add: McpToolAccess.writes((input) =>
+    Effect.gen(function* () {
+      const { service } = yield* ownedTarget(input.assessmentId);
+      return yield* service.addTargets(input);
+    }),
+  ),
+  assessment_target_list: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const { service } = yield* ownedTarget(input.id);
+      return yield* service.listTargets(input.id);
+    }),
+  ),
   assessment_coverage: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const { service } = yield* ownedTarget(input.id);
