@@ -2,11 +2,17 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
+import { type TargetAssetType, type TargetCompanyId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
-import { targetAssetsList } from "../../state/targetAssets";
+import {
+  targetAssetsCompanies,
+  targetAssetsCounts,
+  targetAssetsList,
+} from "../../state/targetAssets";
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
@@ -14,11 +20,25 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 const projectKeyOf = (project: EnvironmentProject) =>
   scopedProjectKey({ environmentId: project.environmentId, projectId: project.id });
 
+const assetTypes: ReadonlyArray<TargetAssetType> = [
+  "root_domain",
+  "subdomain",
+  "ip",
+  "app",
+  "service",
+  "endpoint",
+];
+
+const typeLabel = (type: TargetAssetType) =>
+  type
+    .split("_")
+    .map((part) => part[0]?.toUpperCase() + part.slice(1))
+    .join(" ");
+
 export function AssetsPage() {
   const projects = useProjects();
   const { environments } = useEnvironments();
   const [projectKey, setProjectKey] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
   const project =
     projects.find((candidate) => projectKeyOf(candidate) === projectKey) ?? projects[0];
   const projectLabel = (candidate: EnvironmentProject) => {
@@ -41,42 +61,56 @@ export function AssetsPage() {
       </WorkspacePageContainer>
     );
   }
-  const atom = targetAssetsList({
-    environmentId: project.environmentId,
-    input: { projectId: project.id, dsl: query.trim().length > 0 ? query : undefined, limit: 100 },
-  });
   return (
     <AssetsList
       project={project}
+      projects={projects}
       projectLabel={projectLabel}
-      query={query}
-      setQuery={setQuery}
       setProjectKey={setProjectKey}
-      atom={atom}
     />
   );
 }
 
 function AssetsList({
   project,
+  projects,
   projectLabel,
-  query,
-  setQuery,
   setProjectKey,
-  atom,
 }: {
   readonly project: EnvironmentProject;
+  readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly projectLabel: (project: EnvironmentProject) => string;
-  readonly query: string;
-  readonly setQuery: (query: string) => void;
   readonly setProjectKey: (key: string) => void;
-  readonly atom: ReturnType<typeof targetAssetsList>;
 }) {
   const gt = useGT();
-  const projects = useProjects();
-  const refresh = useAtomRefresh(atom);
-  const result = useAtomValue(atom);
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState<TargetAssetType | null>(null);
+  const [companyId, setCompanyId] = useState<TargetCompanyId | null>(null);
+
+  const listAtom = targetAssetsList({
+    environmentId: project.environmentId,
+    input: {
+      projectId: project.id,
+      dsl: query.trim().length > 0 ? query : undefined,
+      type: type ?? undefined,
+      companyId: companyId ?? undefined,
+      limit: 100,
+    },
+  });
+  const countsAtom = targetAssetsCounts({
+    environmentId: project.environmentId,
+    input: { projectId: project.id },
+  });
+  const companiesAtom = targetAssetsCompanies({
+    environmentId: project.environmentId,
+    input: {},
+  });
+  const refresh = useAtomRefresh(listAtom);
+  const result = useAtomValue(listAtom);
+  const counts = AsyncResult.getOrElse(useAtomValue(countsAtom), () => null);
+  const companies = AsyncResult.getOrElse(useAtomValue(companiesAtom), () => []);
   const data = AsyncResult.getOrElse(result, () => null);
+
   return (
     <WorkspacePageContainer width="expanded">
       <div className="flex flex-col gap-4">
@@ -102,22 +136,66 @@ function AssetsList({
             </SelectPopup>
           </Select>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={gt`type:subdomain domain~"example.com" port>=443`}
-            className="max-w-xl"
           />
-          <button
-            type="button"
-            className="rounded-md border px-3 py-1.5 text-sm"
-            onClick={refresh}
-            disabled={result.waiting}
-          >
+          <Button type="button" variant="outline" onClick={refresh} disabled={result.waiting}>
             <T>Refresh</T>
-          </button>
+          </Button>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={type === null ? "secondary" : "outline"}
+            size="compact"
+            onClick={() => setType(null)}
+          >
+            <T>All</T>
+            <span className="ml-1 tabular-nums">{counts?.total ?? 0}</span>
+          </Button>
+          {assetTypes.map((assetType) => (
+            <Button
+              key={assetType}
+              type="button"
+              variant={type === assetType ? "secondary" : "outline"}
+              size="compact"
+              onClick={() => setType(assetType)}
+            >
+              {typeLabel(assetType)}
+              <span className="ml-1 tabular-nums">{counts?.byType[assetType] ?? 0}</span>
+            </Button>
+          ))}
+          <Select
+            value={companyId ?? "all"}
+            onValueChange={(value) => {
+              setCompanyId(value === "all" || value === null ? null : (value as TargetCompanyId));
+            }}
+          >
+            <SelectTrigger aria-label={gt`Company`} className="w-52">
+              <SelectValue>
+                {companyId === null
+                  ? gt`All companies`
+                  : (companies.find((company) => company.id === companyId)?.name ??
+                    gt`Unknown company`)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              <SelectItem value="all">{gt`All companies`}</SelectItem>
+              {companies.map((company) => (
+                <SelectItem key={company.id} value={company.id}>
+                  {company.name} (
+                  {counts?.companies.find((c) => c.companyId === company.id)?.count ?? 0})
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+
         {result._tag === "Failure" ? (
           <p className="text-error">
             <T>Could not load assets. Check the query and try again.</T>
@@ -156,7 +234,14 @@ function AssetsList({
                     <td className="p-2 break-all">
                       {asset.domain ?? asset.ip ?? asset.url ?? asset.appName ?? asset.id}
                     </td>
-                    <td className="p-2">{asset.companyId ?? <T>None</T>}</td>
+                    <td className="p-2">
+                      {asset.companyId === null ? (
+                        <T>None</T>
+                      ) : (
+                        (companies.find((company) => company.id === asset.companyId)?.name ??
+                        asset.companyId)
+                      )}
+                    </td>
                     <td className="p-2 text-muted-foreground">{asset.lastSeen}</td>
                   </tr>
                 ))}

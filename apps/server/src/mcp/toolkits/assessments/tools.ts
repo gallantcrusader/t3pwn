@@ -1,6 +1,7 @@
 import {
   Assessment,
   AssessmentControlInput,
+  AssessmentCoverage,
   AssessmentCreateInput,
   AssessmentError,
   AssessmentFactInput,
@@ -58,6 +59,15 @@ export const AssessmentsToolkit = Toolkit.make(
       ...target,
     }),
     success: AssessmentListResult,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, true),
+  Tool.make("assessment_coverage", {
+    ...shared,
+    description:
+      "Read an assessment's coverage summary: declared targets, which have discovered assets, and the facts and findings linked to them. Use this to spot uncovered targets.",
+    parameters: Schema.Struct(AssessmentKey.fields),
+    success: AssessmentCoverage,
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, true),

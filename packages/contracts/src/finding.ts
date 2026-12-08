@@ -10,10 +10,12 @@ import {
   TurnId,
 } from "./baseSchemas.ts";
 import { SecurityWorkflowStartInput } from "./securityWorkflow.ts";
+import { TargetAssetId } from "./targetAsset.ts";
 
 export const FindingId = TrimmedNonEmptyString.pipe(Schema.brand("FindingId"));
 export type FindingId = typeof FindingId.Type;
 export const FindingSeverity = Schema.Literals(["critical", "high", "medium", "low", "info"]);
+export type FindingSeverity = typeof FindingSeverity.Type;
 export const FindingStatus = Schema.Literals([
   "open",
   "confirmed",
@@ -44,6 +46,10 @@ export const FindingCreateInput = Schema.Struct({
   projectId: ProjectId,
   threadId: Schema.optional(ThreadId),
   turnId: Schema.optional(TurnId),
+  /** Target assets this report concerns. They must already belong to the project. */
+  assetIds: Schema.optional(
+    Schema.Array(TargetAssetId).check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  ),
   ...content,
   /** Scoped to the reporting thread, so two threads choosing the same key stay separate reports. */
   idempotencyKey: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
@@ -102,6 +108,7 @@ export type FindingWorkflowRun = typeof FindingWorkflowRun.Type;
 export const Finding = Schema.Struct({
   ...FindingSummary.fields,
   ...content,
+  assetIds: Schema.Array(TargetAssetId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   duplicates: Schema.Array(FindingDuplicate).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Includes the runs started from reports merged into this one. */
   workflowRuns: Schema.Array(FindingWorkflowRun).pipe(
@@ -135,6 +142,10 @@ export const FindingListInput = Schema.Struct({
   projectId: ProjectId,
   cursor: Schema.optional(NonNegativeInt),
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+  severity: Schema.optional(FindingSeverity),
+  status: Schema.optional(FindingStatus),
+  /** Only reports linked to this target asset. */
+  assetId: Schema.optional(TargetAssetId),
 });
 export type FindingListInput = typeof FindingListInput.Type;
 export const FindingListResult = Schema.Struct({

@@ -7,7 +7,12 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
-import { assessmentsCreate, assessmentsList, assessmentsOverview } from "../../state/assessments";
+import {
+  assessmentsCoverage,
+  assessmentsCreate,
+  assessmentsList,
+  assessmentsOverview,
+} from "../../state/assessments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -184,6 +189,12 @@ function AssessmentOverviewPanel({
     environmentId,
     input: { id: AssessmentId.make(assessmentId) },
   });
+  const coverageAtom = assessmentsCoverage({
+    environmentId,
+    input: { id: AssessmentId.make(assessmentId) },
+  });
+  const coverageResult = useAtomValue(coverageAtom);
+  const coverage = AsyncResult.getOrElse(coverageResult, () => null);
   const result = useAtomValue(atom);
   const data = AsyncResult.getOrElse(result, () => null);
   if (result._tag === "Failure" || data === null) {
@@ -197,6 +208,9 @@ function AssessmentOverviewPanel({
     <section className="rounded-lg border p-3">
       <h2 className="font-medium">{gt`Assessment overview`}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{data.assessment.goal}</p>
+      <p className="mt-3 text-sm">
+        {gt`Coverage: ${{ covered: coverage?.counts.covered ?? 0 }} of ${{ total: coverage?.counts.targets ?? 0 }} targets`}
+      </p>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
         <div>
           <dt className="text-muted-foreground">

@@ -188,7 +188,8 @@ export const AssessmentGoalInput = Schema.Struct({
 export type AssessmentGoalInput = typeof AssessmentGoalInput.Type;
 
 export class AssessmentError extends Schema.TaggedError<AssessmentError>()("AssessmentError", {
-  reason: Schema.Literals(["not-found", "invalid", "storage"]),
+  reason: Schema.Literals(["not-found", "invalid", "out-of-scope", "storage"]),
+  target: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
@@ -197,8 +198,43 @@ export class AssessmentError extends Schema.TaggedError<AssessmentError>()("Asse
         return "The assessment was not found.";
       case "invalid":
         return "The assessment is not valid.";
+      case "out-of-scope":
+        return `The target ${this.target ?? ""} is outside the engagement scope.`;
       case "storage":
         return "The assessment could not be saved or loaded.";
     }
   }
 }
+
+export const AssessmentCoverageEntry = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  kind: AssessmentTarget["fields"]["kind"],
+  value: TrimmedNonEmptyString,
+  assetId: Schema.NullOr(TargetAssetId),
+  assetCount: NonNegativeInt,
+  factCount: NonNegativeInt,
+  findingCount: NonNegativeInt,
+  covered: Schema.Boolean,
+});
+export type AssessmentCoverageEntry = typeof AssessmentCoverageEntry.Type;
+
+export const AssessmentCoverage = Schema.Struct({
+  assessmentId: AssessmentId,
+  entries: Schema.Array(AssessmentCoverageEntry),
+  counts: Schema.Struct({
+    targets: NonNegativeInt,
+    covered: NonNegativeInt,
+    uncovered: NonNegativeInt,
+    assets: NonNegativeInt,
+    facts: NonNegativeInt,
+    findings: NonNegativeInt,
+  }),
+});
+export type AssessmentCoverage = typeof AssessmentCoverage.Type;
+
+export const AssessmentGateDecision = Schema.Struct({
+  allowed: Schema.Boolean,
+  reason: Schema.String,
+  matchedTargetId: Schema.NullOr(Schema.String),
+});
+export type AssessmentGateDecision = typeof AssessmentGateDecision.Type;

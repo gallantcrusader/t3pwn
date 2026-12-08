@@ -154,6 +154,7 @@ import Migration0140 from "./Migrations/140_FindingWorkflowRuns.ts";
 import Migration0141 from "./Migrations/141_SwarmForumUserPosts.ts";
 import Migration0142 from "./Migrations/142_TargetAssets.ts";
 import Migration0143 from "./Migrations/143_Assessments.ts";
+import Migration0144 from "./Migrations/144_FindingAssets.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -300,6 +301,7 @@ const migrationEntries = [
   [141, "SwarmForumUserPosts", Migration0141],
   [142, "TargetAssets", Migration0142],
   [143, "Assessments", Migration0143],
+  [144, "FindingAssets", Migration0144],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -392,6 +394,7 @@ const FORK_MIGRATION_NAMES = [
   "SwarmForumUserPosts",
   "TargetAssets",
   "Assessments",
+  "FindingAssets",
 ];
 
 const reconcileForkMigrations = Effect.fn("reconcileForkMigrations")(function* () {

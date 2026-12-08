@@ -194,6 +194,20 @@ export function FindingDetail({
                 </p>
               )}
               <p className="whitespace-pre-wrap text-sm">{finding.description}</p>
+              {finding.assetIds.length === 0 ? null : (
+                <>
+                  <h3 className="mt-5 mb-2 text-sm font-semibold">
+                    <T>Linked assets</T>
+                  </h3>
+                  <ul className="grid gap-1 font-mono text-xs text-muted-foreground">
+                    {finding.assetIds.map((assetId) => (
+                      <li key={assetId} className="break-all">
+                        {assetId}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <h3 className="mt-5 mb-2 text-sm font-semibold">
                 <T>Evidence</T>
               </h3>

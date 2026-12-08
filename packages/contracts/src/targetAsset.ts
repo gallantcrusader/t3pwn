@@ -179,3 +179,19 @@ export class TargetAssetError extends Schema.TaggedError<TargetAssetError>()("Ta
     }
   }
 }
+
+export const TargetAssetCountsInput = Schema.Struct({ projectId: ProjectId });
+export type TargetAssetCountsInput = typeof TargetAssetCountsInput.Type;
+
+export const TargetAssetCounts = Schema.Struct({
+  total: NonNegativeInt,
+  byType: Schema.Record(Schema.String, NonNegativeInt),
+  companies: Schema.Array(
+    Schema.Struct({
+      companyId: TargetCompanyId,
+      name: Schema.String,
+      count: NonNegativeInt,
+    }),
+  ),
+});
+export type TargetAssetCounts = typeof TargetAssetCounts.Type;

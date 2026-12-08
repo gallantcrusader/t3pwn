@@ -12,6 +12,7 @@ import {
   ProviderInstanceId,
   ThreadId,
   TurnId,
+  TargetAssetId,
   type FindingCreateInput,
 } from "@t3tools/contracts";
 import { ChildProcessSpawner } from "effect/process";
@@ -480,5 +481,35 @@ describe("FindingsService", () => {
         ]);
       }).pipe(Effect.provide(serviceWith(git.layer, workflows.layer)));
     },
+  );
+  it.effect("links findings to project assets and filters by asset", () =>
+    Effect.gen(function* () {
+      const findings = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      const assetId = TargetAssetId.make("asset-login");
+      yield* sql`INSERT INTO target_assets
+        (id, type, domain, created_at, last_seen, updated_at)
+        VALUES (${assetId}, 'root_domain', 'login.example.com', '2026-01-01', '2026-01-01', '2026-01-01')`;
+      yield* sql`INSERT INTO project_asset_links (project_id, asset_id, first_seen)
+        VALUES (${projectId}, ${assetId}, '2026-01-01')`;
+
+      const finding = yield* findings.create({ ...input, assetIds: [assetId] });
+      expect((yield* findings.get({ projectId, id: finding.id })).assetIds).toEqual([assetId]);
+      expect((yield* findings.list({ projectId, assetId })).findings.map((f) => f.id)).toEqual([
+        finding.id,
+      ]);
+      expect(
+        (yield* findings.list({ projectId, assetId: TargetAssetId.make("other") })).findings,
+      ).toEqual([]);
+      expect((yield* findings.list({ projectId, severity: "low" })).findings).toEqual([]);
+      expect(
+        (yield* findings.list({ projectId, severity: "high" })).findings.map((f) => f.id),
+      ).toEqual([finding.id]);
+
+      const invalid = yield* findings
+        .create({ ...input, assetIds: [TargetAssetId.make("missing-asset")] })
+        .pipe(Effect.flip);
+      expect(invalid.reason).toBe("invalid-reference");
+    }).pipe(Effect.provide(service)),
   );
 });

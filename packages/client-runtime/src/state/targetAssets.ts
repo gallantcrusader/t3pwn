@@ -13,6 +13,12 @@ export function createTargetAssetsEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       idleTtlMs: 60_000,
     }),
+    counts: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:target-assets:counts",
+      tag: WS_METHODS.assetsCounts,
+      staleTimeMs: 0,
+      idleTtlMs: 60_000,
+    }),
     companies: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:target-assets:companies",
       tag: WS_METHODS.assetsCompanies,

@@ -8,6 +8,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import { TargetAssetService, layer as targetAssetLayer } from "./TargetAssetService.ts";
 import { AssessmentService, layer as assessmentLayer } from "../assessments/AssessmentService.ts";
+import * as ScopeService from "../security/ScopeService.ts";
 
 const projectId = ProjectId.make("project-assets");
 const database = NodeSqliteClient.layer({ filename: ":memory:" });
@@ -16,6 +17,10 @@ const assetServices = targetAssetLayer.pipe(
   Layer.provide(NodeCrypto.layer),
 );
 const assessmentServices = assessmentLayer.pipe(
+  Layer.provideMerge(database),
+  Layer.provide(NodeCrypto.layer),
+);
+const combinedServices = Layer.merge(targetAssetLayer, assessmentLayer).pipe(
   Layer.provideMerge(database),
   Layer.provide(NodeCrypto.layer),
 );
@@ -82,6 +87,11 @@ describe("TargetAssetService", () => {
       const searched = yield* assets.list({ projectId, query: "Login" });
       expect(searched.total).toBe(1);
       expect(searched.assets[0]?.type).toBe("service");
+
+      const counts = yield* assets.counts({ projectId });
+      expect(counts.total).toBe(3);
+      expect(counts.byType.service).toBe(1);
+      expect(counts.byType.app).toBe(1);
     }).pipe(Effect.provide(assetServices)),
   );
 
@@ -150,5 +160,88 @@ describe("AssessmentService", () => {
       const missing = yield* assessments.get(AssessmentId.make("missing")).pipe(Effect.flip);
       expect(missing.reason).toBe("not-found");
     }).pipe(Effect.provide(assessmentServices)),
+  );
+  it.effect("auto-targets discovered assets and reports coverage", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* seedProject;
+      const assessments = yield* AssessmentService;
+      const assets = yield* TargetAssetService;
+      const created = yield* assessments.create({
+        projectId,
+        title: "Coverage assessment",
+        goal: "Cover the login surface.",
+      });
+      const [asset] = yield* assets.upsert({
+        assessmentId: created.id,
+        assets: [{ type: "root_domain", domain: "login.example.com" }],
+      });
+      expect(asset).toBeDefined();
+      const targets = yield* assessments.listTargets(created.id);
+      expect(targets.map((target) => [target.kind, target.value, target.source])).toEqual([
+        ["asset", "login.example.com", "auto"],
+      ]);
+
+      const intents = yield* assessments.addIntents({
+        assessmentId: created.id,
+        summaries: ["Read the login page."],
+        assetIds: [asset!.id],
+      });
+      yield* assessments.recordFact({
+        assessmentId: created.id,
+        intentId: intents[0]?.id,
+        summary: "The login page loads.",
+        assetIds: [asset!.id],
+      });
+      yield* sql`INSERT INTO project_findings
+        (id, project_id, severity, title, status, created_at, description, evidence_json, suggested_fix)
+        VALUES ('finding-1', ${projectId}, 'high', 'Login issue', 'open', '2026-01-01T00:00:00.000Z', 'desc', '[]', '')`;
+      yield* sql`INSERT INTO finding_assets (finding_id, asset_id) VALUES ('finding-1', ${asset!.id})`;
+
+      const coverage = yield* assessments.coverage(created.id);
+      expect(coverage.counts).toMatchObject({
+        targets: 1,
+        covered: 1,
+        uncovered: 0,
+        assets: 1,
+        facts: 1,
+        findings: 1,
+      });
+      expect(coverage.entries[0]?.findingCount).toBe(1);
+    }).pipe(Effect.provide(combinedServices)),
+  );
+
+  it.effect("rejects assessment targets outside the engagement scope", () =>
+    Effect.gen(function* () {
+      yield* seedProject;
+      const assessments = yield* AssessmentService;
+      const created = yield* assessments.create({
+        projectId,
+        title: "Scoped assessment",
+        goal: "Stay in scope.",
+      });
+      const outOfScope = yield* assessments
+        .addTargets({
+          assessmentId: created.id,
+          entries: [{ kind: "root_domain", value: "outside.example.com" }],
+        })
+        .pipe(Effect.flip);
+      expect(outOfScope.reason).toBe("out-of-scope");
+      expect(outOfScope.target).toBe("outside.example.com");
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          assessmentServices,
+          Layer.mock(ScopeService.ScopeService)({
+            check: (_projectId, target) =>
+              Effect.succeed({
+                allowed: target === "inside.example.com",
+                configured: true,
+                reason: target === "inside.example.com" ? "In scope." : "Outside scope.",
+              }),
+          }),
+        ),
+      ),
+    ),
   );
 });

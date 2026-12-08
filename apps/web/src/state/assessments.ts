@@ -5,4 +5,5 @@ const atoms = createAssessmentsEnvironmentAtoms(connectionAtomRuntime);
 
 export const assessmentsList = atoms.list;
 export const assessmentsOverview = atoms.overview;
+export const assessmentsCoverage = atoms.coverage;
 export const assessmentsCreate = atoms.create;

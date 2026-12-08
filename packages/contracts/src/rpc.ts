@@ -142,6 +142,7 @@ import {
   Assessment,
   AssessmentControlInput,
   AssessmentCreateInput,
+  AssessmentCoverage,
   AssessmentError,
   AssessmentFactInput,
   AssessmentGoalInput,
@@ -156,6 +157,8 @@ import {
 } from "./assessment.ts";
 import {
   TargetAsset,
+  TargetAssetCounts,
+  TargetAssetCountsInput,
   TargetAssetError,
   TargetAssetListInput,
   TargetAssetListResult,
@@ -788,11 +791,13 @@ export const WS_METHODS = {
   assetsList: "assets.list",
   assetsUpsert: "assets.upsert",
   assetsCompanies: "assets.companies",
+  assetsCounts: "assets.counts",
   assessmentsCreate: "assessments.create",
   assessmentsList: "assessments.list",
   assessmentsGet: "assessments.get",
   assessmentsControl: "assessments.control",
   assessmentsOverview: "assessments.overview",
+  assessmentsCoverage: "assessments.coverage",
   assessmentTargetsAdd: "assessments.targetsAdd",
   assessmentTargetsList: "assessments.targetsList",
   assessmentGoalsAdd: "assessments.goalsAdd",
@@ -2773,6 +2778,11 @@ const WsAssetsCompaniesRpc = Rpc.make(WS_METHODS.assetsCompanies, {
   success: Schema.Array(TargetCompany),
   error: targetAssetRpcError,
 });
+const WsAssetsCountsRpc = Rpc.make(WS_METHODS.assetsCounts, {
+  payload: TargetAssetCountsInput,
+  success: TargetAssetCounts,
+  error: targetAssetRpcError,
+});
 const WsAssessmentsCreateRpc = Rpc.make(WS_METHODS.assessmentsCreate, {
   payload: AssessmentCreateInput,
   success: Assessment,
@@ -2796,6 +2806,11 @@ const WsAssessmentsControlRpc = Rpc.make(WS_METHODS.assessmentsControl, {
 const WsAssessmentsOverviewRpc = Rpc.make(WS_METHODS.assessmentsOverview, {
   payload: AssessmentKey,
   success: AssessmentOverview,
+  error: assessmentRpcError,
+});
+const WsAssessmentsCoverageRpc = Rpc.make(WS_METHODS.assessmentsCoverage, {
+  payload: AssessmentKey,
+  success: AssessmentCoverage,
   error: assessmentRpcError,
 });
 const WsAssessmentTargetsAddRpc = Rpc.make(WS_METHODS.assessmentTargetsAdd, {
@@ -3110,11 +3125,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssetsListRpc,
   WsAssetsUpsertRpc,
   WsAssetsCompaniesRpc,
+  WsAssetsCountsRpc,
   WsAssessmentsCreateRpc,
   WsAssessmentsListRpc,
   WsAssessmentsGetRpc,
   WsAssessmentsControlRpc,
   WsAssessmentsOverviewRpc,
+  WsAssessmentsCoverageRpc,
   WsAssessmentTargetsAddRpc,
   WsAssessmentTargetsListRpc,
   WsAssessmentGoalsAddRpc,

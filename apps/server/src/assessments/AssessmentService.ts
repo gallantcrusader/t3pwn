@@ -1,6 +1,7 @@
 import {
   Assessment,
   AssessmentControlInput,
+  AssessmentCoverage,
   AssessmentCreateInput,
   AssessmentError,
   AssessmentFactInput,
@@ -13,6 +14,7 @@ import {
   AssessmentOverview,
   AssessmentTarget,
   AssessmentTargetAddInput,
+  ProjectId,
   TargetAssetId,
   type AssessmentNodeKind,
   type AssessmentStatus,
@@ -25,6 +27,8 @@ import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as Option from "effect/Option";
+import * as ScopeService from "../security/ScopeService.ts";
 
 export class AssessmentService extends Context.Service<
   AssessmentService,
@@ -40,6 +44,7 @@ export class AssessmentService extends Context.Service<
     ) => Effect.Effect<AssessmentTarget[], AssessmentError>;
     readonly listTargets: (id: AssessmentId) => Effect.Effect<AssessmentTarget[], AssessmentError>;
     readonly overview: (id: AssessmentId) => Effect.Effect<AssessmentOverview, AssessmentError>;
+    readonly coverage: (id: AssessmentId) => Effect.Effect<AssessmentCoverage, AssessmentError>;
     readonly addGoals: (
       input: AssessmentGoalInput,
     ) => Effect.Effect<AssessmentNodeSummary[], AssessmentError>;
@@ -73,6 +78,7 @@ const decodeAssessment = Schema.decodeUnknownEffect(Assessment);
 const decodeTarget = Schema.decodeUnknownEffect(AssessmentTarget);
 const decodeSummaries = Schema.decodeUnknownEffect(Schema.Array(AssessmentNodeSummary));
 const decodeOverview = Schema.decodeUnknownEffect(AssessmentOverview);
+const decodeCoverage = Schema.decodeUnknownEffect(AssessmentCoverage);
 
 interface AssessmentRow {
   readonly id: string;
@@ -258,12 +264,26 @@ const make = Effect.gen(function* () {
   const addTargets = Effect.fn("AssessmentService.addTargets")(function* (
     input: AssessmentTargetAddInput,
   ) {
+    const assessment = yield* requireAssessment(input.assessmentId);
+    const scope = yield* Effect.serviceOption(ScopeService.ScopeService);
     const now = DateTime.formatIso(yield* DateTime.now);
-    yield* requireAssessment(input.assessmentId);
     return yield* withStorageErrors(
       sql.withTransaction(
         Effect.gen(function* () {
           for (const entry of input.entries) {
+            if (Option.isSome(scope)) {
+              const verdict = yield* scope.value
+                .check(ProjectId.make(assessment.project_id), entry.value)
+                .pipe(
+                  Effect.mapError((cause) => new AssessmentError({ reason: "storage", cause })),
+                );
+              if (!verdict.allowed) {
+                return yield* new AssessmentError({
+                  reason: "out-of-scope",
+                  target: entry.value,
+                });
+              }
+            }
             yield* sql`INSERT INTO assessment_targets
               (id, assessment_id, kind, value, asset_id, source, reason, created_at)
               VALUES (${yield* random.uuidV4()}, ${input.assessmentId}, ${entry.kind},
@@ -468,6 +488,63 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const coverage = Effect.fn("AssessmentService.coverage")(function* (id: AssessmentId) {
+    yield* requireAssessment(id);
+    const targets = yield* withStorageErrors(
+      sql<TargetRow>`SELECT * FROM assessment_targets WHERE assessment_id = ${id} ORDER BY created_at, id`,
+    );
+    const assetRows = yield* withStorageErrors(
+      sql<{ readonly asset_id: string; readonly finding_count: number }>`
+        SELECT aa.asset_id,
+          (SELECT COUNT(DISTINCT fa.finding_id) FROM finding_assets fa WHERE fa.asset_id = aa.asset_id) AS finding_count
+        FROM assessment_assets aa WHERE aa.assessment_id = ${id}`,
+    );
+    const findingRows = yield* withStorageErrors(
+      sql<{ readonly finding_id: string }>`
+        SELECT DISTINCT fa.finding_id
+        FROM finding_assets fa
+        JOIN assessment_assets aa ON aa.asset_id = fa.asset_id
+        WHERE aa.assessment_id = ${id}`,
+    );
+    const factRows = yield* withStorageErrors(
+      sql<{ readonly asset_id: string; readonly fact_count: number }>`
+        SELECT json_each.value AS asset_id, COUNT(*) AS fact_count
+        FROM assessment_nodes, json_each(json_extract(assessment_nodes.payload_json, '$.assetIds'))
+        WHERE assessment_nodes.assessment_id = ${id} AND assessment_nodes.kind = 'fact'
+        GROUP BY json_each.value`,
+    );
+    const assets = new Map<string, { readonly findings: number }>();
+    for (const row of assetRows) assets.set(row.asset_id, { findings: row.finding_count });
+    const facts = new Map<string, number>();
+    for (const row of factRows) facts.set(row.asset_id, row.fact_count);
+    const entries = targets.map((target) => {
+      const asset = target.asset_id === null ? undefined : assets.get(target.asset_id);
+      return {
+        id: target.id,
+        kind: target.kind,
+        value: target.value,
+        assetId: target.asset_id,
+        assetCount: asset === undefined ? 0 : 1,
+        factCount: target.asset_id === null ? 0 : (facts.get(target.asset_id) ?? 0),
+        findingCount: asset?.findings ?? 0,
+        covered: asset !== undefined,
+      };
+    });
+    const covered = entries.filter((entry) => entry.covered).length;
+    return yield* decodeCoverage({
+      assessmentId: id,
+      entries,
+      counts: {
+        targets: entries.length,
+        covered,
+        uncovered: entries.length - covered,
+        assets: assets.size,
+        facts: facts.size === 0 ? 0 : [...facts.values()].reduce((sum, value) => sum + value, 0),
+        findings: findingRows.length,
+      },
+    }).pipe(Effect.mapError(storageError));
+  }, NodeSqliteClient.readOnly);
+
   return AssessmentService.of({
     create,
     list,
@@ -476,6 +553,7 @@ const make = Effect.gen(function* () {
     addTargets,
     listTargets,
     overview,
+    coverage,
     addGoals,
     addIntents,
     recordFact,

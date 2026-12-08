@@ -1,7 +1,12 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { FindingStatus, type FindingId, type FindingSummary } from "@t3tools/contracts";
+import {
+  FindingSeverity,
+  FindingStatus,
+  type FindingId,
+  type FindingSummary,
+} from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useState } from "react";
@@ -96,12 +101,19 @@ function ProjectFindings({
   const gt = useGT();
   const m = useMessages();
   const [mode, setMode] = useState<"queue" | "board">("queue");
+  const [severity, setSeverity] = useState<FindingSeverity | "all">("all");
+  const [status, setStatus] = useState<FindingStatus | "all">("all");
   const [cursor, setCursor] = useState(0);
   const [selected, setSelected] = useState<FindingId | null>(initialFindingId);
   const [pending, setPending] = useState(false);
   const atom = findingsList({
     environmentId: project.environmentId,
-    input: { projectId: project.id, cursor },
+    input: {
+      projectId: project.id,
+      cursor,
+      severity: severity === "all" ? undefined : severity,
+      status: status === "all" ? undefined : status,
+    },
   });
   const result = useAtomValue(atom);
   const refresh = useAtomRefresh(atom);
@@ -174,6 +186,46 @@ function ProjectFindings({
         <Button variant="outline" onClick={refresh} disabled={result.waiting}>
           <T>Refresh</T>
         </Button>
+        <Select
+          value={severity}
+          onValueChange={(value) => {
+            setSeverity((value ?? "all") as FindingSeverity | "all");
+            setCursor(0);
+          }}
+        >
+          <SelectTrigger aria-label={gt`Severity`} className="w-36">
+            <SelectValue>{severity === "all" ? gt`All severities` : severity}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            <SelectItem value="all">{gt`All severities`}</SelectItem>
+            {FindingSeverity.literals.map((value) => (
+              <SelectItem key={value} value={value}>
+                {value}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+        <Select
+          value={status}
+          onValueChange={(value) => {
+            setStatus((value ?? "all") as FindingStatus | "all");
+            setCursor(0);
+          }}
+        >
+          <SelectTrigger aria-label={gt`Status`} className="w-36">
+            <SelectValue>
+              {status === "all" ? gt`All statuses` : m(statusLabels[status])}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            <SelectItem value="all">{gt`All statuses`}</SelectItem>
+            {FindingStatus.literals.map((value) => (
+              <SelectItem key={value} value={value}>
+                {m(statusLabels[value])}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
       </div>
       {result._tag === "Failure" ? (
         <p role="alert">

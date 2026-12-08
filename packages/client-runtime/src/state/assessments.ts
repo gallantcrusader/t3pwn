@@ -25,6 +25,12 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       idleTtlMs: 60_000,
     }),
+    coverage: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:coverage",
+      tag: WS_METHODS.assessmentsCoverage,
+      staleTimeMs: 0,
+      idleTtlMs: 60_000,
+    }),
     targets: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:assessments:targets",
       tag: WS_METHODS.assessmentTargetsList,

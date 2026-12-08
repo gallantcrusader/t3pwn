@@ -1,5 +1,7 @@
 import {
   TargetAsset,
+  TargetAssetCounts,
+  TargetAssetCountsInput,
   TargetAssetError,
   TargetAssetId,
   TargetAssetListInput,
@@ -33,6 +35,9 @@ export class TargetAssetService extends Context.Service<
     readonly list: (
       input: TargetAssetListInput,
     ) => Effect.Effect<TargetAssetListResult, TargetAssetError>;
+    readonly counts: (
+      input: TargetAssetCountsInput,
+    ) => Effect.Effect<TargetAssetCounts, TargetAssetError>;
     readonly get: (id: TargetAssetId) => Effect.Effect<TargetAsset, TargetAssetError>;
     readonly listCompanies: () => Effect.Effect<TargetCompany[], TargetAssetError>;
     readonly addCompanyScope: (
@@ -319,6 +324,20 @@ const make = Effect.gen(function* () {
             const rows = yield* withStorageErrors(
               sql<TargetAssetRow>`SELECT * FROM target_assets WHERE id = ${id}`,
             );
+            if (input.assessmentId !== undefined) {
+              const identity =
+                rows[0]?.domain ??
+                rows[0]?.ip ??
+                rows[0]?.url ??
+                rows[0]?.app_name ??
+                rows[0]?.bundle_id ??
+                id;
+              yield* sql`INSERT INTO assessment_targets
+                (id, assessment_id, kind, value, asset_id, source, reason, created_at)
+                VALUES (${yield* random.uuidV4()}, ${input.assessmentId}, 'asset', ${identity},
+                  ${id}, 'auto', 'Discovered target asset', ${now})
+                ON CONFLICT(assessment_id, kind, value) DO NOTHING`;
+            }
             assets.push(yield* toAsset(rows[0]!));
           }
           return assets;
@@ -383,6 +402,46 @@ const make = Effect.gen(function* () {
         return { assets, total: totalRows[0]?.total ?? 0 };
       }),
     );
+  }, NodeSqliteClient.readOnly);
+
+  const counts = Effect.fn("TargetAssetService.counts")(function* (input: TargetAssetCountsInput) {
+    yield* withStorageErrors(requireProject(input.projectId));
+    const rows = yield* withStorageErrors(
+      sql<{ readonly type: string; readonly count: number }>`
+        SELECT a.type, COUNT(*) AS count
+        FROM target_assets a
+        JOIN project_asset_links l ON l.asset_id = a.id
+        WHERE l.project_id = ${input.projectId}
+        GROUP BY a.type`,
+    );
+    const companyRows = yield* withStorageErrors(
+      sql<{ readonly company_id: string; readonly name: string; readonly count: number }>`
+        SELECT c.id AS company_id, c.name, COUNT(*) AS count
+        FROM target_assets a
+        JOIN project_asset_links l ON l.asset_id = a.id
+        JOIN target_companies c ON c.id = a.company_id
+        WHERE l.project_id = ${input.projectId}
+        GROUP BY c.id, c.name
+        ORDER BY count DESC, c.name`,
+    );
+    const byType: Record<string, number> = {
+      root_domain: 0,
+      subdomain: 0,
+      ip: 0,
+      app: 0,
+      service: 0,
+      endpoint: 0,
+    };
+    for (const row of rows) byType[row.type] = row.count;
+    return {
+      total: rows.reduce((sum, row) => sum + row.count, 0),
+      byType,
+      companies: companyRows.map((row) => ({
+        companyId: TargetCompanyId.make(row.company_id),
+        name: row.name,
+        count: row.count,
+      })),
+    };
   }, NodeSqliteClient.readOnly);
 
   const get = Effect.fn("TargetAssetService.get")(function* (id: TargetAssetId) {
@@ -456,7 +515,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return TargetAssetService.of({ upsert, list, get, listCompanies, addCompanyScope });
+  return TargetAssetService.of({ upsert, list, counts, get, listCompanies, addCompanyScope });
 });
 
 export const layer = Layer.effect(TargetAssetService, make);

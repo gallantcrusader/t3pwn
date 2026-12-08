@@ -217,7 +217,14 @@ const make = Effect.gen(function* () {
       }),
       { concurrency: 4 },
     );
-    return yield* decodeFinding({ ...finding, workflowRuns });
+    const assetRows = yield* sql<{ readonly assetId: string }>`
+      SELECT asset_id AS "assetId" FROM finding_assets WHERE finding_id = ${input.id}
+      ORDER BY asset_id`;
+    return yield* decodeFinding({
+      ...finding,
+      assetIds: assetRows.map((row) => row.assetId),
+      workflowRuns,
+    });
   }, Effect.mapError(storageError));
 
   const create = Effect.fn("FindingsService.create")(
@@ -236,6 +243,14 @@ const make = Effect.gen(function* () {
           if (runs.length === 0) return yield* new FindingError({ reason: "invalid-reference" });
         }
       }
+      const assetIds = [...new Set(input.assetIds ?? [])];
+      if (assetIds.length > 0) {
+        const linked = yield* sql<{ readonly assetId: string }>`
+          SELECT asset_id AS "assetId" FROM project_asset_links
+          WHERE project_id = ${input.projectId} AND asset_id IN ${sql.in(assetIds)}`;
+        if (linked.length !== assetIds.length)
+          return yield* new FindingError({ reason: "invalid-reference" });
+      }
       if (input.idempotencyKey !== undefined) {
         const existing = yield* sql<{ readonly id: FindingId }>`SELECT id FROM project_findings
           WHERE project_id = ${input.projectId} AND COALESCE(thread_id, '') = ${input.threadId ?? ""}
@@ -252,6 +267,10 @@ const make = Effect.gen(function* () {
       VALUES (${id}, ${input.projectId}, ${input.threadId ?? null}, ${input.turnId ?? null}, ${input.severity},
         ${input.title}, 'open', ${createdAt}, ${input.description}, ${evidence}, ${input.suggestedFix},
         ${input.idempotencyKey ?? null})`;
+      for (const assetId of assetIds) {
+        yield* sql`INSERT INTO finding_assets (finding_id, asset_id)
+          VALUES (${id}, ${assetId}) ON CONFLICT DO NOTHING`;
+      }
       return yield* readSummary({ projectId: input.projectId, id });
     },
     sql.withTransaction,
@@ -263,8 +282,16 @@ const make = Effect.gen(function* () {
       yield* requireProject(input.projectId);
       const limit = Math.min(100, Math.max(1, input.limit ?? 100));
       const cursor = input.cursor ?? 0;
+      const severity = input.severity ?? null;
+      const status = input.status ?? null;
+      const assetId = input.assetId ?? null;
       const rows = yield* sql`SELECT ${summaryColumns} FROM project_findings
       WHERE project_id = ${input.projectId} AND merged_into IS NULL
+        AND (${severity} IS NULL OR severity = ${severity})
+        AND (${status} IS NULL OR status = ${status})
+        AND (${assetId} IS NULL OR EXISTS (
+          SELECT 1 FROM finding_assets WHERE finding_id = project_findings.id AND asset_id = ${assetId}
+        ))
       ORDER BY CASE WHEN status IN ('open', 'confirmed') THEN 0 ELSE 1 END,
         CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
         created_at DESC, id DESC LIMIT ${limit + 1} OFFSET ${cursor}`;
@@ -331,6 +358,7 @@ const make = Effect.gen(function* () {
       // Spelled out so they hold on a connection without foreign keys enabled.
       yield* sql`UPDATE project_findings SET merged_into = NULL WHERE merged_into = ${input.id}`;
       yield* sql`DELETE FROM finding_workflow_runs WHERE finding_id = ${input.id}`;
+      yield* sql`DELETE FROM finding_assets WHERE finding_id = ${input.id}`;
     },
     sql.withTransaction,
     Effect.mapError(storageError),

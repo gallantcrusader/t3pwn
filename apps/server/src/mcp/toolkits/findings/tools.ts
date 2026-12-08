@@ -36,7 +36,7 @@ export const FindingsToolkit = Toolkit.make(
   Tool.make("report_finding", {
     ...shared,
     description:
-      "Record a security finding with source locations, snippets and a suggested fix. Evidence paths are relative to the project root. Starts open for user review. Omit projectId to use this thread's project; this thread and its active turn are linked automatically. Reporting does not verify or fix the issue. Set idempotencyKey to a name for this report: repeating it from this thread returns the first finding instead of adding another.",
+      "Record a security finding with source locations, snippets, a suggested fix and optional target asset IDs. Evidence paths are relative to the project root. Starts open for user review. Omit projectId to use this thread's project; this thread and its active turn are linked automatically. Reporting does not verify or fix the issue. Set idempotencyKey to a name for this report: repeating it from this thread returns the first finding instead of adding another.",
     parameters: Schema.Struct({
       ...Struct.omit(FindingCreateInput.fields, ["threadId", "turnId"]),
       ...target,
@@ -48,7 +48,7 @@ export const FindingsToolkit = Toolkit.make(
   Tool.make("list_findings", {
     ...shared,
     description:
-      "List a project's finding summaries: unresolved (open, confirmed) first, then highest severity. Omit projectId for this thread's project. Follow nextCursor for more; descriptions and evidence are omitted (use get_finding). Merged duplicates are left out and counted in duplicateCount.",
+      "List a project's finding summaries: unresolved (open, confirmed) first, then highest severity. Filter by severity, status or target asset. Omit projectId for this thread's project. Follow nextCursor for more; descriptions and evidence are omitted (use get_finding). Merged duplicates are left out and counted in duplicateCount.",
     parameters: Schema.Struct({ ...FindingListInput.fields, ...target }),
     success: FindingListResult,
   })
