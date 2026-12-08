@@ -8,8 +8,10 @@ export type AssessmentId = typeof AssessmentId.Type;
 
 export const AssessmentStatus = Schema.Literals([
   "created",
+  "queued",
   "running",
   "paused",
+  "settling",
   "done",
   "timeout",
   "stopped",

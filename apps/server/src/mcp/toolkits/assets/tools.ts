@@ -58,7 +58,7 @@ export const AssetsToolkit = Toolkit.make(
   Tool.make("list_target_companies", {
     ...shared,
     description:
-      "List inventory companies and their scope rules. Use this before attributing an asset to a company or checking whether a domain is in scope.",
+      "List inventory companies. Recorded company scopes are used to attribute assets during discovery.",
     parameters: Schema.Struct({ projectId: Schema.optional(ProjectId) }),
     success: Schema.Array(TargetCompany),
   })
