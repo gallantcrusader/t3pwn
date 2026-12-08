@@ -195,6 +195,8 @@ import * as ReplayMarkers from "./auth/replayMarkers.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts";
 import * as Findings from "./findings/FindingsService.ts";
+import * as TargetAssets from "./assets/TargetAssetService.ts";
+import * as Assessments from "./assessments/AssessmentService.ts";
 import * as Swarms from "./swarms/SwarmService.ts";
 import * as SecurityWorkflows from "./securityWorkflows/SecurityWorkflowService.ts";
 import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
@@ -995,6 +997,8 @@ const layerMakeRoutesBase = Layer.mergeAll(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
   ),
   Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
+  Layer.provide(TargetAssets.layer),
+  Layer.provide(Assessments.layer),
   // One instance, so a post an agent makes over /mcp reaches the forums clients watch.
   Layer.provide(
     Swarms.layer.pipe(Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry)),
