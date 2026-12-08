@@ -72,13 +72,19 @@ import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
 import { PreviewControlsToolkit } from "../../apps/server/src/mcp/toolkits/previewControls/tools.ts";
+import { LearningToolkit } from "../../apps/server/src/mcp/toolkits/learning/tools.ts";
 import { ProjectToolkit } from "../../apps/server/src/mcp/toolkits/project/tools.ts";
+import { SecurityWorkflowToolkit } from "../../apps/server/src/mcp/toolkits/securityWorkflows/tools.ts";
 import {
   CHILD_PULL_REQUEST_REPORT_NEXT,
   PullRequestsToolkit,
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
+import { ScopeToolkit } from "../../apps/server/src/mcp/toolkits/scope/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
 import { ThreadToolkit } from "../../apps/server/src/mcp/toolkits/thread/tools.ts";
+import { FindingsToolkit } from "../../apps/server/src/mcp/toolkits/findings/tools.ts";
+import { SwarmToolkit } from "../../apps/server/src/mcp/toolkits/swarm/tools.ts";
+import { swarmBrief, userWakeText } from "../../apps/server/src/swarms/SwarmService.ts";
 import { WorktreeToolkit } from "../../apps/server/src/mcp/toolkits/worktree/tools.ts";
 import {
   CLAUDE_PROVIDER,
@@ -380,6 +386,18 @@ export const McpToolUseCase = Schema.Struct({
     shellMocks: Schema.optional(
       Schema.Array(Schema.Struct({ match: Schema.String, output: Schema.String })),
     ),
+    /**
+     * The thread is a swarm member: `{{swarmBrief}}` in `prompt` becomes the brief T3 sends it, and
+     * `{{swarmUserWake}}` the message T3 sends it when the user posts `userPost`.
+     */
+    swarmMember: Schema.optional(
+      Schema.Struct({
+        handle: Schema.String,
+        goal: Schema.String,
+        roster: Schema.Array(Schema.Struct({ handle: Schema.String, model: Schema.String })),
+        userPost: Schema.optional(Schema.Struct({ number: Schema.Number, body: Schema.String })),
+      }),
+    ),
     /** The thread is a side chat's first turn: T3 puts the parent's digest ahead of `prompt`. */
     sideChat: Schema.optional(
       Schema.Struct({ parentThreadId: Schema.String, digest: Schema.Array(Schema.String) }),
@@ -501,10 +519,15 @@ export const normalizeToolInput = (name: string, input: unknown) => {
 // McpHttpServer advertises each tool's JSON schema, and Claude Code passes the MCP name,
 // description, and schema through unchanged.
 const t3SourceTools: ReadonlyArray<Tool.Any> = [
+  FindingsToolkit,
+  SwarmToolkit,
   OrchestratorToolkit,
   ThreadToolkit,
   AttachmentToolkit,
   ProjectToolkit,
+  LearningToolkit,
+  SecurityWorkflowToolkit,
+  ScopeToolkit,
   EnvironmentToolkit,
   ThemeToolkit,
   FeedbackToolkit,
@@ -1207,7 +1230,17 @@ export const buildMessages = (sample: Sample) => {
     if (last?.role !== role) messages.push({ role, content: blocks });
     else messages[messages.length - 1] = { role, content: [...last.content, ...blocks] };
   };
-  const { role, context, delegateRole, priorTurns = [] } = testCase.setup;
+  const { role, context, delegateRole, priorTurns = [], swarmMember } = testCase.setup;
+  // The brief and the wake come from source, so a case always tests the text members get now.
+  const withSwarmBrief = (value: string) =>
+    swarmMember === undefined
+      ? value
+      : value
+          .replace("{{swarmBrief}}", swarmBrief({ ...swarmMember, ownWorktrees: true }))
+          .replace(
+            "{{swarmUserWake}}",
+            swarmMember.userPost === undefined ? "" : userWakeText(swarmMember.userPost),
+          );
   const sideChat = testCase.setup.sideChat;
   if (testCase.prompt === "" && (role !== "top" || sideChat !== undefined)) {
     throw new Error(
@@ -1268,12 +1301,13 @@ export const buildMessages = (sample: Sample) => {
       const failed = sample.priorErrors.has(prior) || FAILED_OUTPUT.test(valueText(replayed));
       push("user", failed ? { ...answer, is_error: true } : answer);
     }
-    if (turn.text) push(turn.role, text(turn.text));
+    if (turn.text) push(turn.role, text(withSwarmBrief(turn.text)));
   }
+  const promptText = withSwarmBrief(testCase.prompt);
   const userText =
     testCase.promptContext === undefined
-      ? testCase.prompt
-      : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
+      ? promptText
+      : projectComposerContextForProvider({ text: promptText, ...testCase.promptContext });
   const prompt =
     sideChatContext === undefined ? userText : withInlineContext(sideChatContext, userText);
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });

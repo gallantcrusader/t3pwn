@@ -42,6 +42,7 @@ import {
   type OrchestrationV2AppThread,
   type OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurnTokenUsage,
   ProjectId,
   ProviderInstanceId,
   type ResolvedProviderInstanceEnvironment,
@@ -88,6 +89,7 @@ import { T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH } from "@t3tools/prov
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { PreviewControlsToolkit } from "../../mcp/toolkits/previewControls/tools.ts";
 import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
+import { SecurityWorkflowToolkit } from "../../mcp/toolkits/securityWorkflows/tools.ts";
 import { MessageToolkit } from "../../mcp/toolkits/message/tools.ts";
 import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";
 import { ThemeToolkit } from "../../mcp/toolkits/theme/tools.ts";
@@ -645,6 +647,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
       ...Object.values(ThemeToolkit.tools),
       ...Object.values(PreviewControlsToolkit.tools),
       ...Object.values(HtmlToolkit.tools),
+      ...Object.values(SecurityWorkflowToolkit.tools),
       ...Object.values(MessageToolkit.tools),
     ]
       .filter((tool) => Context.get(tool.annotations, Tool.Readonly))
@@ -806,6 +809,136 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
       ),
       "t3_feedback",
     );
+  });
+});
+
+describe("ClaudeAdapterV2 engagement scope hook", () => {
+  const scope = { allowedTargets: ["example.com"], notes: "Lab only" };
+  const run = (
+    readScope: () => Promise<typeof scope | null>,
+    event: { readonly tool_name: string; readonly tool_input: unknown } | "SubagentStart",
+  ) => {
+    const base = { session_id: "native", transcript_path: "/transcript.jsonl", cwd: "/workspace" };
+    return ClaudeAdapterV2.makeClaudeEngagementScopeHook(readScope)(
+      event === "SubagentStart"
+        ? { ...base, hook_event_name: event, agent_id: "agent-1", agent_type: "general-purpose" }
+        : { ...base, hook_event_name: "PreToolUse", tool_use_id: "tool-1", ...event },
+      undefined,
+      { signal: new AbortController().signal },
+    );
+  };
+  const decision = async (...args: Parameters<typeof run>) => {
+    const output = await run(...args);
+    return "hookSpecificOutput" in output &&
+      output.hookSpecificOutput?.hookEventName === "PreToolUse"
+      ? output.hookSpecificOutput.permissionDecision
+      : undefined;
+  };
+  const configured = () => Promise.resolve(scope);
+  const unreadable = () => Promise.reject(new Error("settings unreadable"));
+
+  it("installs on the shell and fetch tools only, and adds nothing without a scope hook", () => {
+    const options = (engagementScopeHook?: ClaudeSdk.HookCallback) =>
+      ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-thread-claude-scope",
+        resume: false,
+        cwd: "/workspace",
+        ...(engagementScopeHook === undefined ? {} : { engagementScopeHook }),
+      });
+    assert.isUndefined(options().hooks);
+    const hook = ClaudeAdapterV2.makeClaudeEngagementScopeHook(configured);
+    assert.deepEqual(options(hook).hooks, {
+      SubagentStart: [{ hooks: [hook] }],
+      PreToolUse: [{ matcher: "Bash|PowerShell|WebFetch", hooks: [hook] }],
+    });
+  });
+
+  it("denies explicit out-of-scope destinations and leaves every other call alone", async () => {
+    const calls: ReadonlyArray<readonly [string, unknown, "deny" | undefined]> = [
+      ["WebFetch", { url: "https://evil.test/" }, "deny"],
+      ["WebFetch", { url: "https://example.com/docs" }, undefined],
+      ["Bash", { command: "curl -s https://example.com && curl https://evil.test" }, "deny"],
+      ["Bash", { command: "curl -s https://example.com/health" }, undefined],
+      ["Bash", { command: 'git commit -m "see https://evil.test"' }, undefined],
+      ["Bash", { command: "git clone https://github.com/acme/app" }, undefined],
+      ["mcp__t3-code__link_pull_request", { url: "https://github.com/acme/app/pull/1" }, undefined],
+      ["Read", { file_path: "/workspace/a.ts" }, undefined],
+    ];
+    for (const [tool_name, tool_input, expected] of calls)
+      assert.strictEqual(
+        await decision(configured, { tool_name, tool_input }),
+        expected,
+        `${tool_name} ${JSON.stringify(tool_input)}`,
+      );
+    assert.isUndefined(
+      await decision(() => Promise.resolve(null), {
+        tool_name: "WebFetch",
+        tool_input: { url: "https://evil.test/" },
+      }),
+    );
+  });
+
+  it("refuses only network calls while the scope is unreadable", async () => {
+    assert.strictEqual(
+      await decision(unreadable, {
+        tool_name: "Bash",
+        tool_input: { command: "curl https://a.test" },
+      }),
+      "deny",
+    );
+    assert.deepEqual(
+      await run(unreadable, { tool_name: "Bash", tool_input: { command: "pnpm test" } }),
+      {},
+    );
+    assert.deepEqual(await run(unreadable, "SubagentStart"), {});
+  });
+
+  it("hands native subagents the scope", async () => {
+    const output = await run(configured, "SubagentStart");
+    assert.include(JSON.stringify(output), "example.com");
+    assert.deepEqual(await run(() => Promise.resolve(null), "SubagentStart"), {});
+  });
+});
+
+const decodeProviderTurnTokenUsage = Schema.decodeSync(OrchestrationV2ProviderTurnTokenUsage);
+
+describe("ClaudeAdapterV2 context usage", () => {
+  it("dates cache expiry from the request start, not the response end", () => {
+    const usage = ClaudeAdapterV2.claudeProviderTurnTokenUsage(
+      {
+        input_tokens: 1,
+        output_tokens: 1,
+        cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 300 },
+      },
+      null,
+      "2026-08-29T00:03:00.000Z",
+      "",
+      DateTime.makeUnsafe("2026-08-29T00:00:00.000Z"),
+    );
+    assert.strictEqual(usage.promptCacheExpiresAt, "2026-08-29T00:05:00.000Z");
+  });
+
+  it("counts missing, negative, or non-finite usage fields as zero", () => {
+    const partialUsage = ClaudeAdapterV2.claudeProviderTurnTokenUsage(
+      {
+        input_tokens: 1_200,
+        cache_creation_input_tokens: Number.NaN,
+        cache_read_input_tokens: -5,
+        output_tokens: undefined,
+      },
+      200_000,
+      "2026-08-29T00:03:00.000Z",
+    );
+    assert.deepEqual(decodeProviderTurnTokenUsage(partialUsage), {
+      usedTokens: 1_200,
+      maxTokens: 200_000,
+      inputTokens: 1_200,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      reasoningOutputTokens: 0,
+      updatedAt: "2026-08-29T00:03:00.000Z",
+    });
   });
 });
 

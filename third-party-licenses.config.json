@@ -1,6 +1,13 @@
 {
   "customNotices": [
     {
+      "name": "0 (0sec-labs)",
+      "bundles": ["server", "desktop", "web"],
+      "license": "MIT",
+      "sourceUrl": "https://github.com/0sec-labs/0/tree/1e795d1",
+      "noticeFile": "apps/server/src/learning/LICENSE.zero"
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",

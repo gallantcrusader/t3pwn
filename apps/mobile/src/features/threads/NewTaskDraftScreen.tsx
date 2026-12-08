@@ -1,3 +1,4 @@
+import { SecurityWorkflowButton } from "./SecurityWorkflowButton";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
@@ -1027,6 +1028,21 @@ export function NewTaskDraftScreen(props: {
         </View>
       ) : null}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
+      <SecurityWorkflowButton
+        environmentId={selectedProject.environmentId}
+        projectId={selectedProject.id}
+        workspaceRoot={selectedProject.workspaceRoot}
+        modelSelection={flow.selectedModel}
+        runtimeMode={flow.runtimeMode}
+        onStarted={(threadId) =>
+          navigation.dispatch(
+            StackActions.replace(
+              "Thread",
+              submittedThreadParams(String(selectedProject.environmentId), threadId),
+            ),
+          )
+        }
+      />
       {flow.canChooseWorkspace ? workspaceControls : null}
     </View>
   );

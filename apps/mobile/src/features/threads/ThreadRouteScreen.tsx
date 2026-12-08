@@ -1,3 +1,4 @@
+import { EngagementScopeView } from "./EngagementScopeView";
 import * as Dialog from "../../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -1434,19 +1435,25 @@ function ThreadRouteContent(
       <ThreadScreenBinding
         header={
           props.inspectorPresentation ? null : (
-            <ThreadRouteHeader
-              title={selectedThread.title}
-              project={selectedThreadProject}
-              statusLabel={threadStatusLabel}
-              environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
-              originLabel={headerOriginLabel}
-              gitControls={threadGitControlProps}
-              hasThreadCwd={selectedThreadCwd !== null}
-              cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
-              inspectorMode={inspectorMode}
-              onOpenFilesInspector={handleOpenFilesInspector}
-              onReturnToThread={props.onReturnToThread}
-            />
+            <>
+              <ThreadRouteHeader
+                title={selectedThread.title}
+                project={selectedThreadProject}
+                statusLabel={threadStatusLabel}
+                environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}
+                originLabel={headerOriginLabel}
+                gitControls={threadGitControlProps}
+                hasThreadCwd={selectedThreadCwd !== null}
+                cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
+                inspectorMode={inspectorMode}
+                onOpenFilesInspector={handleOpenFilesInspector}
+                onReturnToThread={props.onReturnToThread}
+              />
+              <EngagementScopeView
+                environmentId={selectedThread.environmentId}
+                projectId={selectedThread.projectId}
+              />
+            </>
           )
         }
         canOperateThread={canOperateThread}

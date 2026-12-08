@@ -1,3 +1,4 @@
+import { SecurityWorkflowSelection } from "./securityWorkflow.ts";
 import * as Schema from "effect/Schema";
 
 import {
@@ -255,6 +256,7 @@ export const ScheduledTask = Schema.Struct({
   id: ScheduledTaskId,
   title: TrimmedNonEmptyString,
   prompt: TrimmedNonEmptyString,
+  securityWorkflow: Schema.optional(SecurityWorkflowSelection),
   enabled: Schema.Boolean,
   schedule: ScheduledTaskSchedule,
   projectId: ProjectId,
@@ -298,6 +300,7 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   commandId: Schema.optional(CommandId),
   title: TrimmedNonEmptyString,
   prompt: TrimmedNonEmptyString,
+  securityWorkflow: Schema.optional(SecurityWorkflowSelection),
   enabled: Schema.Boolean,
   schedule: ScheduledTaskUpsertSchedule,
   projectId: ProjectId,

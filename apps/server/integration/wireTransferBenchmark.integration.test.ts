@@ -139,6 +139,9 @@ import * as ThreadLaunchService from "../src/orchestration-v2/ThreadLaunchServic
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../src/orchestration-v2/ThreadSearch.ts";
 import * as ThreadViewers from "../src/orchestration-v2/ThreadViewers.ts";
+import * as LearningService from "../src/learning/LearningService.ts";
+import * as Swarms from "../src/swarms/SwarmService.ts";
+import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
 import * as PeerClientPairing from "../src/peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "../src/peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../src/peer/PeerLinks.ts";
@@ -1428,6 +1431,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
 
       const layerAllServices = Layer.mergeAll(
+        Layer.mock(LearningService.LearningService)({}),
+        Layer.mock(Swarms.SwarmService)({}),
+        Layer.mock(GitVcsDriver.GitVcsDriver)({}),
         layerUnusedServices,
         layerThreadManagement,
         layerGitWorkflow,

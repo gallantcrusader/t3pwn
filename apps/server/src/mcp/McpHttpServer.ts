@@ -1,3 +1,9 @@
+import { SecurityWorkflowToolkit } from "./toolkits/securityWorkflows/tools.ts";
+import * as SecurityWorkflowHandlers from "./toolkits/securityWorkflows/handlers.ts";
+import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
+import { ScopeToolkit } from "./toolkits/scope/tools.ts";
+import * as ScopeHandlers from "./toolkits/scope/handlers.ts";
+import * as ScopeService from "../security/ScopeService.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -83,6 +89,8 @@ import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import * as Feedback from "../feedback/FeedbackService.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
+import { LearningToolkit } from "./toolkits/learning/tools.ts";
+import * as LearningHandlers from "./toolkits/learning/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -119,6 +127,10 @@ import {
   DeviceScreenshotToolkit,
   DeviceStandardToolkit,
 } from "./toolkits/device/tools.ts";
+import * as FindingsHandlers from "./toolkits/findings/handlers.ts";
+import { FindingsToolkit } from "./toolkits/findings/tools.ts";
+import * as SwarmHandlers from "./toolkits/swarm/handlers.ts";
+import { SwarmToolkit } from "./toolkits/swarm/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
@@ -1087,6 +1099,7 @@ const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
   "t3_thread_send_attachments",
   "schedule_task",
   "run_scheduled_task_now",
+  "run_security_workflow",
 ]);
 
 /** Tool actions that hand work over with only a `{ sequence }` result; the input names the thread. */
@@ -1591,6 +1604,10 @@ const layerEnvironmentToolkit = toolkitRegistration(
   EnvironmentHandlers.layer,
 ).pipe(Layer.provide(ThreadCommandExecutor.layer));
 
+const layerSecurityWorkflows = toolkitRegistration(
+  SecurityWorkflowToolkit,
+  SecurityWorkflowHandlers.layer,
+).pipe(Layer.provide(SecurityWorkflows.layer));
 const layerThemeToolkit = toolkitRegistration(ThemeToolkit, ThemeHandlers.layer).pipe(
   Layer.provide(ThreadCommandExecutor.layer),
 );
@@ -1666,12 +1683,17 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
+  toolkitRegistration(FindingsToolkit, FindingsHandlers.layer),
+  toolkitRegistration(SwarmToolkit, SwarmHandlers.layer),
+  toolkitRegistration(LearningToolkit, LearningHandlers.layer),
+  toolkitRegistration(ScopeToolkit, ScopeHandlers.layer).pipe(Layer.provide(ScopeService.layer)),
   layerPreviewToolkit,
   layerOrchestratorToolkit,
   layerThreadToolkit,
   layerWorkflowToolkit,
   layerAttachmentToolkit,
   layerProjectRegistration,
+  layerSecurityWorkflows,
   layerFeedbackToolkit,
   layerEnvironmentToolkit,
   layerThemeToolkit,

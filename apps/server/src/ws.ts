@@ -3,6 +3,9 @@ import {
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
+import * as BinaryAnalysis from "./security/BinaryAnalysis.ts";
+import * as ScopeService from "./security/ScopeService.ts";
+import * as SecurityWorkflows from "./securityWorkflows/SecurityWorkflowService.ts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -161,6 +164,8 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as Findings from "./findings/FindingsService.ts";
+import * as Swarms from "./swarms/SwarmService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -275,6 +280,7 @@ import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
+import * as LearningService from "./learning/LearningService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
@@ -2007,8 +2013,11 @@ export const layerWsRpc = (
         | DocumentText.DocumentText
       >();
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
+      const engagementScope = yield* ScopeService.ScopeService;
+      const binaryAnalysis = yield* BinaryAnalysis.BinaryAnalysis;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
+      const learning = yield* LearningService.LearningService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -2038,9 +2047,14 @@ export const layerWsRpc = (
         ).pipe(Effect.ignore);
       };
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      const securityWorkflows = yield* SecurityWorkflows.SecurityWorkflowService.pipe(
+        Effect.provide(SecurityWorkflows.layer),
+      );
       const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const findings = yield* Findings.FindingsService;
+      const swarms = yield* Swarms.SwarmService;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
@@ -2642,6 +2656,13 @@ export const layerWsRpc = (
         },
       );
 
+      const currentSessionLabel = serverAuth.listClientSessions(currentSessionId).pipe(
+        Effect.map((sessions) =>
+          EnvironmentAuth.clientSessionLabel(sessions.find((session) => session.current)?.client),
+        ),
+        Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
+      );
+
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -2949,6 +2970,38 @@ export const layerWsRpc = (
             ),
           );
         },
+        [WS_METHODS.swarmsList]: (input) => swarms.list(input),
+        [WS_METHODS.swarmsGet]: (input) => swarms.get(input),
+        [WS_METHODS.swarmsStart]: (input) =>
+          swarms.start({
+            ...input,
+            createdBy: "user",
+            creationSource: input.creationSource ?? "web",
+          }),
+        [WS_METHODS.swarmsStop]: (input) => swarms.stop(input),
+        [WS_METHODS.swarmsDelete]: (input) => swarms.delete(input),
+        [WS_METHODS.swarmsResume]: (input) =>
+          swarms.resume({ ...input, creationSource: input.creationSource ?? "web" }),
+        [WS_METHODS.swarmsPost]: (input) =>
+          currentSessionLabel.pipe(
+            Effect.flatMap((label) =>
+              swarms.postAsUser({
+                ...input,
+                author: { label, sessionId: currentSessionId },
+                creationSource: input.creationSource ?? "web",
+              }),
+            ),
+          ),
+        [WS_METHODS.swarmsForumSubscribe]: (input) => swarms.subscribeForum(input),
+        [WS_METHODS.securityWorkflowsList]: () => securityWorkflows.listTemplates,
+        [WS_METHODS.securityWorkflowsStart]: (input) =>
+          securityWorkflows
+            .start({
+              ...input,
+              createdBy: "user",
+              creationSource: input.creationSource ?? "web",
+            })
+            .pipe(Effect.map((result) => ({ threadId: result.threadId }))),
         [ORCHESTRATION_V2_WS_METHODS.launchThread]: (input) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": input.commandId,
@@ -3120,6 +3173,21 @@ export const layerWsRpc = (
           ),
         [ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion]: (input) =>
           providerSessionManager.subscribePromptSuggestion(input.threadId),
+        [WS_METHODS.findingsCreate]: (input) => findings.create(input),
+        [WS_METHODS.findingsList]: (input) => findings.list(input),
+        [WS_METHODS.findingsGet]: (input) => findings.get(input),
+        [WS_METHODS.findingsUpdateStatus]: (input) => findings.updateStatus(input),
+        [WS_METHODS.findingsDelete]: (input) => findings.delete(input),
+        [WS_METHODS.findingsMerge]: (input) => findings.merge(input),
+        [WS_METHODS.findingsUnmerge]: (input) => findings.unmerge(input),
+        [WS_METHODS.findingsStartWorkflow]: (input) =>
+          findings
+            .startWorkflow({
+              ...input,
+              createdBy: "user",
+              creationSource: input.creationSource ?? "web",
+            })
+            .pipe(Effect.map((result) => ({ threadId: result.threadId }))),
         [WS_METHODS.workflowsSubscribe]: (input) =>
           input.changes === true ? workflows.watch : Workflows.wholeLists(workflows.watch),
         [WS_METHODS.workflowsCounts]: (_input) => workflows.counts,
@@ -3128,13 +3196,7 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsAbout]: (input) =>
           workflows.about(input).pipe(Effect.mapError(toWorkflowRequestError)),
         [WS_METHODS.workflowsAnswer]: (input) =>
-          serverAuth.listClientSessions(currentSessionId).pipe(
-            Effect.map((sessions) =>
-              EnvironmentAuth.clientSessionLabel(
-                sessions.find((session) => session.current)?.client,
-              ),
-            ),
-            Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
+          currentSessionLabel.pipe(
             // The label names it to others; the session tells its own client the answer is its own.
             Effect.map((label) => ({ label, sessionId: currentSessionId })),
             Effect.flatMap((answeredBy) =>
@@ -3889,6 +3951,19 @@ export const layerWsRpc = (
               (cause) => new OrchestrationDispatchCommandError({ message: cause.message, cause }),
             ),
           ),
+        [WS_METHODS.learningSearch]: (input) => learning.search(input),
+        [WS_METHODS.learningRecord]: (input) => learning.record(input),
+        [WS_METHODS.learningEdit]: (input) => learning.edit(input),
+        [WS_METHODS.learningDelete]: (input) => learning.delete(input),
+        [WS_METHODS.learningSuggestionsList]: (input) => learning.listSuggestions(input),
+        [WS_METHODS.learningSuggestionsApprove]: (input) => learning.approveSuggestion(input),
+        [WS_METHODS.learningSuggestionsDiscard]: (input) => learning.discardSuggestion(input),
+        [WS_METHODS.learningSuggestionsRestore]: (input) => learning.restoreSuggestion(input),
+        [WS_METHODS.learningSettingsGet]: (input) => learning.settings(input.projectId),
+        [WS_METHODS.learningSettingsSet]: (input) => learning.setSettings(input),
+        [WS_METHODS.securitySkillsList]: (input) => learning.skills(input.projectId),
+        [WS_METHODS.securitySkillsSet]: (input) => learning.setSkill(input),
+        [WS_METHODS.securitySkillsLoad]: (input) => learning.loadSkill(input),
         [WS_METHODS.projectsCreateNew]: (input) =>
           managedFolders
             .createNamedProject(input)
@@ -3975,6 +4050,14 @@ export const layerWsRpc = (
                 }),
             ),
           ),
+        [WS_METHODS.scopeUpdate]: (input) =>
+          currentSessionLabel.pipe(Effect.flatMap((label) => engagementScope.update(input, label))),
+        [WS_METHODS.scopeRestore]: (input) =>
+          currentSessionLabel.pipe(
+            Effect.flatMap((label) => engagementScope.restore(input, label)),
+          ),
+        [WS_METHODS.scopeHistory]: (input) => engagementScope.history(input),
+        [WS_METHODS.binaryAnalysisCapabilities]: () => binaryAnalysis.capabilities,
         [WS_METHODS.projectsReadFile]: (input) =>
           workspaceFileSystem.readFile(input).pipe(
             Effect.mapError(
@@ -4688,6 +4771,11 @@ export const layerWsRpc = (
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),
+    // FindingsService holds no state, so each connection builds its own over the shared SqlClient.
+  ).pipe(
+    Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
+    Layer.provide(ScopeService.layer),
+    Layer.provide(BinaryAnalysis.layer),
   );
 
 // Default socket-level Defect frames end every pending client request.
@@ -4709,6 +4797,7 @@ export const layer = Layer.unwrap(
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
+    const swarms = yield* Swarms.SwarmService;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
@@ -4821,6 +4910,8 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
+              // One forum for every client and for the agents posting over /mcp.
+              Layer.provide(Layer.succeed(Swarms.SwarmService, swarms)),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),

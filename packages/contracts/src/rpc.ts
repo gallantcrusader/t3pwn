@@ -1,4 +1,21 @@
 import {
+  SecurityWorkflowStartInput,
+  SecurityWorkflowStartResult,
+  SecurityWorkflowTemplate,
+  SecurityWorkflowError,
+} from "./securityWorkflow.ts";
+import {
+  BinaryAnalysisCapabilities,
+  EngagementScopeError,
+  ScopeAuditEntry,
+  ScopeHistoryInput,
+  ScopeHistoryPage,
+  ScopeRestoreInput,
+  ScopeRevisionConflict,
+  ScopeRevisionNotFound,
+  ScopeUpdateInput,
+} from "./engagementScope.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -48,6 +65,25 @@ import {
   ChatGptHandoffInput,
   ChatGptHandoffState,
 } from "./providerSetup.ts";
+import {
+  LearningError,
+  LearningLesson,
+  LearningSearchInput,
+  LearningSearchResult,
+  LearningRecordInput,
+  LearningEditInput,
+  LearningDeleteInput,
+  LearningSettings,
+  LearningSettingsInput,
+  LearningSettingsSetInput,
+  LearningSuggestionApproveInput,
+  LearningSuggestionTargetInput,
+  LearningSuggestionsListInput,
+  LearningSuggestionsListResult,
+  SecuritySkillsInput,
+  SecuritySkillSummary,
+  SecuritySkillSetInput,
+} from "./learning.ts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -102,6 +138,31 @@ import {
   AcpRegistrySetProviderResult,
 } from "./acpRegistry.ts";
 import { ExternalLauncherError, LaunchEditorInput } from "./editor.ts";
+import {
+  Finding,
+  FindingCreateInput,
+  FindingError,
+  FindingKey,
+  FindingListInput,
+  FindingListResult,
+  FindingMergeInput,
+  FindingStartWorkflowInput,
+  FindingSummary,
+  FindingUpdateStatusInput,
+} from "./finding.ts";
+import {
+  Swarm,
+  SwarmDeleteResult,
+  SwarmError,
+  SwarmForumEvent,
+  SwarmKey,
+  SwarmListInput,
+  SwarmListResult,
+  SwarmPostInput,
+  SwarmPostResult,
+  SwarmResumeInput,
+  SwarmStartInput,
+} from "./swarm.ts";
 import {
   AuthAccessStreamError,
   AuthAccessStreamEvent,
@@ -517,14 +578,33 @@ import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
+  securityWorkflowsList: "securityWorkflows.list",
+  securityWorkflowsStart: "securityWorkflows.start",
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
+  scopeUpdate: "scope.update",
+  scopeRestore: "scope.restore",
+  scopeHistory: "scope.history",
+  binaryAnalysisCapabilities: "binaryAnalysis.capabilities",
   projectsReadFile: "projects.readFile",
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
   projectsWriteFile: "projects.writeFile",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
+  learningSearch: "learning.search",
+  learningRecord: "learning.record",
+  learningEdit: "learning.edit",
+  learningDelete: "learning.delete",
+  learningSuggestionsList: "learning.suggestions.list",
+  learningSuggestionsApprove: "learning.suggestions.approve",
+  learningSuggestionsDiscard: "learning.suggestions.discard",
+  learningSuggestionsRestore: "learning.suggestions.restore",
+  learningSettingsGet: "learning.settings.get",
+  learningSettingsSet: "learning.settings.set",
+  securitySkillsList: "securitySkills.list",
+  securitySkillsSet: "securitySkills.set",
+  securitySkillsLoad: "securitySkills.load",
   projectsCreateNew: "projects.createNew",
   projectsCreateFromThread: "projects.createFromThread",
   threadsMoveWorkspace: "threads.moveWorkspace",
@@ -681,6 +761,22 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  findingsCreate: "findings.create",
+  findingsList: "findings.list",
+  findingsGet: "findings.get",
+  findingsUpdateStatus: "findings.updateStatus",
+  findingsDelete: "findings.delete",
+  swarmsList: "swarms.list",
+  swarmsGet: "swarms.get",
+  swarmsStart: "swarms.start",
+  swarmsStop: "swarms.stop",
+  swarmsDelete: "swarms.delete",
+  swarmsResume: "swarms.resume",
+  swarmsPost: "swarms.post",
+  swarmsForumSubscribe: "swarms.forumSubscribe",
+  findingsMerge: "findings.merge",
+  findingsUnmerge: "findings.unmerge",
+  findingsStartWorkflow: "findings.startWorkflow",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -1779,6 +1875,32 @@ const WsProjectsListIgnoredFilesRpc = Rpc.make(WS_METHODS.projectsListIgnoredFil
   error: Schema.Union([ProjectListEntriesError, EnvironmentAuthorizationError]),
 });
 
+const WsScopeUpdateRpc = Rpc.make(WS_METHODS.scopeUpdate, {
+  payload: ScopeUpdateInput,
+  success: ScopeAuditEntry,
+  error: Schema.Union([EngagementScopeError, ScopeRevisionConflict, EnvironmentAuthorizationError]),
+});
+const WsScopeRestoreRpc = Rpc.make(WS_METHODS.scopeRestore, {
+  payload: ScopeRestoreInput,
+  success: ScopeAuditEntry,
+  error: Schema.Union([
+    EngagementScopeError,
+    ScopeRevisionConflict,
+    ScopeRevisionNotFound,
+    EnvironmentAuthorizationError,
+  ]),
+});
+const WsScopeHistoryRpc = Rpc.make(WS_METHODS.scopeHistory, {
+  payload: ScopeHistoryInput,
+  success: ScopeHistoryPage,
+  error: Schema.Union([EngagementScopeError, EnvironmentAuthorizationError]),
+});
+const WsBinaryAnalysisCapabilitiesRpc = Rpc.make(WS_METHODS.binaryAnalysisCapabilities, {
+  payload: Schema.Struct({}),
+  success: BinaryAnalysisCapabilities,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsProjectsReadFileRpc = Rpc.make(WS_METHODS.projectsReadFile, {
   payload: ProjectReadFileInput,
   success: ProjectReadFileResult,
@@ -1801,6 +1923,68 @@ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
   payload: Schema.Struct({}),
   success: ProjectEnsureScratchResult,
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
+const learningRpcError = Schema.Union([LearningError, EnvironmentAuthorizationError]);
+const WsLearningSearchRpc = Rpc.make(WS_METHODS.learningSearch, {
+  payload: LearningSearchInput,
+  success: LearningSearchResult,
+  error: learningRpcError,
+});
+const WsLearningRecordRpc = Rpc.make(WS_METHODS.learningRecord, {
+  payload: LearningRecordInput,
+  success: LearningLesson,
+  error: learningRpcError,
+});
+const WsLearningEditRpc = Rpc.make(WS_METHODS.learningEdit, {
+  payload: LearningEditInput,
+  success: LearningLesson,
+  error: learningRpcError,
+});
+const WsLearningDeleteRpc = Rpc.make(WS_METHODS.learningDelete, {
+  payload: LearningDeleteInput,
+  error: learningRpcError,
+});
+const WsLearningSuggestionsListRpc = Rpc.make(WS_METHODS.learningSuggestionsList, {
+  payload: LearningSuggestionsListInput,
+  success: LearningSuggestionsListResult,
+  error: learningRpcError,
+});
+const WsLearningSuggestionsApproveRpc = Rpc.make(WS_METHODS.learningSuggestionsApprove, {
+  payload: LearningSuggestionApproveInput,
+  success: LearningLesson,
+  error: learningRpcError,
+});
+const WsLearningSuggestionsDiscardRpc = Rpc.make(WS_METHODS.learningSuggestionsDiscard, {
+  payload: LearningSuggestionTargetInput,
+  error: learningRpcError,
+});
+const WsLearningSuggestionsRestoreRpc = Rpc.make(WS_METHODS.learningSuggestionsRestore, {
+  payload: LearningSuggestionTargetInput,
+  error: learningRpcError,
+});
+const WsLearningSettingsGetRpc = Rpc.make(WS_METHODS.learningSettingsGet, {
+  payload: LearningSettingsInput,
+  success: LearningSettings,
+  error: learningRpcError,
+});
+const WsLearningSettingsSetRpc = Rpc.make(WS_METHODS.learningSettingsSet, {
+  payload: LearningSettingsSetInput,
+  error: learningRpcError,
+});
+const WsSecuritySkillsListRpc = Rpc.make(WS_METHODS.securitySkillsList, {
+  payload: SecuritySkillsInput,
+  success: Schema.Array(SecuritySkillSummary),
+  error: learningRpcError,
+});
+const WsSecuritySkillsSetRpc = Rpc.make(WS_METHODS.securitySkillsSet, {
+  payload: SecuritySkillSetInput,
+  error: learningRpcError,
+});
+const WsSecuritySkillsLoadRpc = Rpc.make(WS_METHODS.securitySkillsLoad, {
+  payload: Schema.Struct({ projectId: SecuritySkillsInput.fields.projectId, id: Schema.String }),
+  success: Schema.Struct({ content: Schema.String }),
+  error: learningRpcError,
 });
 
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
@@ -2535,6 +2719,49 @@ const WsSubscribeServerLifecycleRpc = Rpc.make(WS_METHODS.subscribeServerLifecyc
   stream: true,
 });
 
+const findingRpcError = Schema.Union([FindingError, EnvironmentAuthorizationError]);
+const swarmRpcError = Schema.Union([SwarmError, EnvironmentAuthorizationError]);
+const WsFindingsCreateRpc = Rpc.make(WS_METHODS.findingsCreate, {
+  payload: FindingCreateInput,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsListRpc = Rpc.make(WS_METHODS.findingsList, {
+  payload: FindingListInput,
+  success: FindingListResult,
+  error: findingRpcError,
+});
+const WsFindingsGetRpc = Rpc.make(WS_METHODS.findingsGet, {
+  payload: FindingKey,
+  success: Finding,
+  error: findingRpcError,
+});
+const WsFindingsUpdateStatusRpc = Rpc.make(WS_METHODS.findingsUpdateStatus, {
+  payload: FindingUpdateStatusInput,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsMergeRpc = Rpc.make(WS_METHODS.findingsMerge, {
+  payload: FindingMergeInput,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsUnmergeRpc = Rpc.make(WS_METHODS.findingsUnmerge, {
+  payload: FindingKey,
+  success: FindingSummary,
+  error: findingRpcError,
+});
+const WsFindingsStartWorkflowRpc = Rpc.make(WS_METHODS.findingsStartWorkflow, {
+  payload: FindingStartWorkflowInput,
+  success: SecurityWorkflowStartResult,
+  error: Schema.Union([FindingError, SecurityWorkflowError, EnvironmentAuthorizationError]),
+});
+const WsFindingsDeleteRpc = Rpc.make(WS_METHODS.findingsDelete, {
+  payload: FindingKey,
+  success: Schema.Void,
+  error: findingRpcError,
+});
+
 const WsWorkflowsSubscribeRpc = Rpc.make(WS_METHODS.workflowsSubscribe, {
   payload: WorkflowRunsSubscribeInput,
   success: WorkflowRunsUpdate,
@@ -2776,6 +3003,57 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerSignalProcessRpc,
+  WsFindingsCreateRpc,
+  WsFindingsListRpc,
+  WsFindingsGetRpc,
+  WsFindingsUpdateStatusRpc,
+  WsFindingsDeleteRpc,
+  Rpc.make(WS_METHODS.swarmsList, {
+    payload: SwarmListInput,
+    success: SwarmListResult,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsGet, { payload: SwarmKey, success: Swarm, error: swarmRpcError }),
+  Rpc.make(WS_METHODS.swarmsStart, {
+    payload: SwarmStartInput,
+    success: Swarm,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsStop, { payload: SwarmKey, success: Swarm, error: swarmRpcError }),
+  Rpc.make(WS_METHODS.swarmsDelete, {
+    payload: SwarmKey,
+    success: SwarmDeleteResult,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsResume, {
+    payload: SwarmResumeInput,
+    success: Swarm,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsPost, {
+    payload: SwarmPostInput,
+    success: SwarmPostResult,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsForumSubscribe, {
+    payload: SwarmKey,
+    success: SwarmForumEvent,
+    error: swarmRpcError,
+    stream: true,
+  }),
+  WsFindingsMergeRpc,
+  WsFindingsUnmergeRpc,
+  WsFindingsStartWorkflowRpc,
+  Rpc.make(WS_METHODS.securityWorkflowsList, {
+    payload: Schema.Struct({}),
+    success: Schema.Array(SecurityWorkflowTemplate),
+    error: EnvironmentAuthorizationError,
+  }),
+  Rpc.make(WS_METHODS.securityWorkflowsStart, {
+    payload: SecurityWorkflowStartInput,
+    success: SecurityWorkflowStartResult,
+    error: Schema.Union([SecurityWorkflowError, EnvironmentAuthorizationError]),
+  }),
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,
   WsWorkflowsGetRpc,
@@ -2849,10 +3127,27 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeProjectClonesRpc,
   WsProjectsListEntriesRpc,
   WsProjectsListIgnoredFilesRpc,
+  WsScopeUpdateRpc,
+  WsScopeRestoreRpc,
+  WsScopeHistoryRpc,
+  WsBinaryAnalysisCapabilitiesRpc,
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
+  WsLearningSearchRpc,
+  WsLearningRecordRpc,
+  WsLearningEditRpc,
+  WsLearningDeleteRpc,
+  WsLearningSuggestionsListRpc,
+  WsLearningSuggestionsApproveRpc,
+  WsLearningSuggestionsDiscardRpc,
+  WsLearningSuggestionsRestoreRpc,
+  WsLearningSettingsGetRpc,
+  WsLearningSettingsSetRpc,
+  WsSecuritySkillsListRpc,
+  WsSecuritySkillsSetRpc,
+  WsSecuritySkillsLoadRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,
   WsThreadsMoveWorkspaceRpc,

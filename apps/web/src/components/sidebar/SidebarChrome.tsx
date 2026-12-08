@@ -1,4 +1,11 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  SettingsIcon,
+  ShieldAlertIcon,
+  UsersIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -302,6 +309,22 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
+          <SidebarUtilityItem
+            icon={<ShieldAlertIcon />}
+            label={gt({ context: "sidebar link to the security findings page" })`Findings`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/findings" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<UsersIcon />}
+            label={gt({ context: "sidebar link to the agent swarms page" })`Swarms`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/swarms" });
+            }}
+          />
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
               icon={<ChartNoAxesColumnIcon />}

@@ -1,3 +1,4 @@
+import { openSecurityWorkflowDialog } from "../securityWorkflows/dialogStore";
 import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@t3tools/contracts";
@@ -378,6 +379,13 @@ export function DraftHeroHeadline({
           )}
         </h1>
       )}
+      {activeProjectRef ? (
+        <div className="mt-2">
+          <InlineButton onClick={() => openSecurityWorkflowDialog(activeProjectRef)}>
+            <T>Start a security workflow</T>
+          </InlineButton>
+        </div>
+      ) : null}
       {scratchWorkspaceRoot === null ? null : (
         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
           {isScratchDraft ? projectSelector : orStartWithoutProject}

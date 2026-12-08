@@ -1,3 +1,4 @@
+import { EngagementScopeView } from "../threads/EngagementScopeView";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -17,7 +18,7 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -37,7 +38,10 @@ import {
 } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { ProjectLearningSection } from "./components/ProjectLearningSection";
 import { SettingsSection } from "./components/SettingsSection";
+import { ProjectFindings } from "../findings/ProjectFindings";
+import { ProjectSwarms } from "../swarms/ProjectSwarms";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection";
@@ -401,6 +405,13 @@ function ProjectOverviewContent(props: {
         </SettingsSection>
       ) : null}
 
+      {props.members.map((member) => (
+        <EngagementScopeView
+          key={`${member.environmentId}:${member.id}`}
+          environmentId={member.environmentId}
+          projectId={member.id}
+        />
+      ))}
       <SettingsSection title={gt`Checkouts`}>
         {props.members.map((member, index) => {
           const environment = props.environments.find(
@@ -439,6 +450,13 @@ function ProjectOverviewContent(props: {
           );
         })}
       </SettingsSection>
+      {props.members.map((project) => (
+        <Fragment key={`${project.environmentId}:${project.id}`}>
+          <ProjectFindings project={project} />
+          <ProjectSwarms project={project} />
+          <ProjectLearningSection project={project} />
+        </Fragment>
+      ))}
       {props.members.map((member) => {
         const environment = props.environments.find(
           (entry) => entry.environmentId === member.environmentId,

@@ -70,6 +70,15 @@ export type T3McpToolSummaryAction =
   | "unwatch-pr"
   | "write-pr-guides"
   | "read-pr-guide"
+  | "finding-report"
+  | "finding-list"
+  | "finding-status"
+  | "forum-read"
+  | "forum-post"
+  | "swarm-start"
+  | "finding-read"
+  | "finding-merge"
+  | "finding-unmerge"
   | "list-issues"
   | "read-issue"
   | "create-issue"
@@ -469,6 +478,18 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_thread_send_attachments: tool(["Send", "Sending", "Sent", "attachments"], "attachment-send"),
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
+  report_finding: tool(["Report", "Reporting", "Reported", "a finding"], "finding-report"),
+  list_findings: tool(["List", "Listing", "Listed", "findings"], "finding-list"),
+  get_finding: tool(["Read", "Reading", "Read", "a finding"], "finding-read"),
+  merge_findings: tool(["Merge", "Merging", "Merged", "duplicate findings"], "finding-merge"),
+  unmerge_finding: tool(["Unmerge", "Unmerging", "Unmerged", "a finding"], "finding-unmerge"),
+  update_finding_status: tool(
+    ["Update", "Updating", "Updated", "a finding's status"],
+    "finding-status",
+  ),
+  forum_read: tool(["Read", "Reading", "Read", "the swarm forum"], "forum-read"),
+  forum_post: tool(["Post", "Posting", "Posted", "to the swarm forum"], "forum-post"),
+  swarm_start: tool(["Start", "Starting", "Started", "a swarm"], "swarm-start"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
 };
 

@@ -52,6 +52,7 @@ import {
   ThreadWorktreeRestore,
 } from "../workspace/restoreMissingWorktree.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as LearningService from "../learning/LearningService.ts";
 import { layerNoTaskFolders, layerRealGit } from "./ProviderTurnStartService.testkit.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -525,6 +526,7 @@ it.each([
 });
 
 function makeLocalCommandHarness(input: {
+  readonly securitySkills?: boolean;
   readonly text: string;
   readonly manualContinuation?: boolean;
   readonly nativeResumeUnsupported?: boolean;
@@ -1424,6 +1426,16 @@ function makeLocalCommandHarness(input: {
   const setupDone = vi.fn<ThreadWorktreeRestore["Service"]["setupDone"]>(() => Effect.void);
   const layer = ProviderTurnStart.layer.pipe(
     Layer.provide(
+      Layer.mock(LearningService.LearningService)({
+        skills: () =>
+          Effect.succeed(
+            input.securitySkills
+              ? [{ id: "project-learning", name: "Learning", description: "Recall", enabled: true }]
+              : [],
+          ),
+      }),
+    ),
+    Layer.provide(
       Layer.mergeAll(
         Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({
           prepareProviderHandoff,
@@ -2256,7 +2268,39 @@ effectIt.effect("refuses unsupported resume instead of manufacturing a user prom
 );
 
 effectIt.effect.each([
-  { contextRun: "current", runtimeMode: "full-access", context: "SIDE_CHAT_CONTEXT" },
+  { contextRun: "current" },
+  { contextRun: "failed", switchedProvider: true },
+] as const)(
+  "a resume that carries pending context asks a provider without native resume to continue: %j",
+  (sideChat) =>
+    Effect.gen(function* () {
+      const harness = makeLocalCommandHarness({
+        text: "",
+        manualContinuation: true,
+        nativeResumeUnsupported: true,
+        sideChat,
+      });
+      yield* harness.start;
+      expect(harness.settledRuns).toEqual([]);
+      expect(harness.startTurn.mock.calls.map(([turn]) => turn.message.text)).toEqual([
+        withInlineContext("SIDE_CHAT_CONTEXT", "Continue where you left off."),
+      ]);
+    }),
+);
+
+effectIt.effect.each([
+  {
+    contextRun: "current",
+    runtimeMode: "full-access",
+    context: "SIDE_CHAT_CONTEXT",
+    securitySkills: false,
+  },
+  {
+    contextRun: "current",
+    runtimeMode: "full-access",
+    context: "SIDE_CHAT_CONTEXT",
+    securitySkills: true,
+  },
   { contextRun: "failed", runtimeMode: "full-access", context: "SIDE_CHAT_CONTEXT" },
   { contextRun: "delivered", runtimeMode: "full-access", context: "" },
   { contextRun: "delivered", runtimeMode: "full-access", context: "", unsentResume: true },
@@ -2275,11 +2319,12 @@ effectIt.effect.each([
   },
 ] as const)(
   "sends side chat context inline once, for the first turn that reaches the provider: %j",
-  ({ runtimeMode, context, ...sideChat }) =>
+  ({ runtimeMode, context, securitySkills, ...sideChat }) =>
     Effect.gen(function* () {
       const harness = makeLocalCommandHarness({
         text: "",
         manualContinuation: true,
+        securitySkills: securitySkills === true,
         sideChat,
       });
 
@@ -2291,17 +2336,24 @@ effectIt.effect.each([
       const resendsOriginal =
         "unsentResume" in sideChat &&
         (!("acceptedResume" in sideChat) || "restartedResume" in sideChat);
-      const texts = harness.startTurn.mock.calls.map(([turn]) => turn.message.text);
-      expect(texts).toHaveLength(1);
-      if (resendsOriginal || context === "") {
-        expect(texts[0]).toBe(
-          withInlineContext(context, resendsOriginal ? "Original request" : ""),
-        );
+      if (securitySkills) {
+        const sent = harness.startTurn.mock.calls[0]?.[0].message.text;
+        expect(sent).toContain("t3_security_skills_load");
+        expect(sent).toContain("t3_learning_search");
+        expect(sent).toContain(context);
       } else {
-        // A resume that has to carry context still tells the agent to continue.
-        const contextPrefix = withInlineContext(context, "");
-        expect(texts[0]?.startsWith(contextPrefix)).toBe(true);
-        expect(texts[0]?.slice(contextPrefix.length).trim()).not.toBe("");
+        const texts = harness.startTurn.mock.calls.map(([turn]) => turn.message.text);
+        expect(texts).toHaveLength(1);
+        if (resendsOriginal || context === "") {
+          expect(texts[0]).toBe(
+            withInlineContext(context, resendsOriginal ? "Original request" : ""),
+          );
+        } else {
+          // A resume that has to carry context still tells the agent to continue.
+          const contextPrefix = withInlineContext(context, "");
+          expect(texts[0]?.startsWith(contextPrefix)).toBe(true);
+          expect(texts[0]?.slice(contextPrefix.length).trim()).not.toBe("");
+        }
       }
       expect(harness.startTurn.mock.calls[0]?.[0].resume === true).toBe(
         context === "" && !resendsOriginal,

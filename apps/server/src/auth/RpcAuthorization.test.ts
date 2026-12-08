@@ -44,6 +44,37 @@ describe("RPC authorization scopes", () => {
     expect(new Set(Object.keys(RPC_REQUIRED_SCOPES))).toEqual(new Set(WsRpcGroup.requests.keys()));
   });
 
+  it("allows finding reads but requires operate scope for review mutations", () => {
+    for (const method of [WS_METHODS.findingsList, WS_METHODS.findingsGet])
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    for (const method of [
+      WS_METHODS.findingsCreate,
+      WS_METHODS.findingsUpdateStatus,
+      WS_METHODS.findingsDelete,
+      WS_METHODS.findingsMerge,
+      WS_METHODS.findingsUnmerge,
+      WS_METHODS.findingsStartWorkflow,
+    ])
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+  });
+
+  it("allows read-only sessions to watch a swarm and requires operate scope to change it", () => {
+    for (const method of [
+      WS_METHODS.swarmsList,
+      WS_METHODS.swarmsGet,
+      WS_METHODS.swarmsForumSubscribe,
+    ])
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    for (const method of [
+      WS_METHODS.swarmsStart,
+      WS_METHODS.swarmsStop,
+      WS_METHODS.swarmsDelete,
+      WS_METHODS.swarmsResume,
+      WS_METHODS.swarmsPost,
+    ])
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+  });
+
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
     for (const method of [
       WS_METHODS.scheduledTasksListWebhookDeliveries,
@@ -52,6 +83,15 @@ describe("RPC authorization scopes", () => {
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
     }
+  });
+
+  it("lets a read-only session list security workflow templates but not start a run", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.securityWorkflowsList)).toBe(
+      AuthOrchestrationReadScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.securityWorkflowsStart)).toBe(
+      AuthOrchestrationOperateScope,
+    );
   });
 
   it("lets only a session that operates threads approve sending a feedback report", () => {
@@ -82,6 +122,29 @@ describe("RPC authorization scopes", () => {
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthTerminalOperateScope);
     }
+  });
+
+  it("lets thread readers observe and refresh checkout branches", () => {
+    for (const method of [WS_METHODS.subscribeVcsBranch, WS_METHODS.vcsRefreshBranch]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    }
+  });
+
+  it("protects scope changes and environment capability reads", () => {
+    for (const method of [WS_METHODS.scopeUpdate, WS_METHODS.scopeRestore]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
+    }
+    expect(requiredScopeForRpcMethod(WS_METHODS.scopeHistory)).toBe(AuthOrchestrationReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.binaryAnalysisCapabilities)).toBe(
+      AuthOrchestrationReadScope,
+    );
+  });
+
+  it("lets file readers see a task folder and takes source control to add a repository to it", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.workspaceTaskFolder)).toBe(AuthFilesystemReadScope);
+    expect(requiredScopeForRpcMethod(WS_METHODS.workspaceAddTaskFolderRepository)).toBe(
+      AuthSourceControlWriteScope,
+    );
   });
 
   it("still lets readers load settings the way installed Swift clients ask", () => {

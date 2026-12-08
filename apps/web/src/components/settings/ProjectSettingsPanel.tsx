@@ -1,3 +1,4 @@
+import { BinaryAnalysisSettings, EngagementScopeSettings } from "./EngagementScopeSettings";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
 import { m as resolveMessage } from "../../i18n/messages";
@@ -67,6 +68,12 @@ import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipPath } from "../ui/tooltip";
+
+const ProjectLearningSettings = lazy(() =>
+  import("./ProjectLearningSettings").then((module) => ({
+    default: module.ProjectLearningSettings,
+  })),
+);
 
 const ProjectIconPickerDialog = lazy(() =>
   import("./ProjectIconPickerDialog").then((module) => ({
@@ -691,9 +698,37 @@ function ProjectDetail({
         </SettingsSection>
         <ProjectDefaultsSettings category="project" />
         <ProjectActionsSettings />
+        <Suspense fallback={null}>
+          {group.memberProjects.map((member) => (
+            <ProjectLearningSettings key={member.physicalProjectKey} member={member} />
+          ))}
+        </Suspense>
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />
         {checkoutChoices}
+        {group.memberProjects.map((member) => (
+          <EngagementScopeSettings
+            key={`${member.environmentId}:${member.id}`}
+            environmentId={member.environmentId}
+            projectId={member.id}
+            label={
+              group.memberProjects.length > 1
+                ? gt`Engagement scope · ${{ path: member.workspaceRoot }}`
+                : gt`Engagement scope`
+            }
+          />
+        ))}
+        {Array.from(checkoutsByEnvironment, ([environmentId, members]) => (
+          <BinaryAnalysisSettings
+            key={environmentId}
+            environmentId={environmentId}
+            label={
+              checkoutsByEnvironment.size > 1
+                ? gt`Binary analysis · ${{ environment: members[0]?.environmentLabel ?? gt`Environment` }}`
+                : gt`Binary analysis`
+            }
+          />
+        ))}
         <SettingsSection title={gt`Danger`}>
           <SettingsRow
             title={

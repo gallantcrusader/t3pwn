@@ -1,3 +1,4 @@
+import { EngagementScopeIndicator } from "./EngagementScopeIndicator";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -5,7 +6,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   resolveProjectDisplayTitle,
   selectProjectGroupingSettings,
@@ -50,6 +51,8 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
+import { FindingBadge } from "../findings/FindingBadge";
+import { SecurityWorkflowBadge } from "../securityWorkflows/SecurityWorkflowBadge";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
@@ -57,6 +60,10 @@ interface ChatHeaderProps {
   activeThreadId: ThreadId;
   activeThreadTitle: string;
   activeThreadLinkOrigin?: string | null | undefined;
+  /** The security workflow template this thread is a run of, if any. */
+  activeThreadSecurityWorkflowId?: string | null | undefined;
+  /** The finding this thread's workflow was started from. */
+  activeThreadFindingId?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
@@ -82,6 +89,8 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadId,
   activeThreadTitle,
   activeThreadLinkOrigin,
+  activeThreadSecurityWorkflowId,
+  activeThreadFindingId,
   isServerThread,
   activeProject,
   parentThreadLink,
@@ -425,8 +434,26 @@ export const ChatHeader = memo(function ChatHeader({
               </T>
             </SharedTooltipTrigger>
           ) : null}
+          {renamingTitle === null && activeThreadSecurityWorkflowId && activeProject ? (
+            <SecurityWorkflowBadge
+              projectRef={scopeProjectRef(activeProject.environmentId, activeProject.id)}
+              templateId={activeThreadSecurityWorkflowId}
+            />
+          ) : null}
+          {renamingTitle === null && activeThreadFindingId && activeProject ? (
+            <FindingBadge
+              projectRef={scopeProjectRef(activeProject.environmentId, activeProject.id)}
+              findingId={activeThreadFindingId}
+            />
+          ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {activeProject ? (
+        <EngagementScopeIndicator
+          environmentId={activeThreadEnvironmentId}
+          projectId={activeProject.id}
+        />
+      ) : null}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

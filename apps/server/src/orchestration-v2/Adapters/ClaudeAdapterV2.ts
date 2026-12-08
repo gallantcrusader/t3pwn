@@ -1,3 +1,8 @@
+import {
+  scopeInstructions,
+  scopeRefusal,
+  shellNetworkTargets,
+} from "../../security/scopeMatching.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -107,6 +112,7 @@ import {
   defaultInstanceIdForDriver,
   isCompactionCommandMessage,
   parseGoalCommand,
+  type EngagementScope,
   type MessageId,
   mcpServerVariableRecord,
   type ModelSelection,
@@ -326,7 +332,7 @@ function claudeMessageInputTokens(usage: {
   );
 }
 
-function claudeProviderTurnTokenUsage(
+export function claudeProviderTurnTokenUsage(
   usage: {
     readonly iterations?: SDKAssistantMessage["message"]["usage"]["iterations"] | undefined;
     readonly input_tokens?: number | null | undefined;
@@ -2689,6 +2695,51 @@ const subagentDeviceInstructions: HookCallback = () =>
     },
   });
 
+// The built-in tools whose input names a network destination. MCP tools are not inspected.
+const CLAUDE_SCOPE_CHECKED_TOOLS = "Bash|PowerShell|WebFetch";
+
+/** The literal network destinations of one Claude tool call that the engagement scope must allow. */
+function claudeToolScopeTargets(toolName: string, toolInput: unknown): ReadonlyArray<string> {
+  if (!Predicate.isObject(toolInput)) return [];
+  if (toolName === "WebFetch") return typeof toolInput.url === "string" ? [toolInput.url] : [];
+  return (toolName === "Bash" || toolName === "PowerShell") && typeof toolInput.command === "string"
+    ? shellNetworkTargets(toolInput.command)
+    : [];
+}
+
+/**
+ * Refuses explicit out-of-scope destinations before the tool runs, in every permission mode, and
+ * hands native subagents the scope. A call with no destination never reads the scope, so an
+ * unreadable scope refuses only network calls.
+ */
+export const makeClaudeEngagementScopeHook =
+  (readScope: () => Promise<EngagementScope | null>): HookCallback =>
+  async (hookInput) => {
+    if (hookInput.hook_event_name === "SubagentStart") {
+      const additionalContext = await readScope().then(scopeInstructions, () => "");
+      return additionalContext === ""
+        ? {}
+        : { hookSpecificOutput: { hookEventName: "SubagentStart", additionalContext } };
+    }
+    if (hookInput.hook_event_name !== "PreToolUse") return {};
+    const targets = claudeToolScopeTargets(hookInput.tool_name, hookInput.tool_input);
+    if (targets.length === 0) return {};
+    const refusal = await readScope().then(
+      (scope) => scopeRefusal(scope, targets),
+      () =>
+        "Cannot read the engagement scope, so this network destination cannot be verified. Ask the user to check the environment's settings.",
+    );
+    return refusal === undefined
+      ? {}
+      : {
+          hookSpecificOutput: {
+            hookEventName: "PreToolUse",
+            permissionDecision: "deny",
+            permissionDecisionReason: refusal,
+          },
+        };
+  };
+
 export function makeClaudeQueryOptions(input: {
   readonly modelSelection: ModelSelection;
   readonly modelCatalog?: ClaudeModelCatalog;
@@ -2713,6 +2764,7 @@ export function makeClaudeQueryOptions(input: {
   readonly disallowedTools?: ReadonlyArray<string>;
   readonly permissionMode?: PermissionMode;
   readonly canUseTool?: CanUseTool;
+  readonly engagementScopeHook?: HookCallback;
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
@@ -2811,6 +2863,11 @@ export function makeClaudeQueryOptions(input: {
           },
         } as ClaudeSdkSettings);
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
+  const scopeHook = input.engagementScopeHook;
+  const subagentStartHooks = [
+    ...(deviceInstructions ? [subagentDeviceInstructions] : []),
+    ...(scopeHook === undefined ? [] : [scopeHook]),
+  ];
   const agentFeedback = input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
   const options: ClaudeAgentSdkQueryOptions = {
     model: compiledSelection.apiModelId,
@@ -2881,16 +2938,21 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(deviceInstructions || input.onStop !== undefined
-      ? {
+    ...(subagentStartHooks.length === 0 && scopeHook === undefined && input.onStop === undefined
+      ? {}
+      : {
           hooks: {
-            ...(deviceInstructions
-              ? { SubagentStart: [{ hooks: [subagentDeviceInstructions] }] }
-              : {}),
+            ...(subagentStartHooks.length === 0
+              ? {}
+              : { SubagentStart: [{ hooks: subagentStartHooks }] }),
+            ...(scopeHook === undefined
+              ? {}
+              : {
+                  PreToolUse: [{ matcher: CLAUDE_SCOPE_CHECKED_TOOLS, hooks: [scopeHook] }],
+                }),
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
           },
-        }
-      : {}),
+        }),
     ...(pluginDirectories.length === 0
       ? {}
       : { plugins: pluginDirectories.map((path) => ({ type: "local" as const, path })) }),
@@ -2994,6 +3056,7 @@ export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__t3-code__*";
 export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__orchestrator_capabilities",
   "mcp__t3-code__list_scheduled_tasks",
+  "mcp__t3-code__list_security_workflows",
   "mcp__t3-code__t3_background_wait",
   "mcp__t3-code__t3_thread_list",
   "mcp__t3-code__t3_thread_wait",
@@ -15043,6 +15106,20 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   allowDangerouslySkipPermissions: queryPolicy.allowDangerouslySkipPermissions,
                 }),
             canUseTool,
+            ...(Option.isNone(serverSettings)
+              ? {}
+              : {
+                  engagementScopeHook: makeClaudeEngagementScopeHook(() =>
+                    runPromise(
+                      serverSettings.value.getSettings.pipe(
+                        Effect.map(
+                          (settings) =>
+                            settings.engagementScopes[turnInput.appThread.projectId] ?? null,
+                        ),
+                      ),
+                    ),
+                  ),
+                }),
             onUserDialog,
             onElicitation,
             onStop,

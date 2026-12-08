@@ -143,6 +143,10 @@ import {
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
 import { projectScriptCwd, resolveProjectScripts } from "@t3tools/shared/projectScripts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import {
+  findingIdFromTags,
+  securityWorkflowTemplateIdFromTags,
+} from "@t3tools/shared/securityWorkflows";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
@@ -3896,6 +3900,10 @@ export default function ChatView(props: ChatViewProps) {
                   ? null
                   : (delegatedFromEnvironment?.label ?? activeThreadShell.linkOrigin.label)
               }
+              activeThreadSecurityWorkflowId={securityWorkflowTemplateIdFromTags(
+                activeThreadShell?.source.tags,
+              )}
+              activeThreadFindingId={findingIdFromTags(activeThreadShell?.source.tags)}
               activeProject={activeProject ?? null}
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}

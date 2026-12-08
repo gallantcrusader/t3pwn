@@ -144,6 +144,14 @@ import Migration0130 from "./Migrations/130_CleanMessageSearchIndex.ts";
 import Migration0131 from "./Migrations/131_WorkflowRunResultPreviews.ts";
 import Migration0132 from "./Migrations/132_DropCommandReceiptSequenceIndex.ts";
 import Migration0133 from "./Migrations/133_StripStoredToolOutputImageBytes.ts";
+import Migration0134 from "./Migrations/134_ProjectFindings.ts";
+import Migration0135 from "./Migrations/135_ProjectLearning.ts";
+import Migration0136 from "./Migrations/136_ScheduledTaskSecurityWorkflow.ts";
+import Migration0137 from "./Migrations/137_Swarms.ts";
+import Migration0138 from "./Migrations/138_ProjectLearningSuggestions.ts";
+import Migration0139 from "./Migrations/139_ProjectFindingMerges.ts";
+import Migration0140 from "./Migrations/140_FindingWorkflowRuns.ts";
+import Migration0141 from "./Migrations/141_SwarmForumUserPosts.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -280,6 +288,14 @@ const migrationEntries = [
   [131, "WorkflowRunResultPreviews", Migration0131],
   [132, "DropCommandReceiptSequenceIndex", Migration0132],
   [133, "StripStoredToolOutputImageBytes", Migration0133],
+  [134, "ProjectFindings", Migration0134],
+  [135, "ProjectLearning", Migration0135],
+  [136, "ScheduledTaskSecurityWorkflow", Migration0136],
+  [137, "Swarms", Migration0137],
+  [138, "ProjectLearningSuggestions", Migration0138],
+  [139, "ProjectFindingMerges", Migration0139],
+  [140, "FindingWorkflowRuns", Migration0140],
+  [141, "SwarmForumUserPosts", Migration0141],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -359,6 +375,31 @@ export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* 
 
 const run = Migrator.make({});
 
+// Fork migrations stay above upstream's ids and are renumbered on each upstream sync, so they must be
+// idempotent. Dropping a fork row recorded under an older id lets upstream's migrations at that id run.
+const FORK_MIGRATION_NAMES = [
+  "ProjectFindings",
+  "ProjectLearning",
+  "ScheduledTaskSecurityWorkflow",
+  "Swarms",
+  "ProjectLearningSuggestions",
+  "ProjectFindingMerges",
+  "FindingWorkflowRuns",
+  "SwarmForumUserPosts",
+];
+
+const reconcileForkMigrations = Effect.fn("reconcileForkMigrations")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
+  `;
+  if (tables.length === 0) return;
+  for (const [id, name] of migrationEntries) {
+    if (!FORK_MIGRATION_NAMES.includes(name)) continue;
+    yield* sql`DELETE FROM effect_sql_migrations WHERE name = ${name} AND migration_id != ${id}`;
+  }
+});
+
 export interface RunMigrationsOptions {
   readonly toMigrationInclusive?: number | undefined;
 }
@@ -372,7 +413,8 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   if (hasPending) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   const includesV2 =
     toMigrationInclusive === undefined || toMigrationInclusive >= FIRST_V2_MIGRATION_ID;
-  // The reconcile takes the write lock; CLI startup must not contend with the server for a no-op.
+  // The reconciles take the write lock; CLI startup must not contend with the server for a no-op.
+  if (includesV2 && hasPending) yield* reconcileForkMigrations();
   const previewMigrations = includesV2 && hasPending ? yield* reconcileV2PreviewMigration() : [];
   if (includesV2) {
     yield* assertV2MigrationsCanRun(toMigrationInclusive);

@@ -73,7 +73,12 @@ and permission claims match what the protocol can enforce.
 - **Attachments stay outside the project workspace.** Never copy uploads into the project tree to
   bypass a provider's sandbox or approval rules.
 - **T3 MCP tools.** Inject the thread's authenticated MCP server so agents can reach T3 tools, and
-  keep turns working if that server is unreachable.
+  keep turns working if that server is unreachable. Every adapter does (Claude, Codex,
+  Antigravity, Cursor, Grok, Kiro, Muse, Pi, fx, OpenCode, and generic ACP including the dev
+  replay provider), so a feature that needs T3's tools, such as a swarm member reaching its forum,
+  asks only that the instance has a registered adapter. `tools.supportsMcpTools` cannot gate it:
+  generic ACP reports it only after a session opens, and an agent that refuses the server (or
+  OpenCode on a server T3 did not start) is known only once its turn runs.
 
 ## Model manifest
 

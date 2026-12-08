@@ -20,6 +20,7 @@ import {
   EnvironmentId,
   ScheduledTaskId,
   WS_METHODS,
+  ORCHESTRATION_V2_WS_METHODS,
   type AuthSessionState,
   type PeerLinkSummary,
 } from "@t3tools/contracts";
@@ -100,13 +101,27 @@ describe("command permissions", () => {
   );
 
   it.effect.each([
+    { method: WS_METHODS.learningRecord, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningEdit, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningDelete, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningSuggestionsApprove, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningSuggestionsDiscard, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningSuggestionsRestore, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.learningSettingsSet, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.securitySkillsSet, scope: AuthOrchestrationOperateScope },
+    { method: WS_METHODS.scopeUpdate, scope: AuthSettingsWriteScope },
+    { method: WS_METHODS.scopeRestore, scope: AuthSettingsWriteScope },
+    { method: WS_METHODS.serverRunStorageCleanup, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
     { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
   ])("requires the destination $scope grant for $method", ({ method, scope }) =>
     Effect.gen(function* () {
       const registry = yield* setup;
       const command = createCommandPermissions(runtime, method);
-      registry.set(sessions(env), AsyncResult.success(grant(true)));
+      registry.set(
+        sessions(env),
+        AsyncResult.success({ ...grant(true), scopes: [], permissions: [] }),
+      );
       expect(registry.get(command.permissionAtom(env))).toBe(false);
       expect((yield* command.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
         "EnvironmentAuthorizationError",
@@ -163,6 +178,39 @@ describe("command permissions", () => {
         const denied = yield* permissions.authorize(registry, other).pipe(Effect.flip);
         expect(denied._tag).toBe("EnvironmentAuthorizationError");
       }),
+  );
+
+  it.effect.each([
+    WS_METHODS.findingsCreate,
+    WS_METHODS.findingsUpdateStatus,
+    WS_METHODS.findingsDelete,
+    WS_METHODS.swarmsStart,
+    WS_METHODS.swarmsStop,
+    WS_METHODS.swarmsDelete,
+    WS_METHODS.swarmsResume,
+    WS_METHODS.swarmsPost,
+    WS_METHODS.findingsMerge,
+    WS_METHODS.findingsUnmerge,
+    WS_METHODS.findingsStartWorkflow,
+    WS_METHODS.scheduledTasksDelete,
+    ORCHESTRATION_V2_WS_METHODS.stopWorkflow,
+    WS_METHODS.securityWorkflowsStart,
+    WS_METHODS.workflowsAnswer,
+    WS_METHODS.workflowsResume,
+    WS_METHODS.workflowsCancel,
+  ])("uses the target grant for both availability and execution of %s", (method) =>
+    Effect.gen(function* () {
+      const registry = yield* setup;
+      const permissions = createCommandPermissions(runtime, method);
+      registry.set(sessions(env), AsyncResult.success(grant(true)));
+      expect(registry.get(permissions.permissionAtom(env))).toBe(true);
+      expect(permissions.permissionAtom(env)).toBe(permissions.permissionAtom(env));
+      yield* permissions.authorize(registry, env);
+      registry.set(sessions(other), AsyncResult.success(grant(false)));
+      expect(registry.get(permissions.permissionAtom(other))).toBe(false);
+      const denied = yield* permissions.authorize(registry, other).pipe(Effect.flip);
+      expect(denied._tag).toBe("EnvironmentAuthorizationError");
+    }),
   );
   it.effect("saving workflow definitions takes more than operating threads", () =>
     Effect.gen(function* () {

@@ -2600,6 +2600,213 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "finding-report": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Reported ${{ count }} finding`,
+                other: part`Reported ${{ count }} findings`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to report ${{ count }} finding`,
+                other: part`Tried to report ${{ count }} findings`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "finding-list": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Listed findings ${{ count }} time`,
+                other: part`Listed findings ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to list findings ${{ count }} time`,
+                other: part`Tried to list findings ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "finding-read": {
+      const count = countEntities(entityIds("id"));
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read ${{ count }} finding`,
+                other: part`Read ${{ count }} findings`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read ${{ count }} finding`,
+                other: part`Tried to read ${{ count }} findings`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "finding-merge": {
+      const count = countEntities(entityIds("id"));
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Merged duplicates into ${{ count }} finding`,
+                other: part`Merged duplicates into ${{ count }} findings`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to merge duplicates into ${{ count }} finding`,
+                other: part`Tried to merge duplicates into ${{ count }} findings`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "finding-unmerge": {
+      const count = countEntities(entityIds("id"));
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Unmerged ${{ count }} finding`,
+                other: part`Unmerged ${{ count }} findings`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to unmerge ${{ count }} finding`,
+                other: part`Tried to unmerge ${{ count }} findings`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "forum-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read the swarm forum ${{ count }} time`,
+                other: part`Read the swarm forum ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read the swarm forum ${{ count }} time`,
+                other: part`Tried to read the swarm forum ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "forum-post": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Posted to the swarm forum ${{ count }} time`,
+                other: part`Posted to the swarm forum ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to post to the swarm forum ${{ count }} time`,
+                other: part`Tried to post to the swarm forum ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "swarm-start": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Started ${{ count }} swarm`,
+                other: part`Started ${{ count }} swarms`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to start ${{ count }} swarm`,
+                other: part`Tried to start ${{ count }} swarms`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "finding-status": {
+      const count = countEntities(entityIds("id"));
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Updated the status of ${{ count }} finding`,
+                other: part`Updated the status of ${{ count }} findings`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to update the status of ${{ count }} finding`,
+                other: part`Tried to update the status of ${{ count }} findings`,
+              },
+            )}`,
+          );
+      break;
+    }
   }
   return { label, failedCount };
 }

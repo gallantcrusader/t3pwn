@@ -1,4 +1,5 @@
 import { ReadAloudPreference, ReadAloudSettings } from "./readAloud.ts";
+import { EngagementScopes, ScopeRevisions } from "./engagementScope.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -1444,6 +1445,8 @@ export const CloudSpeechCredentials = Schema.Struct({
 });
 
 export const ServerSettings = Schema.Struct({
+  engagementScopes: EngagementScopes.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  engagementScopeRevisions: Schema.optionalKey(ScopeRevisions),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(

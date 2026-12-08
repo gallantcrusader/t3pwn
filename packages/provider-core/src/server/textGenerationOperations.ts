@@ -9,6 +9,7 @@ import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
+  buildLessonSuggestionsPrompt,
   buildPrContentPrompt,
   buildReviewGuidePrompt,
   buildThreadTitlePrompt,
@@ -201,6 +202,17 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     });
   });
 
+  const generateLessonSuggestions: ProviderTextGeneration["generateLessonSuggestions"] = Effect.fn(
+    `${name}.generateLessonSuggestions`,
+  )(function* (input) {
+    return yield* run({
+      operation: "generateLessonSuggestions",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      ...buildLessonSuggestionsPrompt(input),
+    });
+  });
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -208,5 +220,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateLessonSuggestions,
   } satisfies ProviderTextGeneration;
 }

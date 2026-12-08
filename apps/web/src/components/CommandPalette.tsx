@@ -1,3 +1,5 @@
+import { openSecurityWorkflowDialog } from "./securityWorkflows/dialogStore";
+import { openSwarmStartDialog } from "./swarms/dialogStore";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -79,10 +81,13 @@ import {
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
+  ShieldAlertIcon,
+  UsersIcon,
   MonitorIcon,
   PinIcon,
   PinOffIcon,
   PlugIcon,
+  ShieldCheckIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -325,12 +330,12 @@ function openIntentView(
     case "new-thread-in":
       return {
         addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
-        groups: [{ value: NEW_THREAD_IN_GROUP, label: resolve(msg("Projects")), items: [] }],
+        groups: [{ value: NEW_THREAD_IN_GROUP, label: resolve(msg`Projects`), items: [] }],
       };
     case "change-theme":
       return {
         addonIcon: <PaletteIcon className={ADDON_ICON_CLASS} />,
-        groups: [{ value: "themes", label: resolve(msg("Change theme")), items: [] }],
+        groups: [{ value: "themes", label: resolve(msg`Change theme`), items: [] }],
       };
     case "search":
     case "change-workspace-folder":
@@ -1550,6 +1555,16 @@ function OpenCommandPaletteDialog(props: {
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
     });
+    actionItems.push({
+      kind: "action",
+      value: "action:security-workflows",
+      title: gt`Security workflows`,
+      searchTerms: ["security", "assessment", "pentest", "verification", "fix", "research", "runs"],
+      icon: <ShieldCheckIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openSecurityWorkflowDialog(defaultProjectRef);
+      },
+    });
   }
 
   if (scratchTargetEnvironmentId !== null) {
@@ -1944,6 +1959,38 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:findings",
+    searchTerms: ["findings", "security", "queue", "board", "vulnerability"],
+    title: gt`Open findings`,
+    icon: <ShieldAlertIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/findings" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:swarms",
+    searchTerms: ["swarms", "swarm", "agents", "forum", "team"],
+    title: gt`Open swarms`,
+    icon: <UsersIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/swarms" });
+    },
+  });
+  actionItems.push({
+    kind: "action",
+    value: "action:start-swarm",
+    searchTerms: ["swarm", "agents", "team", "forum", "start", "parallel"],
+    title: gt`Start swarm`,
+    icon: <UsersIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openSwarmStartDialog(defaultProjectRef);
     },
   });
 

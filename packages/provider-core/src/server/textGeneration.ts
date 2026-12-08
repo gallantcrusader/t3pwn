@@ -118,6 +118,30 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+export interface LessonSuggestionsGenerationInput {
+  cwd: string;
+  /** The settled turn's messages. */
+  conversation: string;
+  /** The files the turn touched, with the line numbers the turn showed for them. */
+  touchedFiles: string;
+  /** Lessons and suggestions the project already holds. */
+  knownLessons: string;
+  maxSuggestions: number;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+}
+
+export interface LessonSuggestionsGenerationResult {
+  lessons: ReadonlyArray<{
+    readonly text: string;
+    readonly sources: ReadonlyArray<{
+      readonly file: string;
+      readonly startLine: number;
+      readonly endLine: number;
+    }>;
+  }>;
+}
+
 export interface ProviderTextGeneration {
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
@@ -142,4 +166,8 @@ export interface ProviderTextGeneration {
   readonly generateReviewGuide: (
     input: ReviewGuideGenerationInput,
   ) => Effect.Effect<ReviewGuideGenerationResult, TextGenerationError>;
+
+  readonly generateLessonSuggestions: (
+    input: LessonSuggestionsGenerationInput,
+  ) => Effect.Effect<LessonSuggestionsGenerationResult, TextGenerationError>;
 }

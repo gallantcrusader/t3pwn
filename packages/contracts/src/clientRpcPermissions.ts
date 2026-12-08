@@ -19,6 +19,17 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
+  [WS_METHODS.learningRecord]: AuthOrchestrationOperateScope,
+  [WS_METHODS.learningEdit]: AuthOrchestrationOperateScope,
+  [WS_METHODS.learningDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.learningSuggestionsApprove]: AuthOrchestrationOperateScope,
+  [WS_METHODS.learningSuggestionsDiscard]: AuthOrchestrationOperateScope,
+  [WS_METHODS.learningSuggestionsRestore]: AuthOrchestrationOperateScope,
+  [WS_METHODS.learningSettingsSet]: AuthOrchestrationOperateScope,
+  [WS_METHODS.securitySkillsSet]: AuthOrchestrationOperateScope,
+  [WS_METHODS.securityWorkflowsStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.scopeUpdate]: AuthSettingsWriteScope,
+  [WS_METHODS.scopeRestore]: AuthSettingsWriteScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
@@ -84,6 +95,17 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
 
   // Starts an agent session on this environment that can read its logs and database.
   [WS_METHODS.serverPrepareTriage]: AuthOrchestrationOperateScope,
+  [WS_METHODS.findingsCreate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.findingsUpdateStatus]: AuthOrchestrationOperateScope,
+  [WS_METHODS.findingsDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsStop]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsResume]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsPost]: AuthOrchestrationOperateScope,
+  [WS_METHODS.findingsMerge]: AuthOrchestrationOperateScope,
+  [WS_METHODS.findingsUnmerge]: AuthOrchestrationOperateScope,
+  [WS_METHODS.findingsStartWorkflow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksUpsert]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,

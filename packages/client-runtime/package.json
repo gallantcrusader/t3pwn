@@ -12,6 +12,10 @@
       "types": "./src/searchQueryHistory.ts",
       "default": "./src/searchQueryHistory.ts"
     },
+    "./state/engagementScope": {
+      "types": "./src/state/engagementScope.ts",
+      "default": "./src/state/engagementScope.ts"
+    },
     "./pull-request-diff-fold": {
       "types": "./src/pullRequestDiffFold.ts",
       "default": "./src/pullRequestDiffFold.ts"
@@ -308,6 +312,10 @@
       "types": "./src/state/filesystem.ts",
       "default": "./src/state/filesystem.ts"
     },
+    "./state/findings": {
+      "types": "./src/state/findings.ts",
+      "default": "./src/state/findings.ts"
+    },
     "./state/git": {
       "types": "./src/state/git.ts",
       "default": "./src/state/git.ts"
@@ -331,6 +339,10 @@
     "./state/orchestration": {
       "types": "./src/state/orchestration.ts",
       "default": "./src/state/orchestration.ts"
+    },
+    "./state/swarms": {
+      "types": "./src/state/swarms.ts",
+      "default": "./src/state/swarms.ts"
     },
     "./state/thread-stream": {
       "types": "./src/state/threadStream.ts",
@@ -375,6 +387,10 @@
     "./state/peerPairingCode": {
       "types": "./src/state/peerPairingCode.ts",
       "default": "./src/state/peerPairingCode.ts"
+    },
+    "./state/learning": {
+      "types": "./src/state/learning.ts",
+      "default": "./src/state/learning.ts"
     },
     "./state/preview": {
       "types": "./src/state/preview.ts",
@@ -779,6 +795,10 @@
     "./provider-instance-ids": {
       "types": "./src/providerInstanceIds.ts",
       "default": "./src/providerInstanceIds.ts"
+    },
+    "./state/securityWorkflows": {
+      "types": "./src/state/securityWorkflows.ts",
+      "default": "./src/state/securityWorkflows.ts"
     },
     "./pull-request-references": {
       "types": "./src/pullRequestReferences.ts",

@@ -567,6 +567,8 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
       Effect.andThen(Ref.get(settings)),
     ),
     updateSettings,
+    getScopeAudit: () => Effect.succeed([]),
+    updateEngagementScope: () => Effect.die("Unexpected scope mutation"),
     updateProviderInstance: () => Effect.die("Unexpected provider mutation"),
     updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
     withSettingsSnapshot: (use) => Ref.get(settings).pipe(Effect.flatMap(use)),

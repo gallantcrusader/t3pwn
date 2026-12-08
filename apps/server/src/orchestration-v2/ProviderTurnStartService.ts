@@ -1,4 +1,5 @@
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
+import { SCOPE_UNREADABLE_INSTRUCTIONS, scopeInstructions } from "../security/scopeMatching.ts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
@@ -78,6 +79,8 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as LearningService from "../learning/LearningService.ts";
+import { securitySkillInstructions } from "../learning/skillInstructions.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -427,7 +430,9 @@ export const layer: Layer.Layer<
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const engagementSettings = yield* ServerSettings.ServerSettingsService;
     const projects = yield* ProjectService.ProjectService;
+    const learning = yield* Effect.serviceOption(LearningService.LearningService);
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
@@ -2649,6 +2654,26 @@ export const layer: Layer.Layer<
             sideChatHandoff === undefined || compact || slashCommand
               ? ""
               : sideChatHandoff.summaryText;
+          const securityContext =
+            !compact && !goalCommand && Option.isSome(learning)
+              ? securitySkillInstructions(
+                  yield* learning.value.skills(projection.thread.projectId).pipe(
+                    Effect.catchTags({
+                      LearningError: (cause) =>
+                        Effect.logWarning("Could not read project security skill settings.", {
+                          cause,
+                        }).pipe(Effect.as([])),
+                    }),
+                  ),
+                )
+              : "";
+          // The scope can change between turns, so every prompted turn carries the current one.
+          const scopeContext = yield* engagementSettings.getSettings.pipe(
+            Effect.map((settings) =>
+              scopeInstructions(settings.engagementScopes[projection.thread.projectId] ?? null),
+            ),
+            Effect.orElseSucceed(() => SCOPE_UNREADABLE_INSTRUCTIONS),
+          );
           // Record inline handoffs before startTurn so an immediate dropped terminal can restore them.
           inlineDeliveredHandoffs = [
             ...delivery.inlineHandoffs.map((handoff) =>
@@ -2658,7 +2683,13 @@ export const layer: Layer.Layer<
             ),
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, restartNote]
+          const context = [
+            scopeContext,
+            delivery.context,
+            sideChatContext,
+            restartNote,
+            securityContext,
+          ]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

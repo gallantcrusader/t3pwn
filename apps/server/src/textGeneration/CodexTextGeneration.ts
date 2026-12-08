@@ -75,7 +75,7 @@ const CODEX_THREAD_SOURCE = {
   generateBranchName: "branch_name",
   generateReviewGuide: "review_guide",
   generateTranscriptionPostProcessing: "transcription_post_processing",
-} as const satisfies Record<TextGenerationOperations.Operation, string>;
+} as const satisfies Partial<Record<TextGenerationOperations.Operation, string>>;
 // Without it `codex exec` tags these threads "user", like a user's own chat. Codex 0.150 added it.
 const codexThreadSourceArgs = (
   snapshot: CodexTextGenerationSnapshot,
@@ -83,10 +83,12 @@ const codexThreadSourceArgs = (
 ) => {
   const version =
     snapshot.installedVersion !== undefined ? snapshot.installedVersion : snapshot.version;
-  return version != null &&
+  const source = CODEX_THREAD_SOURCE[operation as keyof typeof CODEX_THREAD_SOURCE];
+  return source !== undefined &&
+    version != null &&
     parseSemver(version) !== null &&
     compareSemverVersions(version, "0.150.0") >= 0
-    ? ["--thread-source", CODEX_THREAD_SOURCE[operation]]
+    ? ["--thread-source", source]
     : [];
 };
 export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(function* (
