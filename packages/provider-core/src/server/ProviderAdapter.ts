@@ -612,6 +612,8 @@ export interface ProviderAdapterV2TurnInput {
     /** ISO time the note was last set, so a resent note reads as earlier state, not news. */
     readonly updatedAt?: string;
   }>;
+  /** Proxy and CA values for a thread whose assessment has traffic capture on. */
+  readonly trafficEnvironment?: NodeJS.ProcessEnv;
 }
 
 export type ProviderAdapterV2ResumeTurnInput = Omit<

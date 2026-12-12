@@ -51,6 +51,7 @@ import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import { continueRestartedRun } from "./RestartContinuation.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
+import * as TrafficProxy from "../traffic/TrafficProxy.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
 import * as ProviderTurnStartServiceTestkit from "./ProviderTurnStartService.testkit.ts";
@@ -125,6 +126,7 @@ const layerTest = Layer.mergeAll(
   ThreadCommandExecutor.layer,
   EffectOutbox.layer,
 ).pipe(
+  Layer.provide(Layer.mock(TrafficProxy.TrafficProxy)({})),
   Layer.provideMerge(Layer.merge(RuntimeLayer.layerProjectService, WorktreeSetupTracker.layer)),
   Layer.provide(
     Layer.mock(WorkspacePaths.WorkspacePaths)({

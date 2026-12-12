@@ -165,6 +165,9 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Findings from "./findings/FindingsService.ts";
+import * as TrafficProxy from "./traffic/TrafficProxy.ts";
+import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
+import * as TrafficStore from "./traffic/TrafficStore.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as Swarms from "./swarms/SwarmService.ts";
@@ -1224,10 +1227,17 @@ type SplitWsRpc = Extract<
 >;
 const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
+type TrafficWsRpc = Extract<
+  ServerWsRpc,
+  { readonly _tag: `traffic.${string}` } | { readonly _tag: `findings.traffic.${string}` }
+>;
+const isTrafficWsRpc = (rpc: ServerWsRpc): rpc is TrafficWsRpc =>
+  rpc._tag.startsWith("traffic.") || rpc._tag.startsWith("findings.traffic.");
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc> =>
+  !isSplitWsRpc(rpc) && !isTrafficWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
+const TrafficWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isTrafficWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: Exclude<
@@ -2076,6 +2086,9 @@ export const layerWsRpc = (
       const findings = yield* Findings.FindingsService;
       const targetAssets = yield* TargetAssets.TargetAssetService;
       const assessments = yield* Assessments.AssessmentService;
+      const trafficStore = yield* TrafficStore.TrafficStore;
+      const trafficEvidence = yield* TrafficEvidence.TrafficEvidenceService;
+      const trafficProxy = yield* TrafficProxy.TrafficProxy;
       const swarms = yield* Swarms.SwarmService;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const workflows = yield* Workflows.Workflows;
@@ -3206,6 +3219,22 @@ export const layerWsRpc = (
         [WS_METHODS.assessmentsControl]: (input) => assessments.control(input),
         [WS_METHODS.assessmentsOverview]: (input) => assessments.overview(input.id),
         [WS_METHODS.assessmentsCoverage]: (input) => assessments.coverage(input.id),
+        [WS_METHODS.assessmentsTrafficCapture]: (input) => assessments.setTrafficCapture(input),
+        [WS_METHODS.trafficList]: (input) => trafficStore.list(input),
+        [WS_METHODS.trafficGet]: (input) => trafficStore.get(input),
+        [WS_METHODS.trafficBody]: (input) => trafficStore.body(input),
+        [WS_METHODS.trafficHosts]: () => trafficStore.hosts(),
+        [WS_METHODS.trafficStats]: () => trafficStore.stats(),
+        [WS_METHODS.trafficDeleteHost]: (input) => trafficStore.deleteHost(input),
+        [WS_METHODS.trafficDeleteAll]: () => trafficStore.deleteAll(),
+        [WS_METHODS.trafficCompact]: () => trafficStore.compact(),
+        [WS_METHODS.trafficProxyStatus]: () => trafficProxy.status,
+        [WS_METHODS.trafficSnapshot]: (input) => trafficEvidence.snapshot(input.exchangeId),
+        [WS_METHODS.trafficSnapshotBody]: (input) => trafficEvidence.body(input),
+        [WS_METHODS.findingsTrafficList]: (input) => trafficEvidence.listForFinding(input),
+        [WS_METHODS.findingsTrafficBind]: (input) => trafficEvidence.bind(input),
+        [WS_METHODS.findingsTrafficRemove]: (input) => trafficEvidence.remove(input),
+        [WS_METHODS.findingsTrafficBody]: (input) => trafficEvidence.body(input),
         [WS_METHODS.assessmentTargetsAdd]: (input) => assessments.addTargets(input),
         [WS_METHODS.assessmentTargetsList]: (input) => assessments.listTargets(input.id),
         [WS_METHODS.assessmentGoalsAdd]: (input) => assessments.addGoals(input),
@@ -4803,11 +4832,17 @@ export const layerWsRpc = (
           ),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
-        handlers;
+      const trafficHandlers: Pick<typeof handlers, TrafficWsRpc["_tag"]> = handlers;
+      const otherHandlers: Pick<
+        typeof handlers,
+        Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc>["_tag"]
+      > = handlers;
       return Context.merge(
         yield* SplitWsRpcGroup.toHandlers(splitHandlers),
-        yield* OtherWsRpcGroup.toHandlers(otherHandlers),
+        Context.merge(
+          yield* OtherWsRpcGroup.toHandlers(otherHandlers),
+          yield* TrafficWsRpcGroup.toHandlers(trafficHandlers),
+        ),
       );
     }),
     // FindingsService holds no state, so each connection builds its own over the shared SqlClient.

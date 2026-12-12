@@ -131,6 +131,9 @@ import * as DeviceService from "./device/DeviceService.ts";
 import * as LearningService from "./learning/LearningService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
+import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
+import * as TrafficProxy from "./traffic/TrafficProxy.ts";
+import * as TrafficStore from "./traffic/TrafficStore.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import {
   applyThreadStreamItem,
@@ -1614,6 +1617,9 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(LearningService.LearningService)({}),
   Layer.mock(TargetAssets.TargetAssetService)({}),
   Layer.mock(Assessments.AssessmentService)({}),
+  Layer.mock(TrafficStore.TrafficStore)({}),
+  Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
+  Layer.mock(TrafficProxy.TrafficProxy)({}),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
   Layer.mock(SecretCheck.SecretCheck)({}),

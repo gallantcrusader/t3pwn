@@ -102,7 +102,13 @@ describe("security workflow templates", () => {
       title: "Missing ownership check",
       description: "Any signed-in user can read another tenant's document.",
       evidence: [
-        { path: "api/documents.ts", startLine: 42, endLine: 44, snippet: "return db.get(id)" },
+        {
+          kind: "source" as const,
+          path: "api/documents.ts",
+          startLine: 42,
+          endLine: 44,
+          snippet: "return db.get(id)",
+        },
       ],
       suggestedFix: "Compare the owner with the session user.",
     };

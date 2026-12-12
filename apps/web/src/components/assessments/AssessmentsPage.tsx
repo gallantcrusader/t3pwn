@@ -14,6 +14,7 @@ import {
   assessmentsCreate,
   assessmentsList,
   assessmentsOverview,
+  assessmentsTrafficCapture,
 } from "../../state/assessments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -204,6 +205,8 @@ function AssessmentOverviewPanel({
   const targets = AsyncResult.getOrElse(targetsResult, () => []);
   const refreshTargets = useAtomRefresh(targetsAtom);
   const addTargets = useAtomCommand(assessmentTargetsAdd);
+  const setTrafficCapture = useAtomCommand(assessmentsTrafficCapture);
+  const [capturePending, setCapturePending] = useState(false);
   const addTarget = async () => {
     const value = targetValue.trim();
     if (value.length === 0) return;
@@ -245,6 +248,27 @@ function AssessmentOverviewPanel({
     <section className="rounded-lg border p-3">
       <h2 className="font-medium">{gt`Assessment overview`}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{data.assessment.goal}</p>
+      <Button
+        type="button"
+        className="mt-3"
+        variant={data.assessment.trafficCaptureEnabled ? "secondary" : "outline"}
+        size="compact"
+        disabled={capturePending}
+        onClick={async () => {
+          setCapturePending(true);
+          const outcome = await setTrafficCapture({
+            environmentId,
+            input: {
+              id: AssessmentId.make(assessmentId),
+              enabled: !data.assessment.trafficCaptureEnabled,
+            },
+          });
+          setCapturePending(false);
+          if (outcome._tag === "Success") onChanged();
+        }}
+      >
+        {data.assessment.trafficCaptureEnabled ? gt`Traffic capture on` : gt`Traffic capture off`}
+      </Button>
       <p className="mt-3 text-sm">
         {gt`Coverage: ${{ covered: coverage?.counts.covered ?? 0 }} of ${{ total: coverage?.counts.targets ?? 0 }} targets`}
       </p>

@@ -14,6 +14,7 @@ import {
   AssessmentOverview,
   AssessmentTarget,
   AssessmentTargetAddInput,
+  AssessmentTrafficCaptureInput,
   ProjectId,
   TargetAssetId,
   type AssessmentNodeKind,
@@ -39,6 +40,9 @@ export class AssessmentService extends Context.Service<
     ) => Effect.Effect<AssessmentListResult, AssessmentError>;
     readonly get: (id: AssessmentId) => Effect.Effect<Assessment, AssessmentError>;
     readonly control: (input: AssessmentControlInput) => Effect.Effect<Assessment, AssessmentError>;
+    readonly setTrafficCapture: (
+      input: AssessmentTrafficCaptureInput,
+    ) => Effect.Effect<Assessment, AssessmentError>;
     readonly addTargets: (
       input: AssessmentTargetAddInput,
     ) => Effect.Effect<AssessmentTarget[], AssessmentError>;
@@ -89,6 +93,7 @@ interface AssessmentRow {
   readonly status: AssessmentStatus;
   readonly paused: number;
   readonly coverage_enabled: number;
+  readonly traffic_capture_enabled: number;
   readonly planner_round: number;
   readonly worker_slots: number;
   readonly created_at: string;
@@ -124,6 +129,7 @@ const toAssessment = (row: AssessmentRow) =>
     status: row.status,
     paused: row.paused === 1,
     coverageEnabled: row.coverage_enabled === 1,
+    trafficCaptureEnabled: row.traffic_capture_enabled === 1,
     plannerRound: row.planner_round,
     workerSlots: row.worker_slots,
     createdAt: row.created_at,
@@ -260,6 +266,20 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.mapError(storageError)),
     );
   }, NodeSqliteClient.readOnly);
+
+  const setTrafficCapture = Effect.fn("AssessmentService.setTrafficCapture")(function* (
+    input: AssessmentTrafficCaptureInput,
+  ) {
+    return yield* Effect.gen(function* () {
+      yield* requireAssessment(input.id);
+      const now = DateTime.formatIso(yield* DateTime.now);
+      yield* sql`UPDATE assessments
+        SET traffic_capture_enabled = ${input.enabled ? 1 : 0}, updated_at = ${now}
+        WHERE id = ${input.id}`;
+      const rows = yield* sql<AssessmentRow>`SELECT * FROM assessments WHERE id = ${input.id}`;
+      return yield* toAssessment(rows[0]!);
+    }).pipe(withStorageErrors);
+  });
 
   const addTargets = Effect.fn("AssessmentService.addTargets")(function* (
     input: AssessmentTargetAddInput,
@@ -550,6 +570,7 @@ const make = Effect.gen(function* () {
     list,
     get,
     control,
+    setTrafficCapture,
     addTargets,
     listTargets,
     overview,

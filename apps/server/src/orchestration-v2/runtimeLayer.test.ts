@@ -115,6 +115,7 @@ import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
+import * as TrafficProxy from "../traffic/TrafficProxy.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 const layerPlatformTest = Layer.mergeAll(
@@ -125,6 +126,7 @@ const layerPlatformTest = Layer.mergeAll(
   Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
     resolveLink: () => Effect.die("unused title link"),
   }),
+  Layer.mock(TrafficProxy.TrafficProxy)({}),
 );
 
 const layerServerConfig = ServerConfig.layerTest(process.cwd(), {

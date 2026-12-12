@@ -1,5 +1,6 @@
 import type {
   Finding,
+  FindingEvidence,
   SecurityWorkflowSelection,
   SecurityWorkflowTemplate,
 } from "@t3tools/contracts";
@@ -261,16 +262,32 @@ const FINDING_INPUT_LIMIT = 32_000;
  * A finding as the text of a template's `finding` input. It is a copy: a run keeps the text it
  * started with when the finding later changes or is deleted.
  */
+const renderEvidence = (evidence: FindingEvidence): string => {
+  switch (evidence.kind) {
+    case "source":
+      return `Evidence: ${evidence.path}:${evidence.startLine}-${evidence.endLine}\n${evidence.snippet}`;
+    case "command":
+      return `Evidence (command): ${evidence.command}\n${evidence.output}${
+        evidence.note === undefined ? "" : `\nNote: ${evidence.note}`
+      }`;
+    case "http":
+      return `Evidence (traffic snapshot ${evidence.snapshotId})${
+        evidence.note === undefined ? "" : `\nNote: ${evidence.note}`
+      }`;
+    case "text":
+      return `Evidence (text): ${evidence.text}${
+        evidence.note === undefined ? "" : `\nNote: ${evidence.note}`
+      }`;
+  }
+};
+
 export function renderFindingInput(
   finding: Pick<Finding, "id" | "severity" | "title" | "description" | "evidence" | "suggestedFix">,
 ): string {
   const text = [
     `Finding ${finding.id} (${finding.severity}): ${finding.title}`,
     finding.description,
-    ...finding.evidence.map(
-      (evidence) =>
-        `Evidence: ${evidence.path}:${evidence.startLine}-${evidence.endLine}\n${evidence.snippet}`,
-    ),
+    ...finding.evidence.map(renderEvidence),
     ...(finding.suggestedFix.trim() === "" ? [] : [`Suggested fix:\n${finding.suggestedFix}`]),
   ].join("\n\n");
   if (text.length <= FINDING_INPUT_LIMIT) return text;

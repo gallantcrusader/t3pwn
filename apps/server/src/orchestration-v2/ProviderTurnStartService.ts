@@ -58,6 +58,8 @@ import {
 import type * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as TrafficProxy from "../traffic/TrafficProxy.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
 import { canForkBusySourceNatively, isActiveRun } from "./CommandPolicy.ts";
 import { contextBoundaryOrdinal, isScheduledFreshRun } from "./contextBoundary.ts";
@@ -419,6 +421,8 @@ export const layer: Layer.Layer<
   | RunExecutionService.RunExecutionServiceV2
   | RuntimePolicy.RuntimePolicyV2
   | TurnItemPositionStore.TurnItemPositionStoreV2
+  | SqlClient.SqlClient
+  | TrafficProxy.TrafficProxy
   | TaskFolders.TaskFolders
   | ThreadWorktreeRestore
 > = Layer.effect(
@@ -442,6 +446,8 @@ export const layer: Layer.Layer<
     const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
     const worktreeRestore = yield* ThreadWorktreeRestore;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const trafficProxy = yield* TrafficProxy.TrafficProxy;
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -2913,6 +2919,35 @@ export const layer: Layer.Layer<
       const deliverySession = carriesPendingContext
         ? makeDeliverySession(session, startWithHandoffs)
         : session;
+      // Until the planner/worker engine assigns threads in M4, a capture-enabled assessment
+      // applies to its project's threads. Thread-linked assessments stay thread-scoped.
+      const trafficCaptureRows = yield* sql<{ readonly id: string }>`
+        SELECT id FROM assessments
+        WHERE traffic_capture_enabled = 1 AND deleted_at IS NULL
+          AND project_id = ${projection.thread.projectId}
+          AND (planner_thread_id = ${threadId} OR control_thread_id = ${threadId}
+            OR (planner_thread_id IS NULL AND control_thread_id IS NULL))
+        ORDER BY created_at DESC LIMIT 1
+      `;
+      const trafficEnvironment =
+        trafficCaptureRows[0] === undefined
+          ? undefined
+          : yield* (
+              trafficProxy
+                .envFor({
+                  assessmentId: trafficCaptureRows[0].id,
+                  threadId,
+                })
+                // Capture is best-effort: a proxy failure must not fail the agent's turn.
+                .pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning("Traffic capture is unavailable for this turn", {
+                      cause,
+                      threadId,
+                    }).pipe(Effect.as(undefined)),
+                  ),
+                )
+            );
       return runExecution.startRootRun({
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,
@@ -2974,6 +3009,7 @@ export const layer: Layer.Layer<
         },
         modelSelection: run.modelSelection,
         runtimePolicy: resolvedRuntimePolicy,
+        ...(trafficEnvironment === undefined ? {} : { trafficEnvironment }),
       });
     });
 

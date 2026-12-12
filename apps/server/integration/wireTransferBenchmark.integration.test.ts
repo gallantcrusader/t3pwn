@@ -143,6 +143,9 @@ import * as LearningService from "../src/learning/LearningService.ts";
 import * as Swarms from "../src/swarms/SwarmService.ts";
 import * as TargetAssets from "../src/assets/TargetAssetService.ts";
 import * as Assessments from "../src/assessments/AssessmentService.ts";
+import * as TrafficEvidence from "../src/traffic/TrafficEvidenceService.ts";
+import * as TrafficProxy from "../src/traffic/TrafficProxy.ts";
+import * as TrafficStore from "../src/traffic/TrafficStore.ts";
 import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
 import * as PeerClientPairing from "../src/peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "../src/peer/PeerLinkRequests.ts";
@@ -1433,6 +1436,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
 
       const layerAllServices = Layer.mergeAll(
+        Layer.mock(TrafficStore.TrafficStore)({}),
+        Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
+        Layer.mock(TrafficProxy.TrafficProxy)({}),
         Layer.mock(LearningService.LearningService)({}),
         Layer.mock(Swarms.SwarmService)({}),
         Layer.mock(TargetAssets.TargetAssetService)({}),

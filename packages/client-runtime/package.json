@@ -280,6 +280,10 @@
       "types": "./src/state/assessments.ts",
       "default": "./src/state/assessments.ts"
     },
+    "./state/traffic": {
+      "types": "./src/state/traffic.ts",
+      "default": "./src/state/traffic.ts"
+    },
     "./state/attachments": {
       "types": "./src/state/attachments.ts",
       "default": "./src/state/attachments.ts"

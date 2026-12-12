@@ -1,7 +1,16 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { FindingEvidence, FindingId, FindingSummary, ThreadId } from "@t3tools/contracts";
+import type {
+  FindingEvidence,
+  FindingId,
+  FindingSummary,
+  FindingTrafficBinding,
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+  TrafficExchangeId,
+} from "@t3tools/contracts";
 import { FINDING_WORKFLOW_TEMPLATE_IDS } from "@t3tools/shared/securityWorkflows";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
@@ -22,9 +31,11 @@ import { securityWorkflowsEnvironment } from "../../state/securityWorkflows";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { openSecurityWorkflowDialog } from "../securityWorkflows/dialogStore";
+import { findingTrafficBind, findingTrafficRemove, trafficList } from "../../state/traffic";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
+import { Input } from "../ui/input";
 
 const runStatusLabels = {
   working: msg({ context: "status of a workflow run" })`Working`,
@@ -94,20 +105,87 @@ export function FindingDetail({
           .openFile(scopeThreadRef(environmentId, draft.threadId), path, line);
     }
   };
-  const evidenceList = (threadId: ThreadId | null, entries: ReadonlyArray<FindingEvidence>) => (
+  const evidenceList = (
+    threadId: ThreadId | null,
+    entries: ReadonlyArray<FindingEvidence>,
+    bindings: ReadonlyArray<FindingTrafficBinding> = [],
+  ) => (
     <div className="grid gap-3">
-      {entries.map((evidence) => (
-        <div key={`${evidence.path}:${evidence.startLine}:${evidence.endLine}:${evidence.snippet}`}>
-          <Button
-            variant="link"
-            size="sm"
-            onClick={() => void openEvidence(threadId, evidence.path, evidence.startLine)}
-          >
-            {evidence.path}:{evidence.startLine}–{evidence.endLine}
-          </Button>
-          <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">{evidence.snippet}</pre>
-        </div>
-      ))}
+      {entries.map((evidence, index) => {
+        const key = `${index}:${evidence.kind}`;
+        switch (evidence.kind) {
+          case "source":
+            return (
+              <div key={key}>
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => void openEvidence(threadId, evidence.path, evidence.startLine)}
+                >
+                  {evidence.path}:{evidence.startLine}–{evidence.endLine}
+                </Button>
+                <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
+                  {evidence.snippet}
+                </pre>
+              </div>
+            );
+          case "command":
+            return (
+              <div key={key} className="grid gap-1">
+                <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
+                  $ {evidence.command}
+                </pre>
+                <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
+                  {evidence.output}
+                </pre>
+                {evidence.note ? (
+                  <p className="text-xs text-muted-foreground">{evidence.note}</p>
+                ) : null}
+              </div>
+            );
+          case "text":
+            return (
+              <div key={key} className="grid gap-1">
+                <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">{evidence.text}</pre>
+                {evidence.note ? (
+                  <p className="text-xs text-muted-foreground">{evidence.note}</p>
+                ) : null}
+              </div>
+            );
+          case "http": {
+            const snapshot = bindings.find(
+              (binding) => binding.snapshotId === evidence.snapshotId,
+            )?.snapshot;
+            return (
+              <div key={key} className="grid gap-1">
+                <p className="font-mono text-xs">
+                  {snapshot === undefined
+                    ? evidence.snapshotId
+                    : `${snapshot.method} ${snapshot.url} · ${snapshot.status}`}
+                </p>
+                {snapshot === undefined ? null : (
+                  <>
+                    <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
+                      {snapshot.reqHead}
+                    </pre>
+                    <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">
+                      {snapshot.respHead}
+                    </pre>
+                    <p className="text-xs text-muted-foreground">
+                      {gt`${snapshot.reqLen} B up / ${snapshot.respLen} B down · captured ${formatRelativeTimeLabel(
+                        snapshot.createdAt,
+                      )}`}
+                    </p>
+                  </>
+                )}
+                {evidence.note ? (
+                  <p className="text-xs text-muted-foreground">{evidence.note}</p>
+                ) : null}
+              </div>
+            );
+          }
+        }
+      })}
     </div>
   );
   const threadLabel = (threadId: ThreadId | null, title: string | null) =>
@@ -211,7 +289,17 @@ export function FindingDetail({
               <h3 className="mt-5 mb-2 text-sm font-semibold">
                 <T>Evidence</T>
               </h3>
-              {evidenceList(finding.threadId, finding.evidence)}
+              {evidenceList(finding.threadId, finding.evidence, finding.trafficBindings)}
+              <TrafficEvidenceSection
+                environmentId={environmentId}
+                projectId={project.id}
+                findingId={id}
+                bindings={finding.trafficBindings}
+                onChanged={() => {
+                  refreshDetail();
+                  onChanged();
+                }}
+              />
               <h3 className="mt-5 mb-2 text-sm font-semibold">
                 <T>Suggested fix</T>
               </h3>
@@ -387,5 +475,173 @@ export function FindingDetail({
         </DialogPanel>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+/**
+ * Binds captured exchanges to a finding. The exchange is frozen into an immutable snapshot, so
+ * deleting traffic later keeps the evidence and its `.http`-style heads intact.
+ */
+function TrafficEvidenceSection({
+  environmentId,
+  projectId,
+  findingId,
+  bindings,
+  onChanged,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly findingId: FindingId;
+  readonly bindings: ReadonlyArray<FindingTrafficBinding>;
+  readonly onChanged: () => void;
+}) {
+  const gt = useGT();
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [chosen, setChosen] = useState<TrafficExchangeId | null>(null);
+  const [pending, setPending] = useState(false);
+  const listAtom = trafficList({
+    environmentId,
+    input: { query: query.trim().length > 0 ? query.trim() : undefined, limit: 50 },
+  });
+  const list = AsyncResult.getOrElse(useAtomValue(listAtom), () => null);
+  const bind = useAtomCommand(findingTrafficBind);
+  const remove = useAtomCommand(findingTrafficRemove);
+  const canBind = useAtomValue(findingTrafficBind.permissionAtom(environmentId));
+  const canRemove = useAtomValue(findingTrafficRemove.permissionAtom(environmentId));
+
+  const bindChosen = async () => {
+    if (chosen === null) return;
+    setPending(true);
+    const outcome = await bind({
+      environmentId,
+      input: {
+        projectId,
+        id: findingId,
+        exchangeId: chosen,
+        role: "supporting",
+      },
+    });
+    setPending(false);
+    if (outcome._tag === "Success") {
+      setChosen(null);
+      setChooserOpen(false);
+      onChanged();
+    }
+  };
+  const removeBinding = async (bindingId: string) => {
+    setPending(true);
+    const outcome = await remove({
+      environmentId,
+      input: { projectId, id: findingId, bindingId },
+    });
+    setPending(false);
+    if (outcome._tag === "Success") onChanged();
+  };
+
+  return (
+    <section className="mt-5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">
+          <T>Captured traffic</T>
+        </h3>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!canBind || pending}
+          onClick={() => setChooserOpen((open) => !open)}
+        >
+          {chooserOpen ? gt`Close chooser` : gt`Bind traffic`}
+        </Button>
+      </div>
+      {bindings.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          <T>No captured request or response is bound to this finding.</T>
+        </p>
+      ) : (
+        <ul className="grid gap-2">
+          {bindings.map((binding) => (
+            <li key={binding.id} className="rounded-md border p-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs">
+                  {binding.snapshot.method} {binding.snapshot.url} · {binding.snapshot.status}
+                </span>
+                <span className="text-xs text-muted-foreground">{binding.role}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!canRemove || pending}
+                  onClick={() => void removeBinding(binding.id)}
+                >
+                  <T>Remove</T>
+                </Button>
+                <a
+                  className="text-xs underline text-muted-foreground"
+                  download={`${binding.snapshot.id}.http`}
+                  href={`data:message/http;charset=utf-8,${encodeURIComponent(
+                    `${binding.snapshot.reqHead}${binding.snapshot.reqBodyPreview}\n\n${binding.snapshot.respHead}${binding.snapshot.respBodyPreview}`,
+                  )}`}
+                >
+                  <T>Download .http</T>
+                </a>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {gt`${binding.snapshot.reqLen} B up / ${binding.snapshot.respLen} B down · captured ${formatRelativeTimeLabel(
+                  binding.snapshot.createdAt,
+                )}`}
+              </p>
+              <pre className="mt-1 max-h-40 overflow-auto rounded bg-muted/40 p-2 text-xs">
+                {binding.snapshot.reqHead}
+              </pre>
+            </li>
+          ))}
+        </ul>
+      )}
+      {chooserOpen ? (
+        <div className="mt-3 grid gap-2 rounded-md border p-2">
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={gt`Search captured traffic`}
+          />
+          {list === null ? (
+            <p className="text-xs text-muted-foreground">
+              <T>Loading traffic…</T>
+            </p>
+          ) : list.exchanges.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              <T>No captured traffic matches.</T>
+            </p>
+          ) : (
+            <ul className="grid max-h-64 gap-1 overflow-auto">
+              {list.exchanges.map((exchange) => (
+                <li key={exchange.id}>
+                  <button
+                    type="button"
+                    className={`w-full rounded px-2 py-1 text-left text-xs ${
+                      chosen === exchange.id ? "bg-secondary" : "hover:bg-muted/40"
+                    }`}
+                    onClick={() => setChosen(exchange.id)}
+                  >
+                    <span className="font-mono">{exchange.method}</span> {exchange.url}{" "}
+                    <span className="text-muted-foreground">· {exchange.status}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            disabled={chosen === null || pending}
+            onClick={() => void bindChosen()}
+          >
+            <T>Bind selected exchange</T>
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }

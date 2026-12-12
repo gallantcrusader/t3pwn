@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { IsoDateTime, NonNegativeInt, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -44,6 +45,7 @@ export const Assessment = Schema.Struct({
   status: AssessmentStatus,
   paused: Schema.Boolean,
   coverageEnabled: Schema.Boolean,
+  trafficCaptureEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   plannerRound: NonNegativeInt,
   workerSlots: NonNegativeInt,
   createdAt: IsoDateTime,
@@ -59,6 +61,12 @@ export const AssessmentCreateInput = Schema.Struct({
   workerSlots: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }))),
 });
 export type AssessmentCreateInput = typeof AssessmentCreateInput.Type;
+
+export const AssessmentTrafficCaptureInput = Schema.Struct({
+  id: AssessmentId,
+  enabled: Schema.Boolean,
+});
+export type AssessmentTrafficCaptureInput = typeof AssessmentTrafficCaptureInput.Type;
 
 export const AssessmentListInput = Schema.Struct({
   projectId: ProjectId,

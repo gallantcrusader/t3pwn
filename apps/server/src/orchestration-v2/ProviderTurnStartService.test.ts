@@ -78,6 +78,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderTurnStart from "./ProviderTurnStartService.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
+import * as TrafficProxy from "../traffic/TrafficProxy.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
@@ -187,6 +188,15 @@ function startWithMissingWorktree(
         Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({}),
         Layer.mock(EventSink.EventSinkV2)({ writeIfRunCurrent }),
         IdAllocator.layer,
+        SqlitePersistence.layerMemory,
+        Layer.mock(TrafficProxy.TrafficProxy)({
+          envFor: () => Effect.succeed({}),
+          ensureStarted: Effect.die("unused"),
+          status: Effect.die("unused"),
+          stop: Effect.void,
+          setUpstreamProxy: () => Effect.void,
+          clearPassthrough: () => Effect.void,
+        }),
         Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({}),
         FileSystem.layerNoop({
           exists: () => Effect.succeed(worktreeExists),
@@ -1452,6 +1462,15 @@ function makeLocalCommandHarness(input: {
             }),
         }),
         IdAllocator.layer,
+        SqlitePersistence.layerMemory,
+        Layer.mock(TrafficProxy.TrafficProxy)({
+          envFor: () => Effect.succeed({}),
+          ensureStarted: Effect.die("unused"),
+          status: Effect.die("unused"),
+          stop: Effect.void,
+          setUpstreamProxy: () => Effect.void,
+          clearPassthrough: () => Effect.void,
+        }),
         Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({}),
         Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
           runForThread: input.runSetup ?? (() => Effect.succeed({ status: "no-script" })),

@@ -47,6 +47,7 @@ import * as ProjectionStore from "../ProjectionStore.ts";
 import * as ProjectStore from "../ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import * as ProviderAuthService from "../../provider/ProviderAuthService.ts";
+import * as TrafficProxy from "../../traffic/TrafficProxy.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderContinuationService from "../ProviderContinuationService.ts";
 import * as ProviderEventIngestor from "../ProviderEventIngestor.ts";
@@ -105,6 +106,8 @@ export function makeReplayServerConfig(
     const environmentThemesDir = path.join(stateDir, "themes");
     const worktreesDir = path.join(baseDir, "worktrees");
     const providerStatusCacheDir = path.join(baseDir, "caches");
+    const trafficDir = path.join(stateDir, "traffic");
+    const trafficCaDir = path.join(trafficDir, "ca");
 
     for (const directory of [
       stateDir,
@@ -115,6 +118,9 @@ export function makeReplayServerConfig(
       environmentThemesDir,
       worktreesDir,
       providerStatusCacheDir,
+      trafficDir,
+      path.join(trafficDir, "blobs"),
+      trafficCaDir,
     ]) {
       yield* fs.makeDirectory(directory, { recursive: true });
     }
@@ -169,6 +175,13 @@ export function makeReplayServerConfig(
       environmentIdPath: path.join(stateDir, "environment-id"),
       serverRuntimeStatePath: path.join(stateDir, "server-runtime.json"),
       secretsDir: path.join(stateDir, "secrets"),
+      trafficDir,
+      trafficDbPath: path.join(trafficDir, "traffic.sqlite"),
+      trafficBlobsDir: path.join(trafficDir, "blobs"),
+      trafficCaDir,
+      trafficCaCertPath: path.join(trafficCaDir, "ca.pem"),
+      trafficCaKeyPath: path.join(trafficCaDir, "ca-key.pem"),
+      trafficCaBundlePath: path.join(trafficCaDir, "ca-bundle.pem"),
     };
   });
 }
@@ -491,6 +504,7 @@ export function layerWithRegistry<Error>(
         layerEventSinkProvided,
         IdAllocator.layer,
         layerStores,
+        layerDatabase,
         layerProviderSessionManagerProvided,
         Layer.mock(ProviderAuthService.ProviderAuthService)({
           tryHandlePromptCommand: () => Effect.succeed(false),
@@ -499,6 +513,14 @@ export function layerWithRegistry<Error>(
         layerRuntime,
         layerServerConfig,
         layerServerSettings,
+        Layer.mock(TrafficProxy.TrafficProxy)({
+          envFor: () => Effect.succeed({}),
+          ensureStarted: Effect.die("unused"),
+          status: Effect.die("unused"),
+          stop: Effect.void,
+          setUpstreamProxy: () => Effect.void,
+          clearPassthrough: () => Effect.void,
+        }),
         Layer.mock(ThreadWorktreeRestore)({
           markSetupPending: () => Effect.void,
           pendingSetup: () => Effect.undefined,

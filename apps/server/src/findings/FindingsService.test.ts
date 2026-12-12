@@ -20,6 +20,7 @@ import { findingTag, renderFindingInput } from "@t3tools/shared/securityWorkflow
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as TrafficEvidence from "../traffic/TrafficEvidenceService.ts";
 import * as Findings from "./FindingsService.ts";
 
 const projectId = ProjectId.make("project");
@@ -29,10 +30,22 @@ const input: FindingCreateInput = {
   severity: "high",
   title: "Unsafe path",
   description: "User input escapes the workspace.",
-  evidence: [{ path: "src/files.ts", startLine: 10, endLine: 12, snippet: "readFile(input)" }],
+  evidence: [
+    {
+      kind: "source" as const,
+      path: "src/files.ts",
+      startLine: 10,
+      endLine: 12,
+      snippet: "readFile(input)",
+    },
+  ],
   suggestedFix: "Resolve and check containment.",
 };
 const database = NodeSqliteClient.layer({ filename: ":memory:" });
+const evidence = Layer.mock(TrafficEvidence.TrafficEvidenceService)({
+  listForFinding: () => Effect.succeed([]),
+  bindRefs: () => Effect.void,
+});
 const serviceWith = (
   git: Layer.Layer<GitVcsDriver.GitVcsDriver>,
   workflows: Layer.Layer<SecurityWorkflows.SecurityWorkflowService>,
@@ -40,6 +53,7 @@ const serviceWith = (
   Findings.layer.pipe(
     Layer.provideMerge(database),
     Layer.provide(NodeCrypto.layer),
+    Layer.provide(evidence),
     Layer.provide(git),
     Layer.provide(workflows),
   );
@@ -143,7 +157,9 @@ describe("FindingsService", () => {
         expect(page.findings[0]).not.toHaveProperty("description");
         expect((yield* findings.list({ projectId, cursor: 2, limit: 2 })).findings).toEqual([low]);
         expect((yield* findings.list({ projectId: otherProject })).findings).toEqual([]);
-        expect((yield* findings.get({ projectId, id: high.id })).evidence).toEqual(input.evidence);
+        expect((yield* findings.get({ projectId, id: high.id })).evidence).toEqual([
+          { kind: "source", ...input.evidence[0] },
+        ]);
         for (const status of [
           "confirmed",
           "fixed",
@@ -253,7 +269,15 @@ describe("FindingsService", () => {
           severity: "critical",
           threadId,
           turnId,
-          evidence: [{ path: "src/open.ts", startLine: 4, endLine: 4, snippet: "open(input)" }],
+          evidence: [
+            {
+              kind: "source" as const,
+              path: "src/open.ts",
+              startLine: 4,
+              endLine: 4,
+              snippet: "open(input)",
+            },
+          ],
         });
         const low = yield* report({ ...input, severity: "low" });
         const nested = yield* report({ ...input, severity: "info" });
@@ -283,7 +307,15 @@ describe("FindingsService", () => {
           threadTitle: "Title of thread",
           severity: "critical",
           createdAt: critical.createdAt,
-          evidence: [{ path: "src/open.ts", startLine: 4, endLine: 4, snippet: "open(input)" }],
+          evidence: [
+            {
+              kind: "source" as const,
+              path: "src/open.ts",
+              startLine: 4,
+              endLine: 4,
+              snippet: "open(input)",
+            },
+          ],
         });
         expect(detail.duplicates[1]).toMatchObject({ threadId: null, threadTitle: null });
         expect(yield* findings.get({ projectId, id: critical.id })).toMatchObject({

@@ -133,6 +133,8 @@ import * as AssetsHandlers from "./toolkits/assets/handlers.ts";
 import { AssetsToolkit } from "./toolkits/assets/tools.ts";
 import * as AssessmentsHandlers from "./toolkits/assessments/handlers.ts";
 import { AssessmentsToolkit } from "./toolkits/assessments/tools.ts";
+import * as TrafficHandlers from "./toolkits/traffic/handlers.ts";
+import { TrafficToolkit } from "./toolkits/traffic/tools.ts";
 import * as SwarmHandlers from "./toolkits/swarm/handlers.ts";
 import { SwarmToolkit } from "./toolkits/swarm/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
@@ -1693,6 +1695,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(FindingsToolkit, FindingsHandlers.layer),
   toolkitRegistration(AssetsToolkit, AssetsHandlers.layer),
   toolkitRegistration(AssessmentsToolkit, AssessmentsHandlers.layer),
+  toolkitRegistration(TrafficToolkit, TrafficHandlers.layer),
   toolkitRegistration(SwarmToolkit, SwarmHandlers.layer),
   toolkitRegistration(LearningToolkit, LearningHandlers.layer),
   toolkitRegistration(ScopeToolkit, ScopeHandlers.layer).pipe(Layer.provide(ScopeService.layer)),

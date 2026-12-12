@@ -45,6 +45,10 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
       label: "environment-command:assessments:control",
       tag: WS_METHODS.assessmentsControl,
     }),
+    trafficCapture: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:traffic-capture",
+      tag: WS_METHODS.assessmentsTrafficCapture,
+    }),
     targetsAdd: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:assessments:targets-add",
       tag: WS_METHODS.assessmentTargetsAdd,

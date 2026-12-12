@@ -685,6 +685,7 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly message: ProviderAdapter.ProviderAdapterV2TurnMessage;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+  readonly trafficEnvironment?: NodeJS.ProcessEnv;
 }
 
 type RunBaselineInput = Pick<
@@ -2317,6 +2318,9 @@ export const layer: Layer.Layer<
           message: input.message,
           modelSelection: input.modelSelection,
           runtimePolicy: input.runtimePolicy,
+          ...(input.trafficEnvironment === undefined
+            ? {}
+            : { trafficEnvironment: input.trafficEnvironment }),
           ...(appContext.length === 0 ? {} : { appContext }),
         };
         // Check after the context read: ingestion can settle the run while

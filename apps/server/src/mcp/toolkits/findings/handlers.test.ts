@@ -18,6 +18,7 @@ import * as Findings from "../../../findings/FindingsService.ts";
 import { runMigrations } from "../../../persistence/Migrations.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as SecurityWorkflows from "../../../securityWorkflows/SecurityWorkflowService.ts";
+import * as TrafficEvidence from "../../../traffic/TrafficEvidenceService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -29,7 +30,15 @@ const report = {
   severity: "high" as const,
   title: "Unsafe path",
   description: "Escapes the root.",
-  evidence: [{ path: "src/files.ts", startLine: 2, endLine: 3, snippet: "readFile(path)" }],
+  evidence: [
+    {
+      kind: "source" as const,
+      path: "src/files.ts",
+      startLine: 2,
+      endLine: 3,
+      snippet: "readFile(path)",
+    },
+  ],
   suggestedFix: "Validate the path.",
 };
 
@@ -213,6 +222,12 @@ it.effect(
         Findings.layer.pipe(
           Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
           Layer.provide(NodeCrypto.layer),
+          Layer.provide(
+            Layer.mock(TrafficEvidence.TrafficEvidenceService)({
+              listForFinding: () => Effect.succeed([]),
+              bindRefs: () => Effect.void,
+            }),
+          ),
           Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
           Layer.provide(Layer.mock(SecurityWorkflows.SecurityWorkflowService)({})),
         ),

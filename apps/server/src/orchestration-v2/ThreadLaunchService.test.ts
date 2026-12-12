@@ -6,6 +6,7 @@ import {
   securityWorkflowTag,
 } from "@t3tools/shared/securityWorkflows";
 import * as Findings from "../findings/FindingsService.ts";
+import * as TrafficEvidence from "../traffic/TrafficEvidenceService.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
@@ -174,6 +175,12 @@ interface HarnessOptions {
 const layerFindingWorkflows = (harness: ReturnType<typeof makeHarness>) =>
   Findings.layer.pipe(
     Layer.provide(SecurityWorkflows.layer),
+    Layer.provide(
+      Layer.mock(TrafficEvidence.TrafficEvidenceService)({
+        listForFinding: () => Effect.succeed([]),
+        bindRefs: () => Effect.void,
+      }),
+    ),
     Layer.provide(
       Layer.mock(GitVcsDriver.GitVcsDriver)({
         execute: (input) =>
@@ -493,7 +500,13 @@ it.effect(
         title: "Missing ownership check",
         description: "Any signed-in user can read another tenant's document.",
         evidence: [
-          { path: "src/documents.ts", startLine: 12, endLine: 14, snippet: "return db.get(id)" },
+          {
+            kind: "source",
+            path: "src/documents.ts",
+            startLine: 12,
+            endLine: 14,
+            snippet: "return db.get(id)",
+          },
         ],
         suggestedFix: "Compare the document owner with the session user.",
       });

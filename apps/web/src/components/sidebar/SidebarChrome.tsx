@@ -4,6 +4,7 @@ import {
   BoxesIcon,
   ChartNoAxesColumnIcon,
   ClipboardListIcon,
+  NetworkIcon,
   SettingsIcon,
   ShieldAlertIcon,
   UsersIcon,
@@ -333,6 +334,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/assessments" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<NetworkIcon />}
+            label={gt({ context: "sidebar link to the captured traffic page" })`Traffic`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/traffic" });
             }}
           />
           <SidebarUtilityItem

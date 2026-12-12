@@ -57,6 +57,14 @@ export interface ServerDerivedPaths {
   readonly environmentIdPath: string;
   readonly serverRuntimeStatePath: string;
   readonly secretsDir: string;
+  /** Captured HTTP(S) traffic lives beside the main database, in its own SQLite file. */
+  readonly trafficDir: string;
+  readonly trafficDbPath: string;
+  readonly trafficBlobsDir: string;
+  readonly trafficCaDir: string;
+  readonly trafficCaCertPath: string;
+  readonly trafficCaKeyPath: string;
+  readonly trafficCaBundlePath: string;
 }
 
 export interface DeriveServerPathsOptions {
@@ -159,6 +167,8 @@ export const deriveServerPaths = Effect.fn(function* (
   const logsDir = join(stateDir, "logs");
   const providerLogsDir = join(logsDir, "provider");
   const providerStatusCacheDir = join(baseDir, "caches");
+  const trafficDir = join(stateDir, "traffic");
+  const trafficCaDir = join(trafficDir, "ca");
   return {
     stateDir,
     dbPath,
@@ -180,6 +190,13 @@ export const deriveServerPaths = Effect.fn(function* (
     environmentIdPath: join(stateDir, "environment-id"),
     serverRuntimeStatePath: join(stateDir, "server-runtime.json"),
     secretsDir: join(stateDir, "secrets"),
+    trafficDir,
+    trafficDbPath: join(trafficDir, "traffic.sqlite"),
+    trafficBlobsDir: join(trafficDir, "blobs"),
+    trafficCaDir,
+    trafficCaCertPath: join(trafficCaDir, "ca.pem"),
+    trafficCaKeyPath: join(trafficCaDir, "ca-key.pem"),
+    trafficCaBundlePath: join(trafficCaDir, "ca-bundle.pem"),
   };
 });
 
@@ -205,6 +222,9 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
       fs.makeDirectory(derivedPaths.providerStatusCacheDir, { recursive: true }),
       fs.makeDirectory(path.dirname(derivedPaths.anonymousIdPath), { recursive: true }),
       fs.makeDirectory(path.dirname(derivedPaths.serverRuntimeStatePath), { recursive: true }),
+      fs.makeDirectory(derivedPaths.trafficDir, { recursive: true }),
+      fs.makeDirectory(derivedPaths.trafficBlobsDir, { recursive: true }),
+      fs.makeDirectory(derivedPaths.trafficCaDir, { recursive: true }),
     ],
     { concurrency: "unbounded" },
   );

@@ -27,6 +27,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import type * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as TrafficEvidence from "../traffic/TrafficEvidenceService.ts";
 
 export class FindingsService extends Context.Service<
   FindingsService,
@@ -114,6 +115,7 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const workflows = yield* SecurityWorkflows.SecurityWorkflowService;
+  const trafficEvidence = yield* TrafficEvidence.TrafficEvidenceService;
   const summaryColumns = sql`id, project_id AS "projectId", thread_id AS "threadId", turn_id AS "turnId",
     severity, title, status, created_at AS "createdAt", merged_into AS "mergedInto",
     COALESCE((SELECT json_group_array(asset_id) FROM finding_assets
@@ -233,10 +235,15 @@ const make = Effect.gen(function* () {
     const assetRows = yield* sql<{ readonly assetId: string }>`
       SELECT asset_id AS "assetId" FROM finding_assets WHERE finding_id = ${input.id}
       ORDER BY asset_id`;
+    const trafficBindings = yield* trafficEvidence.listForFinding({
+      projectId: input.projectId,
+      id: input.id,
+    });
     return yield* decodeFinding({
       ...finding,
       assetIds: assetRows.map((row) => row.assetId),
       workflowRuns,
+      trafficBindings,
     });
   }, Effect.mapError(storageError));
 
@@ -283,6 +290,9 @@ const make = Effect.gen(function* () {
       for (const assetId of assetIds) {
         yield* sql`INSERT INTO finding_assets (finding_id, asset_id)
           VALUES (${id}, ${assetId}) ON CONFLICT DO NOTHING`;
+      }
+      if (input.trafficRefs !== undefined && input.trafficRefs.length > 0) {
+        yield* trafficEvidence.bindRefs(input.projectId, id, input.trafficRefs);
       }
       return yield* readSummary({ projectId: input.projectId, id });
     },

@@ -197,6 +197,9 @@ import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts"
 import * as Findings from "./findings/FindingsService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
+import * as TrafficStore from "./traffic/TrafficStore.ts";
+import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
+import * as TrafficProxy from "./traffic/TrafficProxy.ts";
 import * as Swarms from "./swarms/SwarmService.ts";
 import * as SecurityWorkflows from "./securityWorkflows/SecurityWorkflowService.ts";
 import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
@@ -912,6 +915,9 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(TargetAssets.layer),
   Layer.provideMerge(Assessments.layer),
+  Layer.provideMerge(TrafficStore.layer),
+  Layer.provideMerge(TrafficEvidence.layer),
+  Layer.provideMerge(TrafficProxy.layer),
   Layer.provideMerge(layerUsage),
   Layer.provideMerge(layerBackground),
   // The same layer the event sink uses; memoized, subscriptions and batch ranking share it.
@@ -1001,6 +1007,9 @@ const layerMakeRoutesBase = Layer.mergeAll(
   Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
   Layer.provide(TargetAssets.layer),
   Layer.provide(Assessments.layer),
+  Layer.provide(TrafficStore.layer),
+  Layer.provide(TrafficEvidence.layer),
+  Layer.provide(TrafficProxy.layer),
   // One instance, so a post an agent makes over /mcp reaches the forums clients watch.
   Layer.provide(
     Swarms.layer.pipe(Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry)),
@@ -1395,7 +1404,7 @@ const layerMakeServer = Layer.unwrap(
       HeapSnapshot.layer,
     );
 
-    return layerServerApplication.pipe(
+    const layerServerApplicationWithPlatform = layerServerApplication.pipe(
       Layer.provide(CloudLink.layer.pipe(Layer.provideMerge(ConnectReachability.layer))),
       Layer.provideMerge(layerRuntimeServices),
       // One gateway for the sessions that route through it and the /mcp/up route that serves them.
@@ -1419,14 +1428,22 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(AgentScopeLive.layer),
       Layer.provideMerge(layerPlatformServices),
       Layer.provideMerge(FeatureFlags.layer),
+    );
+    return layerServerApplicationWithPlatform.pipe(
+      Layer.provideMerge(layerPersistence),
+      Layer.provideMerge(TrafficStore.layer),
+      Layer.provideMerge(TrafficEvidence.layer),
+      Layer.provideMerge(TrafficProxy.layer),
       Layer.provide(Layer.succeed(HostProcess.InvokedAs, invokedAs)),
     );
   }),
 ).pipe(Layer.provide(ProcessRunner.layer));
 
-export const runServer = Layer.launch(
+// The layer graph is fully provided at this point. The cast keeps TypeScript's deep instantiation
+// from degrading the requirements and error channels to `unknown` in CLI command types.
+export const runServer: Effect.Effect<void, never, never> = Layer.launch(
   // For the layers above whose spawner requirement is not met by one of them.
   layerMakeServer.pipe(
     Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
   ),
-);
+) as unknown as Effect.Effect<void, never, never>;

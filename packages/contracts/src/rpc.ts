@@ -154,7 +154,26 @@ import {
   AssessmentOverview,
   AssessmentTarget,
   AssessmentTargetAddInput,
+  AssessmentTrafficCaptureInput,
 } from "./assessment.ts";
+import {
+  TrafficBodyInput,
+  TrafficBodyResult,
+  TrafficCompactResult,
+  TrafficDeleteHostInput,
+  TrafficDeleteResult,
+  TrafficError,
+  TrafficExchangeDetail,
+  TrafficEvidenceSnapshot,
+  TrafficHostsResult,
+  TrafficKey,
+  TrafficListInput,
+  TrafficListResult,
+  TrafficProxyStatus,
+  TrafficSnapshotBodyInput,
+  TrafficSnapshotInput,
+  TrafficStats,
+} from "./traffic.ts";
 import {
   TargetAsset,
   TargetAssetCounts,
@@ -175,6 +194,9 @@ import {
   FindingMergeInput,
   FindingStartWorkflowInput,
   FindingSummary,
+  FindingTrafficBindInput,
+  FindingTrafficBinding,
+  FindingTrafficRemoveInput,
   FindingUpdateStatusInput,
 } from "./finding.ts";
 import {
@@ -798,6 +820,7 @@ export const WS_METHODS = {
   assessmentsControl: "assessments.control",
   assessmentsOverview: "assessments.overview",
   assessmentsCoverage: "assessments.coverage",
+  assessmentsTrafficCapture: "assessments.trafficCapture",
   assessmentTargetsAdd: "assessments.targetsAdd",
   assessmentTargetsList: "assessments.targetsList",
   assessmentGoalsAdd: "assessments.goalsAdd",
@@ -819,6 +842,21 @@ export const WS_METHODS = {
   findingsMerge: "findings.merge",
   findingsUnmerge: "findings.unmerge",
   findingsStartWorkflow: "findings.startWorkflow",
+  findingsTrafficList: "findings.traffic.list",
+  findingsTrafficBind: "findings.traffic.bind",
+  findingsTrafficRemove: "findings.traffic.remove",
+  findingsTrafficBody: "findings.traffic.body",
+  trafficList: "traffic.list",
+  trafficGet: "traffic.get",
+  trafficBody: "traffic.body",
+  trafficHosts: "traffic.hosts",
+  trafficStats: "traffic.stats",
+  trafficDeleteHost: "traffic.deleteHost",
+  trafficDeleteAll: "traffic.deleteAll",
+  trafficCompact: "traffic.compact",
+  trafficProxyStatus: "traffic.proxyStatus",
+  trafficSnapshot: "traffic.snapshot",
+  trafficSnapshotBody: "traffic.snapshotBody",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -2813,6 +2851,92 @@ const WsAssessmentsCoverageRpc = Rpc.make(WS_METHODS.assessmentsCoverage, {
   success: AssessmentCoverage,
   error: assessmentRpcError,
 });
+const WsAssessmentsTrafficCaptureRpc = Rpc.make(WS_METHODS.assessmentsTrafficCapture, {
+  payload: AssessmentTrafficCaptureInput,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const trafficRpcError = Schema.Union([TrafficError, EnvironmentAuthorizationError]);
+const findingsTrafficRpcError = Schema.Union([
+  FindingError,
+  TrafficError,
+  EnvironmentAuthorizationError,
+]);
+const WsTrafficListRpc = Rpc.make(WS_METHODS.trafficList, {
+  payload: TrafficListInput,
+  success: TrafficListResult,
+  error: trafficRpcError,
+});
+const WsTrafficGetRpc = Rpc.make(WS_METHODS.trafficGet, {
+  payload: TrafficKey,
+  success: TrafficExchangeDetail,
+  error: trafficRpcError,
+});
+const WsTrafficBodyRpc = Rpc.make(WS_METHODS.trafficBody, {
+  payload: TrafficBodyInput,
+  success: TrafficBodyResult,
+  error: trafficRpcError,
+});
+const WsTrafficHostsRpc = Rpc.make(WS_METHODS.trafficHosts, {
+  payload: Schema.Struct({}),
+  success: TrafficHostsResult,
+  error: trafficRpcError,
+});
+const WsTrafficStatsRpc = Rpc.make(WS_METHODS.trafficStats, {
+  payload: Schema.Struct({}),
+  success: TrafficStats,
+  error: trafficRpcError,
+});
+const WsTrafficDeleteHostRpc = Rpc.make(WS_METHODS.trafficDeleteHost, {
+  payload: TrafficDeleteHostInput,
+  success: TrafficDeleteResult,
+  error: trafficRpcError,
+});
+const WsTrafficDeleteAllRpc = Rpc.make(WS_METHODS.trafficDeleteAll, {
+  payload: Schema.Struct({}),
+  success: TrafficDeleteResult,
+  error: trafficRpcError,
+});
+const WsTrafficCompactRpc = Rpc.make(WS_METHODS.trafficCompact, {
+  payload: Schema.Struct({}),
+  success: TrafficCompactResult,
+  error: trafficRpcError,
+});
+const WsTrafficProxyStatusRpc = Rpc.make(WS_METHODS.trafficProxyStatus, {
+  payload: Schema.Struct({}),
+  success: TrafficProxyStatus,
+  error: trafficRpcError,
+});
+const WsTrafficSnapshotRpc = Rpc.make(WS_METHODS.trafficSnapshot, {
+  payload: TrafficSnapshotInput,
+  success: TrafficEvidenceSnapshot,
+  error: trafficRpcError,
+});
+const WsTrafficSnapshotBodyRpc = Rpc.make(WS_METHODS.trafficSnapshotBody, {
+  payload: TrafficSnapshotBodyInput,
+  success: TrafficBodyResult,
+  error: trafficRpcError,
+});
+const WsFindingsTrafficListRpc = Rpc.make(WS_METHODS.findingsTrafficList, {
+  payload: FindingKey,
+  success: Schema.Array(FindingTrafficBinding),
+  error: findingsTrafficRpcError,
+});
+const WsFindingsTrafficBindRpc = Rpc.make(WS_METHODS.findingsTrafficBind, {
+  payload: FindingTrafficBindInput,
+  success: FindingTrafficBinding,
+  error: findingsTrafficRpcError,
+});
+const WsFindingsTrafficRemoveRpc = Rpc.make(WS_METHODS.findingsTrafficRemove, {
+  payload: FindingTrafficRemoveInput,
+  success: Schema.Void,
+  error: findingsTrafficRpcError,
+});
+const WsFindingsTrafficBodyRpc = Rpc.make(WS_METHODS.findingsTrafficBody, {
+  payload: TrafficSnapshotBodyInput,
+  success: TrafficBodyResult,
+  error: findingsTrafficRpcError,
+});
 const WsAssessmentTargetsAddRpc = Rpc.make(WS_METHODS.assessmentTargetsAdd, {
   payload: AssessmentTargetAddInput,
   success: Schema.Array(AssessmentTarget),
@@ -3132,6 +3256,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssessmentsControlRpc,
   WsAssessmentsOverviewRpc,
   WsAssessmentsCoverageRpc,
+  WsAssessmentsTrafficCaptureRpc,
   WsAssessmentTargetsAddRpc,
   WsAssessmentTargetsListRpc,
   WsAssessmentGoalsAddRpc,
@@ -3142,6 +3267,21 @@ export const WsRpcGroup = RpcGroup.make(
   WsFindingsGetRpc,
   WsFindingsUpdateStatusRpc,
   WsFindingsDeleteRpc,
+  WsFindingsTrafficListRpc,
+  WsFindingsTrafficBindRpc,
+  WsFindingsTrafficRemoveRpc,
+  WsFindingsTrafficBodyRpc,
+  WsTrafficListRpc,
+  WsTrafficGetRpc,
+  WsTrafficBodyRpc,
+  WsTrafficHostsRpc,
+  WsTrafficStatsRpc,
+  WsTrafficDeleteHostRpc,
+  WsTrafficDeleteAllRpc,
+  WsTrafficCompactRpc,
+  WsTrafficProxyStatusRpc,
+  WsTrafficSnapshotRpc,
+  WsTrafficSnapshotBodyRpc,
   Rpc.make(WS_METHODS.swarmsList, {
     payload: SwarmListInput,
     success: SwarmListResult,
