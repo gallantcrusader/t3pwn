@@ -53,6 +53,7 @@ import { PullRequestReviewGuideService } from "../pullRequest/PullRequestReviewG
 import * as Findings from "../findings/FindingsService.ts";
 import * as TargetAssets from "../assets/TargetAssetService.ts";
 import * as Assessments from "../assessments/AssessmentService.ts";
+import * as AssessmentGraph from "../assessments/AssessmentGraphService.ts";
 import * as TrafficEvidence from "../traffic/TrafficEvidenceService.ts";
 import * as TrafficStore from "../traffic/TrafficStore.ts";
 import * as Swarms from "../swarms/SwarmService.ts";
@@ -76,6 +77,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(Findings.FindingsService)({}),
   Layer.mock(TargetAssets.TargetAssetService)({}),
   Layer.mock(Assessments.AssessmentService)({}),
+  Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
   Layer.mock(TrafficStore.TrafficStore)({}),
   Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
   Layer.mock(Swarms.SwarmService)({}),

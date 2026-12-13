@@ -211,7 +211,7 @@ const make = Effect.gen(function* () {
     const params = status === null ? [] : [status];
     const totalRows = yield* withStorageErrors(
       sql.unsafe<{ readonly total: number }>(
-        `SELECT COUNT(*) AS total FROM assessments WHERE ${where}`,
+        `SELECT COUNT(*) AS total FROM assessments WHERE ${where} AND project_id = ?`,
         [...params, input.projectId] as ReadonlyArray<unknown>,
       ),
     );
@@ -372,25 +372,44 @@ const make = Effect.gen(function* () {
     const runningIntents = yield* summaries(id, "intent", "running");
     const recentFacts = yield* summaries(id, "fact", "confirmed");
     const findings = yield* summaries(id, "finding");
+    const hintRows = yield* withStorageErrors(
+      sql<NodeRow>`SELECT id, kind, state, payload_json, priority FROM assessment_nodes
+        WHERE assessment_id = ${id} AND kind = 'hint' AND state = 'active'
+        ORDER BY created_at DESC, id LIMIT 20`,
+    );
+    const doneRows = yield* withStorageErrors(
+      sql<NodeRow>`SELECT id, kind, state, payload_json, priority FROM assessment_nodes
+        WHERE assessment_id = ${id} AND kind = 'intent' AND state IN ('done', 'blocked', 'cancelled')
+        ORDER BY updated_at DESC, id LIMIT 12`,
+    );
     const countRows = yield* withStorageErrors(
-      sql<{ readonly facts: number; readonly findings: number; readonly open_intents: number }>`
+      sql<{
+        readonly facts: number;
+        readonly findings: number;
+        readonly done_intents: number;
+        readonly open_intents: number;
+      }>`
         SELECT
           COALESCE(SUM(CASE WHEN kind = 'fact' AND state = 'confirmed' THEN 1 ELSE 0 END), 0) AS facts,
           COALESCE(SUM(CASE WHEN kind = 'finding' THEN 1 ELSE 0 END), 0) AS findings,
+          COALESCE(SUM(CASE WHEN kind = 'intent' AND state = 'done' THEN 1 ELSE 0 END), 0) AS done_intents,
           COALESCE(SUM(CASE WHEN kind = 'intent' AND state = 'open' THEN 1 ELSE 0 END), 0) AS open_intents
         FROM assessment_nodes WHERE assessment_id = ${id}`,
     );
-    const counts = countRows[0] ?? { facts: 0, findings: 0, open_intents: 0 };
+    const counts = countRows[0] ?? { facts: 0, findings: 0, done_intents: 0, open_intents: 0 };
     return yield* decodeOverview({
       assessment,
       goals,
+      hints: hintRows.map(summarizeNode),
       openIntents,
       runningIntents,
+      recentDoneIntents: doneRows.map(summarizeNode),
       recentFacts,
       findings,
       counts: {
         facts: counts.facts ?? 0,
         findings: counts.findings ?? 0,
+        doneIntents: counts.done_intents ?? 0,
         openIntents: counts.open_intents ?? 0,
       },
     }).pipe(Effect.mapError(storageError));

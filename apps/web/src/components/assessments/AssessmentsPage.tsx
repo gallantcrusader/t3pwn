@@ -17,6 +17,7 @@ import {
   assessmentsTrafficCapture,
 } from "../../state/assessments";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { AssessmentExplorationPanel } from "./AssessmentExplorationPanel";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -174,6 +175,7 @@ function AssessmentsList({
         )}
         {selected !== null ? (
           <AssessmentOverviewPanel
+            project={project}
             environmentId={project.environmentId}
             assessmentId={selected}
             onChanged={refresh}
@@ -185,10 +187,12 @@ function AssessmentsList({
 }
 
 function AssessmentOverviewPanel({
+  project,
   environmentId,
   assessmentId,
   onChanged,
 }: {
+  readonly project: EnvironmentProject;
   readonly environmentId: EnvironmentProject["environmentId"];
   readonly assessmentId: string;
   readonly onChanged: () => void;
@@ -272,6 +276,15 @@ function AssessmentOverviewPanel({
       <p className="mt-3 text-sm">
         {gt`Coverage: ${{ covered: coverage?.counts.covered ?? 0 }} of ${{ total: coverage?.counts.targets ?? 0 }} targets`}
       </p>
+      {coverage === null || coverage.entries.length === 0 ? null : (
+        <ul className="mt-2 grid gap-1 text-xs">
+          {coverage.entries.map((entry) => (
+            <li key={entry.id}>
+              {gt`${entry.covered ? "covered" : "uncovered"} ${entry.kind} ${entry.value} (${entry.factCount} facts, ${entry.findingCount} findings)`}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <Select
           value={targetKind}
@@ -343,6 +356,7 @@ function AssessmentOverviewPanel({
           ))}
         </ul>
       ) : null}
+      <AssessmentExplorationPanel project={project} overview={data} onChanged={onChanged} />
     </section>
   );
 }

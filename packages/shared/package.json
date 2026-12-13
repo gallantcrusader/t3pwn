@@ -432,6 +432,10 @@
       "types": "./src/AgentScope.ts",
       "import": "./src/AgentScope.ts"
     },
+    "./assessmentTags": {
+      "types": "./src/assessmentTags.ts",
+      "import": "./src/assessmentTags.ts"
+    },
     "./managedPolicyFile": {
       "types": "./src/managedPolicyFile.ts",
       "import": "./src/managedPolicyFile.ts"

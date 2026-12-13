@@ -1,0 +1,396 @@
+import {
+  AssessmentDispatchInput,
+  AssessmentDispatchResult,
+  AssessmentError,
+  AssessmentPlanInput,
+  AssessmentPlanResult,
+  CommandId,
+  MessageId,
+  type RunId,
+  TargetAssetId,
+  ThreadId,
+  type Assessment,
+  type AssessmentNodeSummary,
+  type OrchestrationV2Run,
+} from "@t3tools/contracts";
+import {
+  assessmentPlannerTag,
+  assessmentTag,
+  assessmentWorkerTag,
+} from "@t3tools/shared/assessmentTags";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import { AssessmentGraphService } from "./AssessmentGraphService.ts";
+import { buildPlannerPrompt, buildWorkerPrompt } from "./AssessmentPromptService.ts";
+import { AssessmentService } from "./AssessmentService.ts";
+
+export class AssessmentPlanningService extends Context.Service<
+  AssessmentPlanningService,
+  {
+    /** Runs one planner round synchronously: sends the round's prompt and waits, bounded, for it to end. */
+    readonly planNextRound: (
+      input: AssessmentPlanInput,
+    ) => Effect.Effect<AssessmentPlanResult, AssessmentError>;
+    /** Claims one open intent and launches a worker thread for it. */
+    readonly dispatchIntent: (
+      input: AssessmentDispatchInput,
+    ) => Effect.Effect<AssessmentDispatchResult, AssessmentError>;
+  }
+>()("t3/assessments/AssessmentPlanningService") {}
+
+const PLANNER_ROUND_TIMEOUT_MS = 10 * 60_000;
+
+const PLANNABLE: ReadonlySet<Assessment["status"]> = new Set([
+  "created",
+  "queued",
+  "running",
+  "settling",
+]);
+
+const isAssessmentError = Schema.is(AssessmentError);
+const storageError = (cause: unknown) =>
+  isAssessmentError(cause) ? cause : new AssessmentError({ reason: "storage", cause });
+const withStorageErrors = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<A, AssessmentError, R> => Effect.mapError(effect, storageError);
+
+const errorText = (cause: unknown): string =>
+  cause instanceof Error ? cause.message : String(cause);
+
+const requireActive = (assessment: Assessment) => {
+  if (assessment.paused || assessment.status === "paused") {
+    return Effect.fail(new AssessmentError({ reason: "conflict", target: "assessment is paused" }));
+  }
+  if (!PLANNABLE.has(assessment.status)) {
+    return Effect.fail(
+      new AssessmentError({ reason: "invalid", target: `assessment is ${assessment.status}` }),
+    );
+  }
+  return Effect.void;
+};
+
+const latestRun = (runs: ReadonlyArray<OrchestrationV2Run>): OrchestrationV2Run | undefined =>
+  runs.reduce<OrchestrationV2Run | undefined>(
+    (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
+    undefined,
+  );
+
+const parsePayload = (text: string): Record<string, unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+
+const summarizeIntentRow = (row: {
+  readonly id: string;
+  readonly state: string;
+  readonly payload_json: string;
+  readonly priority: number;
+}): AssessmentNodeSummary => {
+  const payload = parsePayload(row.payload_json);
+  const assetIds = Array.isArray(payload.assetIds)
+    ? payload.assetIds.filter((id): id is string => typeof id === "string")
+    : [];
+  return {
+    id: row.id,
+    kind: "intent",
+    state: row.state,
+    summary: typeof payload.summary === "string" ? payload.summary : "",
+    priority: row.priority,
+    assetIds: assetIds.map((id) => TargetAssetId.make(id)),
+  };
+};
+
+const make = Effect.gen(function* () {
+  const assessments = yield* AssessmentService;
+  const graph = yield* AssessmentGraphService;
+  const launcher = yield* ThreadLaunch.ThreadLaunchService;
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const sql = yield* SqlClient.SqlClient;
+  const random = yield* SecureRandom.SecureRandom;
+
+  const uuid = random.uuidV4().pipe(withStorageErrors);
+
+  const planNextRound = Effect.fn("AssessmentPlanningService.planNextRound")(function* (
+    input: AssessmentPlanInput,
+  ) {
+    const assessment = yield* assessments.get(input.assessmentId);
+    yield* requireActive(assessment);
+    const id = assessment.id;
+    const round = assessment.plannerRound + 1;
+    const [overview, targets, constraints, todos] = yield* Effect.all([
+      assessments.overview(id),
+      assessments.listTargets(id),
+      graph.listConstraints(id),
+      graph.todos(id),
+    ]);
+    const prompt = buildPlannerPrompt({ overview, targets, constraints, todos, round });
+
+    // Claiming the round first means two concurrent calls cannot both start a planner thread.
+    const claimed = yield* withStorageErrors(sql<{
+      readonly planner_thread_id: string | null;
+    }>`UPDATE assessments SET planner_round = ${round}
+      WHERE id = ${id} AND planner_round = ${assessment.plannerRound} AND deleted_at IS NULL
+      RETURNING planner_thread_id`);
+    if (claimed[0] === undefined) {
+      return yield* new AssessmentError({
+        reason: "conflict",
+        target: `planner round ${round} already started`,
+      });
+    }
+    const existingThreadId = claimed[0].planner_thread_id;
+    const key = yield* uuid;
+    const commandId = CommandId.make(`assessment-planner:${key}`);
+    const threadId = ThreadId.make(existingThreadId ?? key);
+    const modes = {
+      runtimeMode: input.runtimeMode ?? "full-access",
+      interactionMode: input.interactionMode ?? "default",
+    } as const;
+
+    const launchFailed = (cause: unknown) =>
+      new AssessmentError({ reason: "launch-failed", target: "planner thread", cause });
+    const start: Effect.Effect<RunId | null, AssessmentError> =
+      existingThreadId === null
+        ? launcher
+            .launch({
+              commandId,
+              threadId,
+              projectId: assessment.projectId,
+              title: `Assessment planner · ${assessment.title}`,
+              titleRenamed: true,
+              tags: [assessmentTag(id), assessmentPlannerTag(id)],
+              modelSelection: input.modelSelection,
+              ...modes,
+              workspaceStrategy: { type: "root" },
+              createdBy: "user",
+              creationSource: "web",
+              initialMessage: { text: prompt, attachments: [] },
+            })
+            .pipe(
+              Effect.map((result) => latestRun(result.projection.runs)?.id ?? null),
+              Effect.mapError(launchFailed),
+            )
+        : threads
+            .sendToThread({
+              projectId: assessment.projectId,
+              commandId,
+              threadId,
+              messageId: MessageId.make(`assessment-planner:${key}`),
+              text: prompt,
+              attachments: [],
+              modelSelection: input.modelSelection,
+              mode: "auto",
+              freshContext: true,
+              createdBy: "user",
+              creationSource: "web",
+            })
+            .pipe(
+              Effect.map((result) => result.run.id),
+              Effect.mapError(launchFailed),
+            );
+    const started = yield* start.pipe(
+      Effect.tapError((error) =>
+        Effect.gen(function* () {
+          yield* withStorageErrors(sql`UPDATE assessments SET planner_round = ${assessment.plannerRound}
+            WHERE id = ${id} AND planner_round = ${round}`);
+          yield* graph.recordActivity({
+            assessmentId: id,
+            type: "round_failed",
+            threadId,
+            worker: "planner",
+            detail: { round, error: errorText(error.cause) },
+          });
+        }),
+      ),
+    );
+
+    const now = DateTime.formatIso(yield* DateTime.now);
+    yield* withStorageErrors(sql`UPDATE assessments
+      SET planner_thread_id = COALESCE(planner_thread_id, ${threadId}),
+        status = CASE WHEN status = 'created' THEN 'running' ELSE status END,
+        updated_at = ${now}
+      WHERE id = ${id}`);
+    yield* graph.recordActivity({
+      assessmentId: id,
+      type: "round_started",
+      threadId,
+      ...(started === null ? {} : { runId: started }),
+      worker: "planner",
+      detail: {
+        round,
+        newThread: existingThreadId === null,
+        openIntents: overview.counts.openIntents,
+        targets: targets.length,
+        promptChars: prompt.length,
+      },
+    });
+
+    const waited = yield* threads
+      .waitForThread({
+        projectId: assessment.projectId,
+        threadId,
+        ...(started === null ? {} : { runId: started }),
+        timeoutMs: PLANNER_ROUND_TIMEOUT_MS,
+      })
+      .pipe(
+        Effect.map((result) => ({
+          runId: result.run?.id ?? started,
+          status: result.run?.status ?? null,
+          timedOut: result.timedOut,
+          error: null as string | null,
+        })),
+        Effect.catch((cause) =>
+          Effect.succeed({
+            runId: started,
+            status: null,
+            timedOut: false,
+            error: errorText(cause),
+          }),
+        ),
+      );
+    const completed = !waited.timedOut && waited.status === "completed";
+    yield* graph.recordActivity({
+      assessmentId: id,
+      type: "round_finished",
+      threadId,
+      ...(waited.runId === null ? {} : { runId: waited.runId }),
+      worker: "planner",
+      detail: {
+        round,
+        completed,
+        timedOut: waited.timedOut,
+        runStatus: waited.status,
+        ...(waited.error === null ? {} : { error: waited.error }),
+      },
+    });
+    return { assessmentId: id, round, threadId, runId: waited.runId, completed };
+  });
+
+  const dispatchIntent = Effect.fn("AssessmentPlanningService.dispatchIntent")(function* (
+    input: AssessmentDispatchInput,
+  ) {
+    const assessment = yield* assessments.get(input.assessmentId);
+    yield* requireActive(assessment);
+    const id = assessment.id;
+    const rows = yield* withStorageErrors(sql<{
+      readonly id: string;
+      readonly kind: string;
+      readonly state: string;
+      readonly payload_json: string;
+      readonly priority: number;
+    }>`SELECT id, kind, state, payload_json, priority FROM assessment_nodes
+      WHERE id = ${input.intentId} AND assessment_id = ${id}`);
+    const row = rows[0];
+    if (row === undefined || row.kind !== "intent") {
+      return yield* new AssessmentError({ reason: "not-found", target: input.intentId });
+    }
+    if (row.state !== "open") {
+      return yield* new AssessmentError({
+        reason: "conflict",
+        target: `intent ${input.intentId} is ${row.state}`,
+      });
+    }
+    const [overview, targets, constraints] = yield* Effect.all([
+      assessments.overview(id),
+      assessments.listTargets(id),
+      graph.listConstraints(id),
+    ]);
+    const intent = summarizeIntentRow(row);
+    const prompt = buildWorkerPrompt({
+      assessment,
+      intent,
+      targets,
+      hints: overview.hints,
+      constraints,
+    });
+    const key = yield* uuid;
+    const threadId = ThreadId.make(key);
+
+    // Claim before launch: a fast worker may report completion before launch returns.
+    const claimed = yield* graph.controlIntent({
+      assessmentId: id,
+      intentId: intent.id,
+      action: "claim",
+      threadId,
+    });
+    const runId = yield* launcher
+      .launch({
+        commandId: CommandId.make(`assessment-worker:${key}`),
+        threadId,
+        projectId: assessment.projectId,
+        title: `Assessment worker · ${intent.summary.slice(0, 80) || intent.id}`,
+        titleRenamed: true,
+        tags: [assessmentTag(id), assessmentWorkerTag(id)],
+        modelSelection: input.modelSelection,
+        runtimeMode: input.runtimeMode ?? "full-access",
+        interactionMode: input.interactionMode ?? "default",
+        workspaceStrategy: { type: "root" },
+        createdBy: "user",
+        creationSource: "web",
+        initialMessage: { text: prompt, attachments: [] },
+      })
+      .pipe(
+        Effect.map((result) => latestRun(result.projection.runs)?.id ?? null),
+        Effect.catch((cause) =>
+          Effect.gen(function* () {
+            const now = DateTime.formatIso(yield* DateTime.now);
+            yield* withStorageErrors(sql`UPDATE assessment_nodes
+              SET state = 'open', thread_id = NULL, run_id = NULL, updated_at = ${now}
+              WHERE id = ${intent.id} AND state = 'running' AND thread_id = ${threadId}`);
+            yield* graph.recordActivity({
+              assessmentId: id,
+              type: "intent_dispatch_failed",
+              nodeId: intent.id,
+              intentId: intent.id,
+              threadId,
+              worker: "worker",
+              detail: { error: errorText(cause) },
+            });
+            return yield* new AssessmentError({
+              reason: "launch-failed",
+              target: "worker thread",
+              cause,
+            });
+          }),
+        ),
+      );
+    if (runId !== null) {
+      yield* withStorageErrors(sql`UPDATE assessment_nodes SET run_id = ${runId}
+        WHERE id = ${intent.id} AND thread_id = ${threadId}`);
+    }
+    yield* graph.recordActivity({
+      assessmentId: id,
+      type: "intent_dispatched",
+      nodeId: intent.id,
+      intentId: intent.id,
+      threadId,
+      ...(runId === null ? {} : { runId }),
+      worker: "worker",
+      detail: { summary: intent.summary, model: input.modelSelection.model },
+    });
+    return { assessmentId: id, intent: claimed.intent, threadId, runId };
+  });
+
+  return AssessmentPlanningService.of({ planNextRound, dispatchIntent });
+});
+
+export const layer: Layer.Layer<
+  AssessmentPlanningService,
+  never,
+  | AssessmentService
+  | AssessmentGraphService
+  | ThreadLaunch.ThreadLaunchService
+  | ThreadManagement.ThreadManagementService
+  | SqlClient.SqlClient
+  | SecureRandom.SecureRandom
+> = Layer.effect(AssessmentPlanningService, make);

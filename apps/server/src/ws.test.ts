@@ -131,6 +131,8 @@ import * as DeviceService from "./device/DeviceService.ts";
 import * as LearningService from "./learning/LearningService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
+import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
+import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
 import * as TrafficProxy from "./traffic/TrafficProxy.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
@@ -1617,6 +1619,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(LearningService.LearningService)({}),
   Layer.mock(TargetAssets.TargetAssetService)({}),
   Layer.mock(Assessments.AssessmentService)({}),
+  Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
+  Layer.mock(AssessmentPlanning.AssessmentPlanningService)({}),
   Layer.mock(TrafficStore.TrafficStore)({}),
   Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
   Layer.mock(TrafficProxy.TrafficProxy)({}),

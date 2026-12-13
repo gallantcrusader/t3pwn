@@ -2,6 +2,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { IsoDateTime, NonNegativeInt, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ModelSelection } from "./modelSelection.ts";
+import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
 import { TargetAssetId } from "./targetAsset.ts";
 
 export const AssessmentId = TrimmedNonEmptyString.pipe(Schema.brand("AssessmentId"));
@@ -146,16 +148,23 @@ export const AssessmentNode = Schema.Struct({
 });
 export type AssessmentNode = typeof AssessmentNode.Type;
 
+const emptySummaries = Effect.succeed([] as ReadonlyArray<AssessmentNodeSummary>);
+
 export const AssessmentOverview = Schema.Struct({
   assessment: Assessment,
   goals: Schema.Array(AssessmentNodeSummary),
+  hints: Schema.Array(AssessmentNodeSummary).pipe(Schema.withDecodingDefault(emptySummaries)),
   openIntents: Schema.Array(AssessmentNodeSummary),
   runningIntents: Schema.Array(AssessmentNodeSummary),
+  recentDoneIntents: Schema.Array(AssessmentNodeSummary).pipe(
+    Schema.withDecodingDefault(emptySummaries),
+  ),
   recentFacts: Schema.Array(AssessmentNodeSummary),
   findings: Schema.Array(AssessmentNodeSummary),
   counts: Schema.Struct({
     facts: NonNegativeInt,
     findings: NonNegativeInt,
+    doneIntents: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
     openIntents: NonNegativeInt,
   }),
 });
@@ -196,7 +205,14 @@ export const AssessmentGoalInput = Schema.Struct({
 export type AssessmentGoalInput = typeof AssessmentGoalInput.Type;
 
 export class AssessmentError extends Schema.TaggedError<AssessmentError>()("AssessmentError", {
-  reason: Schema.Literals(["not-found", "invalid", "out-of-scope", "storage"]),
+  reason: Schema.Literals([
+    "not-found",
+    "invalid",
+    "out-of-scope",
+    "conflict",
+    "storage",
+    "launch-failed",
+  ]),
   target: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {
@@ -208,8 +224,12 @@ export class AssessmentError extends Schema.TaggedError<AssessmentError>()("Asse
         return "The assessment is not valid.";
       case "out-of-scope":
         return `The target ${this.target ?? ""} is outside the engagement scope.`;
+      case "conflict":
+        return `The assessment changed before this action could apply${this.target === undefined ? "" : `: ${this.target}`}.`;
       case "storage":
         return "The assessment could not be saved or loaded.";
+      case "launch-failed":
+        return `The assessment could not start its ${this.target ?? "thread"}.`;
     }
   }
 }
@@ -246,3 +266,197 @@ export const AssessmentGateDecision = Schema.Struct({
   matchedTargetId: Schema.NullOr(Schema.String),
 });
 export type AssessmentGateDecision = typeof AssessmentGateDecision.Type;
+
+const nodeId = TrimmedNonEmptyString.check(Schema.isMaxLength(200));
+const assetIdList = Schema.Array(TargetAssetId).check(Schema.isMaxLength(64));
+
+export const AssessmentHintInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  hints: Schema.Array(
+    Schema.Struct({
+      text: TrimmedNonEmptyString.check(Schema.isMaxLength(4_000)),
+      assetIds: Schema.optional(assetIdList),
+    }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+});
+export type AssessmentHintInput = typeof AssessmentHintInput.Type;
+
+export const AssessmentIntentAction = Schema.Literals(["claim", "complete", "block", "cancel"]);
+export type AssessmentIntentAction = typeof AssessmentIntentAction.Type;
+
+export const AssessmentIntentControlInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  intentId: nodeId,
+  action: AssessmentIntentAction,
+  summary: Schema.optional(Schema.String.check(Schema.isMaxLength(4_000))),
+  reason: Schema.optional(Schema.String.check(Schema.isMaxLength(2_000))),
+  threadId: Schema.optional(TrimmedNonEmptyString),
+  runId: Schema.optional(TrimmedNonEmptyString),
+});
+export type AssessmentIntentControlInput = typeof AssessmentIntentControlInput.Type;
+
+export const AssessmentIntentControlResult = Schema.Struct({
+  intent: AssessmentNodeSummary,
+  activityId: NonNegativeInt,
+});
+export type AssessmentIntentControlResult = typeof AssessmentIntentControlResult.Type;
+
+export const AssessmentActivityEntry = Schema.Struct({
+  id: NonNegativeInt,
+  assessmentId: AssessmentId,
+  type: TrimmedNonEmptyString,
+  nodeId: Schema.NullOr(Schema.String),
+  intentId: Schema.NullOr(Schema.String),
+  threadId: Schema.NullOr(Schema.String),
+  runId: Schema.NullOr(Schema.String),
+  worker: Schema.String,
+  detail: Schema.NullOr(Schema.Unknown),
+  createdAt: IsoDateTime,
+});
+export type AssessmentActivityEntry = typeof AssessmentActivityEntry.Type;
+
+export const AssessmentActivityRecordInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  type: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  nodeId: Schema.optional(Schema.String),
+  intentId: Schema.optional(Schema.String),
+  threadId: Schema.optional(Schema.String),
+  runId: Schema.optional(Schema.String),
+  worker: Schema.optional(Schema.String.check(Schema.isMaxLength(200))),
+  detail: Schema.optional(Schema.Unknown),
+});
+export type AssessmentActivityRecordInput = typeof AssessmentActivityRecordInput.Type;
+
+export const AssessmentActivityListInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  /** Exclusive upper bound on activity id; pass the previous page's `nextCursor`. */
+  cursor: Schema.optional(NonNegativeInt),
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+});
+export type AssessmentActivityListInput = typeof AssessmentActivityListInput.Type;
+
+export const AssessmentActivityListResult = Schema.Struct({
+  entries: Schema.Array(AssessmentActivityEntry),
+  nextCursor: Schema.NullOr(NonNegativeInt),
+});
+export type AssessmentActivityListResult = typeof AssessmentActivityListResult.Type;
+
+export const AssessmentGraphInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  nodeLimit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000 }))),
+  edgeLimit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2_000 }))),
+  anchorLimit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2_000 }))),
+});
+export type AssessmentGraphInput = typeof AssessmentGraphInput.Type;
+
+export const AssessmentGraphNode = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  kind: AssessmentNodeKind,
+  state: AssessmentNodeState,
+  summary: Schema.String,
+  priority: NonNegativeInt,
+  createdAt: IsoDateTime,
+});
+export type AssessmentGraphNode = typeof AssessmentGraphNode.Type;
+
+export const AssessmentEdgeRel = Schema.Literals([
+  "spawns",
+  "derived_from",
+  "yields",
+  "proves",
+  "covers",
+]);
+export type AssessmentEdgeRel = typeof AssessmentEdgeRel.Type;
+
+export const AssessmentGraphEdge = Schema.Struct({
+  srcId: TrimmedNonEmptyString,
+  rel: AssessmentEdgeRel,
+  dstId: TrimmedNonEmptyString,
+});
+export type AssessmentGraphEdge = typeof AssessmentGraphEdge.Type;
+
+export const AssessmentGraphAnchor = Schema.Struct({
+  nodeId: TrimmedNonEmptyString,
+  assetId: TargetAssetId,
+});
+export type AssessmentGraphAnchor = typeof AssessmentGraphAnchor.Type;
+
+export const AssessmentGraph = Schema.Struct({
+  assessmentId: AssessmentId,
+  nodes: Schema.Array(AssessmentGraphNode),
+  edges: Schema.Array(AssessmentGraphEdge),
+  anchors: Schema.Array(AssessmentGraphAnchor),
+  counts: Schema.Struct({
+    nodes: NonNegativeInt,
+    edges: NonNegativeInt,
+    anchors: NonNegativeInt,
+  }),
+});
+export type AssessmentGraph = typeof AssessmentGraph.Type;
+
+export const AssessmentTodoStatus = Schema.Literals(["pending", "in_progress", "completed"]);
+export type AssessmentTodoStatus = typeof AssessmentTodoStatus.Type;
+
+export const AssessmentTodo = Schema.Struct({
+  position: NonNegativeInt,
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(2_000)),
+  status: AssessmentTodoStatus,
+});
+export type AssessmentTodo = typeof AssessmentTodo.Type;
+
+export const AssessmentTodosInput = Schema.Struct({ assessmentId: AssessmentId });
+export type AssessmentTodosInput = typeof AssessmentTodosInput.Type;
+
+export const AssessmentTodosUpdateInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  todos: Schema.Array(
+    Schema.Struct({
+      text: TrimmedNonEmptyString.check(Schema.isMaxLength(2_000)),
+      status: AssessmentTodoStatus,
+    }),
+  ).check(Schema.isMaxLength(100)),
+});
+export type AssessmentTodosUpdateInput = typeof AssessmentTodosUpdateInput.Type;
+
+export const AssessmentConstraint = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  assessmentId: AssessmentId,
+  type: Schema.Literals(["allow", "deny"]),
+  text: Schema.String,
+  createdAt: IsoDateTime,
+});
+export type AssessmentConstraint = typeof AssessmentConstraint.Type;
+
+export const AssessmentPlanInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  modelSelection: ModelSelection,
+  runtimeMode: Schema.optional(RuntimeMode),
+  interactionMode: Schema.optional(ProviderInteractionMode),
+});
+export type AssessmentPlanInput = typeof AssessmentPlanInput.Type;
+
+export const AssessmentPlanResult = Schema.Struct({
+  assessmentId: AssessmentId,
+  round: NonNegativeInt,
+  threadId: TrimmedNonEmptyString,
+  runId: Schema.NullOr(Schema.String),
+  completed: Schema.Boolean,
+});
+export type AssessmentPlanResult = typeof AssessmentPlanResult.Type;
+
+export const AssessmentDispatchInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  intentId: TrimmedNonEmptyString,
+  modelSelection: ModelSelection,
+  runtimeMode: Schema.optional(RuntimeMode),
+  interactionMode: Schema.optional(ProviderInteractionMode),
+});
+export type AssessmentDispatchInput = typeof AssessmentDispatchInput.Type;
+
+export const AssessmentDispatchResult = Schema.Struct({
+  assessmentId: AssessmentId,
+  intent: AssessmentNodeSummary,
+  threadId: TrimmedNonEmptyString,
+  runId: Schema.NullOr(Schema.String),
+});
+export type AssessmentDispatchResult = typeof AssessmentDispatchResult.Type;

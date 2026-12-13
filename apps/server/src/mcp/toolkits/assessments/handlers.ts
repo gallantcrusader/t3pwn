@@ -1,5 +1,6 @@
 import { AssessmentId, OrchestratorMcpFailure, type ProjectId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
 import * as Assessments from "../../../assessments/AssessmentService.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { readCaller, resolveProjectId } from "../../threadAccess.ts";
@@ -84,6 +85,30 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
     Effect.gen(function* () {
       const { service } = yield* ownedTarget(input.assessmentId);
       return yield* service.recordFact(input);
+    }),
+  ),
+  assessment_hint_add: McpToolAccess.writes((input) =>
+    Effect.gen(function* () {
+      yield* ownedTarget(input.assessmentId);
+      return yield* (yield* AssessmentGraph.AssessmentGraphService).addHints(input);
+    }),
+  ),
+  assessment_intent_control: McpToolAccess.writes((input) =>
+    Effect.gen(function* () {
+      yield* ownedTarget(input.assessmentId);
+      return yield* (yield* AssessmentGraph.AssessmentGraphService).controlIntent(input);
+    }),
+  ),
+  assessment_todos_update: McpToolAccess.writes((input) =>
+    Effect.gen(function* () {
+      yield* ownedTarget(input.assessmentId);
+      return yield* (yield* AssessmentGraph.AssessmentGraphService).updateTodos(input);
+    }),
+  ),
+  assessment_activity_list: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      yield* ownedTarget(input.assessmentId);
+      return yield* (yield* AssessmentGraph.AssessmentGraphService).activity(input);
     }),
   ),
   control_assessment: McpToolAccess.writes((input) =>

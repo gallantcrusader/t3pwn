@@ -170,6 +170,8 @@ import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
+import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
+import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as Swarms from "./swarms/SwarmService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -2086,6 +2088,8 @@ export const layerWsRpc = (
       const findings = yield* Findings.FindingsService;
       const targetAssets = yield* TargetAssets.TargetAssetService;
       const assessments = yield* Assessments.AssessmentService;
+      const assessmentGraph = yield* AssessmentGraph.AssessmentGraphService;
+      const assessmentPlanning = yield* AssessmentPlanning.AssessmentPlanningService;
       const trafficStore = yield* TrafficStore.TrafficStore;
       const trafficEvidence = yield* TrafficEvidence.TrafficEvidenceService;
       const trafficProxy = yield* TrafficProxy.TrafficProxy;
@@ -3220,6 +3224,16 @@ export const layerWsRpc = (
         [WS_METHODS.assessmentsOverview]: (input) => assessments.overview(input.id),
         [WS_METHODS.assessmentsCoverage]: (input) => assessments.coverage(input.id),
         [WS_METHODS.assessmentsTrafficCapture]: (input) => assessments.setTrafficCapture(input),
+        [WS_METHODS.assessmentsGraph]: (input) => assessmentGraph.graph(input),
+        [WS_METHODS.assessmentsActivity]: (input) => assessmentGraph.activity(input),
+        [WS_METHODS.assessmentsHintsAdd]: (input) => assessmentGraph.addHints(input),
+        [WS_METHODS.assessmentsIntentsControl]: (input) => assessmentGraph.controlIntent(input),
+        [WS_METHODS.assessmentsTodosGet]: (input) => assessmentGraph.todos(input.assessmentId),
+        [WS_METHODS.assessmentsTodosUpdate]: (input) => assessmentGraph.updateTodos(input),
+        [WS_METHODS.assessmentsConstraintsList]: (input) =>
+          assessmentGraph.listConstraints(input.id),
+        [WS_METHODS.assessmentsPlanNextRound]: (input) => assessmentPlanning.planNextRound(input),
+        [WS_METHODS.assessmentsDispatchIntent]: (input) => assessmentPlanning.dispatchIntent(input),
         [WS_METHODS.trafficList]: (input) => trafficStore.list(input),
         [WS_METHODS.trafficGet]: (input) => trafficStore.get(input),
         [WS_METHODS.trafficBody]: (input) => trafficStore.body(input),

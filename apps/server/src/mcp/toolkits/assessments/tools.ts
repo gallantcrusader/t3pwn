@@ -1,5 +1,12 @@
 import {
   Assessment,
+  AssessmentActivityListInput,
+  AssessmentActivityListResult,
+  AssessmentHintInput,
+  AssessmentIntentControlInput,
+  AssessmentIntentControlResult,
+  AssessmentTodo,
+  AssessmentTodosUpdateInput,
   AssessmentControlInput,
   AssessmentCoverage,
   AssessmentTarget,
@@ -21,6 +28,7 @@ import {
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { Tool, Toolkit } from "effect/ai";
+import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
 import * as Assessments from "../../../assessments/AssessmentService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -31,6 +39,7 @@ const shared = {
   dependencies: [
     ThreadManagement.ThreadManagementService,
     Assessments.AssessmentService,
+    AssessmentGraph.AssessmentGraphService,
     McpInvocationContext.McpInvocationContext,
   ],
 };
@@ -127,6 +136,41 @@ export const AssessmentsToolkit = Toolkit.make(
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, false),
+  Tool.make("assessment_hint_add", {
+    ...shared,
+    description:
+      "Add hints to an assessment: leads or context for later planning, optionally anchored to assets.",
+    parameters: Schema.Struct(AssessmentHintInput.fields),
+    success: Schema.Array(AssessmentNodeSummary),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_intent_control", {
+    ...shared,
+    description:
+      "Move an intent through its states: claim an open intent, complete or block a running one with a summary or reason, or cancel one.",
+    parameters: Schema.Struct(AssessmentIntentControlInput.fields),
+    success: AssessmentIntentControlResult,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_todos_update", {
+    ...shared,
+    description: "Replace an assessment's planner todo list, in order.",
+    parameters: Schema.Struct(AssessmentTodosUpdateInput.fields),
+    success: Schema.Array(AssessmentTodo),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_activity_list", {
+    ...shared,
+    description:
+      "List an assessment's activity, newest first. Page with the previous result's nextCursor.",
+    parameters: Schema.Struct(AssessmentActivityListInput.fields),
+    success: AssessmentActivityListResult,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, true),
   Tool.make("control_assessment", {
     ...shared,
     description: "Pause, resume or stop an assessment.",

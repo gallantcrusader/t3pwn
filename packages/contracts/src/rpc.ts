@@ -152,9 +152,24 @@ import {
   AssessmentListResult,
   AssessmentNodeSummary,
   AssessmentOverview,
+  AssessmentActivityListInput,
+  AssessmentActivityListResult,
+  AssessmentConstraint,
+  AssessmentDispatchInput,
+  AssessmentDispatchResult,
+  AssessmentGraph,
+  AssessmentGraphInput,
+  AssessmentHintInput,
+  AssessmentIntentControlInput,
+  AssessmentIntentControlResult,
+  AssessmentPlanInput,
+  AssessmentPlanResult,
   AssessmentTarget,
   AssessmentTargetAddInput,
   AssessmentTrafficCaptureInput,
+  AssessmentTodo,
+  AssessmentTodosInput,
+  AssessmentTodosUpdateInput,
 } from "./assessment.ts";
 import {
   TrafficBodyInput,
@@ -821,6 +836,15 @@ export const WS_METHODS = {
   assessmentsOverview: "assessments.overview",
   assessmentsCoverage: "assessments.coverage",
   assessmentsTrafficCapture: "assessments.trafficCapture",
+  assessmentsGraph: "assessments.graph",
+  assessmentsActivity: "assessments.activity",
+  assessmentsHintsAdd: "assessments.hintsAdd",
+  assessmentsIntentsControl: "assessments.intentsControl",
+  assessmentsTodosGet: "assessments.todosGet",
+  assessmentsTodosUpdate: "assessments.todosUpdate",
+  assessmentsConstraintsList: "assessments.constraintsList",
+  assessmentsPlanNextRound: "assessments.planNextRound",
+  assessmentsDispatchIntent: "assessments.dispatchIntent",
   assessmentTargetsAdd: "assessments.targetsAdd",
   assessmentTargetsList: "assessments.targetsList",
   assessmentGoalsAdd: "assessments.goalsAdd",
@@ -2856,6 +2880,51 @@ const WsAssessmentsTrafficCaptureRpc = Rpc.make(WS_METHODS.assessmentsTrafficCap
   success: Assessment,
   error: assessmentRpcError,
 });
+const WsAssessmentsGraphRpc = Rpc.make(WS_METHODS.assessmentsGraph, {
+  payload: AssessmentGraphInput,
+  success: AssessmentGraph,
+  error: assessmentRpcError,
+});
+const WsAssessmentsActivityRpc = Rpc.make(WS_METHODS.assessmentsActivity, {
+  payload: AssessmentActivityListInput,
+  success: AssessmentActivityListResult,
+  error: assessmentRpcError,
+});
+const WsAssessmentsHintsAddRpc = Rpc.make(WS_METHODS.assessmentsHintsAdd, {
+  payload: AssessmentHintInput,
+  success: Schema.Array(AssessmentNodeSummary),
+  error: assessmentRpcError,
+});
+const WsAssessmentsIntentsControlRpc = Rpc.make(WS_METHODS.assessmentsIntentsControl, {
+  payload: AssessmentIntentControlInput,
+  success: AssessmentIntentControlResult,
+  error: assessmentRpcError,
+});
+const WsAssessmentsTodosGetRpc = Rpc.make(WS_METHODS.assessmentsTodosGet, {
+  payload: AssessmentTodosInput,
+  success: Schema.Array(AssessmentTodo),
+  error: assessmentRpcError,
+});
+const WsAssessmentsTodosUpdateRpc = Rpc.make(WS_METHODS.assessmentsTodosUpdate, {
+  payload: AssessmentTodosUpdateInput,
+  success: Schema.Array(AssessmentTodo),
+  error: assessmentRpcError,
+});
+const WsAssessmentsConstraintsListRpc = Rpc.make(WS_METHODS.assessmentsConstraintsList, {
+  payload: AssessmentKey,
+  success: Schema.Array(AssessmentConstraint),
+  error: assessmentRpcError,
+});
+const WsAssessmentsPlanNextRoundRpc = Rpc.make(WS_METHODS.assessmentsPlanNextRound, {
+  payload: AssessmentPlanInput,
+  success: AssessmentPlanResult,
+  error: assessmentRpcError,
+});
+const WsAssessmentsDispatchIntentRpc = Rpc.make(WS_METHODS.assessmentsDispatchIntent, {
+  payload: AssessmentDispatchInput,
+  success: AssessmentDispatchResult,
+  error: assessmentRpcError,
+});
 const trafficRpcError = Schema.Union([TrafficError, EnvironmentAuthorizationError]);
 const findingsTrafficRpcError = Schema.Union([
   FindingError,
@@ -3257,6 +3326,15 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssessmentsOverviewRpc,
   WsAssessmentsCoverageRpc,
   WsAssessmentsTrafficCaptureRpc,
+  WsAssessmentsGraphRpc,
+  WsAssessmentsActivityRpc,
+  WsAssessmentsHintsAddRpc,
+  WsAssessmentsIntentsControlRpc,
+  WsAssessmentsTodosGetRpc,
+  WsAssessmentsTodosUpdateRpc,
+  WsAssessmentsConstraintsListRpc,
+  WsAssessmentsPlanNextRoundRpc,
+  WsAssessmentsDispatchIntentRpc,
   WsAssessmentTargetsAddRpc,
   WsAssessmentTargetsListRpc,
   WsAssessmentGoalsAddRpc,

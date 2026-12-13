@@ -197,6 +197,12 @@ import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts"
 import * as Findings from "./findings/FindingsService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
+import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
+import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
 import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
 import * as TrafficProxy from "./traffic/TrafficProxy.ts";
@@ -912,12 +918,37 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   ),
 );
 
+const layerAssessmentPlanning = Layer.unwrap(
+  Effect.gen(function* () {
+    const assessments = yield* Assessments.AssessmentService;
+    const graph = yield* AssessmentGraph.AssessmentGraphService;
+    const launch = yield* ThreadLaunch.ThreadLaunchService;
+    const management = yield* ThreadManagement.ThreadManagementService;
+    const sql = yield* SqlClient.SqlClient;
+    const random = yield* SecureRandom.SecureRandom;
+    return AssessmentPlanning.layer.pipe(
+      Layer.provide(Layer.succeed(Assessments.AssessmentService, assessments)),
+      Layer.provide(Layer.succeed(AssessmentGraph.AssessmentGraphService, graph)),
+      Layer.provide(Layer.succeed(ThreadLaunch.ThreadLaunchService, launch)),
+      Layer.provide(Layer.succeed(ThreadManagement.ThreadManagementService, management)),
+      Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+      Layer.provide(Layer.succeed(SecureRandom.SecureRandom, random)),
+    );
+  }),
+);
+
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
+  Layer.provideMerge(layerPersistence),
   Layer.provideMerge(TargetAssets.layer),
   Layer.provideMerge(Assessments.layer),
-  Layer.provideMerge(TrafficStore.layer),
-  Layer.provideMerge(TrafficEvidence.layer),
-  Layer.provideMerge(TrafficProxy.layer),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      AssessmentGraph.layer,
+      TrafficStore.layer,
+      TrafficProxy.layer,
+      TrafficEvidence.layer.pipe(Layer.provide(TrafficStore.layer)),
+    ),
+  ),
   Layer.provideMerge(layerUsage),
   Layer.provideMerge(layerBackground),
   // The same layer the event sink uses; memoized, subscriptions and batch ranking share it.
@@ -1007,9 +1038,6 @@ const layerMakeRoutesBase = Layer.mergeAll(
   Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
   Layer.provide(TargetAssets.layer),
   Layer.provide(Assessments.layer),
-  Layer.provide(TrafficStore.layer),
-  Layer.provide(TrafficEvidence.layer),
-  Layer.provide(TrafficProxy.layer),
   // One instance, so a post an agent makes over /mcp reaches the forums clients watch.
   Layer.provide(
     Swarms.layer.pipe(Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry)),
@@ -1071,6 +1099,7 @@ const layerMakeRoutes = layerMakeRoutesBase.pipe(
   Layer.provide(layerCommandReadiness),
   Layer.provide(ServerHttp.layerBrowserApiCors),
   Layer.provide(ServerHttp.layerHttpCompression),
+  Layer.provideMerge(layerAssessmentPlanning),
 );
 
 const layerMakeServer = Layer.unwrap(
@@ -1386,10 +1415,17 @@ const layerMakeServer = Layer.unwrap(
       ).pipe(Effect.asVoid),
     }).pipe(Layer.provideMerge(layerRuntimeDependencies), Layer.provide(layerLauncher));
 
-    const layerRoutes = HttpRouter.serve(layerMakeRoutes.pipe(Layer.provide(layerLauncher)), {
-      disableLogger: !config.logWebSocketEvents,
-      routerConfig: HTTP_ROUTER_CONFIG,
-    }).pipe(
+    const layerRoutes = HttpRouter.serve(
+      layerMakeRoutes.pipe(
+        Layer.provide(layerLauncher),
+        // Route handlers share the already-built runtime services, including assessment planning.
+        Layer.provideMerge(layerRuntimeServices),
+      ),
+      {
+        disableLogger: !config.logWebSocketEvents,
+        routerConfig: HTTP_ROUTER_CONFIG,
+      },
+    ).pipe(
       withUntracedRequests,
       withRootRequestSpans,
       Layer.tap(() => Deferred.succeed(routesReady, undefined).pipe(Effect.orDie)),
@@ -1430,10 +1466,6 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(FeatureFlags.layer),
     );
     return layerServerApplicationWithPlatform.pipe(
-      Layer.provideMerge(layerPersistence),
-      Layer.provideMerge(TrafficStore.layer),
-      Layer.provideMerge(TrafficEvidence.layer),
-      Layer.provideMerge(TrafficProxy.layer),
       Layer.provide(Layer.succeed(HostProcess.InvokedAs, invokedAs)),
     );
   }),

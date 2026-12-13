@@ -37,6 +37,30 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       idleTtlMs: 60_000,
     }),
+    graph: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:graph",
+      tag: WS_METHODS.assessmentsGraph,
+      staleTimeMs: 0,
+      idleTtlMs: 30_000,
+    }),
+    activity: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:activity",
+      tag: WS_METHODS.assessmentsActivity,
+      staleTimeMs: 0,
+      idleTtlMs: 30_000,
+    }),
+    todos: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:todos",
+      tag: WS_METHODS.assessmentsTodosGet,
+      staleTimeMs: 0,
+      idleTtlMs: 30_000,
+    }),
+    constraints: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:constraints",
+      tag: WS_METHODS.assessmentsConstraintsList,
+      staleTimeMs: 0,
+      idleTtlMs: 30_000,
+    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:assessments:create",
       tag: WS_METHODS.assessmentsCreate,
@@ -64,6 +88,26 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
     factsRecord: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:assessments:facts-record",
       tag: WS_METHODS.assessmentFactsRecord,
+    }),
+    hintsAdd: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:hints-add",
+      tag: WS_METHODS.assessmentsHintsAdd,
+    }),
+    intentsControl: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:intents-control",
+      tag: WS_METHODS.assessmentsIntentsControl,
+    }),
+    todosUpdate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:todos-update",
+      tag: WS_METHODS.assessmentsTodosUpdate,
+    }),
+    planNextRound: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:plan-next-round",
+      tag: WS_METHODS.assessmentsPlanNextRound,
+    }),
+    dispatchIntent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:dispatch-intent",
+      tag: WS_METHODS.assessmentsDispatchIntent,
     }),
   };
 }
