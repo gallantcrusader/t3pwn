@@ -44,6 +44,8 @@ import type * as Scope from "effect/Scope";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as ServerSettings from "../serverSettings.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import {
   type CompiledToolPattern,
   compileToolPattern,
@@ -274,6 +276,8 @@ const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 const make = Effect.fn("ToolPolicyService.make")(function* (options?: ToolPolicyEvaluateOptions) {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
+  const judgeTextGeneration = yield* Effect.serviceOption(TextGeneration.TextGeneration);
+  const judgeSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const defaultTimeout = options?.approvalTimeout ?? DEFAULT_APPROVAL_TIMEOUT;
   const changes = yield* PubSub.unbounded<ToolApprovalEntry>();
   // Waiters live only in this process; one registers before its row exists, so a decision can
@@ -556,16 +560,68 @@ const make = Effect.fn("ToolPolicyService.make")(function* (options?: ToolPolicy
         WHERE id = ${input.id}`);
   });
 
-  // A rule miss allows. An optional LLM judge (plan §8.6) would run here on a miss only, behind
-  // its own seam, so this service never depends on provider or text generation services.
+  const JUDGE_TOOLS: ReadonlySet<string> = new Set([
+    "Bash",
+    "PowerShell",
+    "Write",
+    "Edit",
+    "MultiEdit",
+  ]);
+
+  const judge = Effect.fn("ToolPolicyService.judge")(function* (
+    context: ToolPolicyContext,
+    toolName: string,
+    toolInput: unknown,
+  ) {
+    const textGeneration = Option.getOrUndefined(judgeTextGeneration);
+    const settings = Option.getOrUndefined(judgeSettings);
+    if (textGeneration === undefined || settings === undefined || !JUDGE_TOOLS.has(toolName)) {
+      return null;
+    }
+    const current = yield* settings.getSettings;
+    const modelSelection = current.textGenerationModelSelection ?? current.defaultModelSelection;
+    if (modelSelection === null || modelSelection === undefined) return null;
+    const answer = yield* textGeneration
+      .generateThreadTitle({
+        cwd: "/",
+        message: [
+          "Classify this coding-agent tool call for a pentest workspace.",
+          "Reply with exactly one word: ALLOW, ASK, or DENY.",
+          `Tool: ${toolName}`,
+          `Input: ${boundedJson(toolInput)}`,
+        ].join("\n"),
+        instructions:
+          "You judge whether a tool call is safe to run without a human. ALLOW safe, ASK uncertain or destructive, DENY clearly dangerous or outside a pentest workspace.",
+        modelSelection,
+        projectId: context.projectId ?? undefined,
+      })
+      .pipe(
+        Effect.timeout("10 seconds"),
+        Effect.orElseSucceed(() => null),
+      );
+    if (answer === null) return null;
+    const verdict = /^\s*(allow|ask|deny)\b/i.exec(answer.title)?.[1]?.toLowerCase();
+    return verdict === "allow" || verdict === "ask" || verdict === "deny" ? verdict : null;
+  });
+
+  // A rule miss gets a narrow LLM judge for write-capable tools; no rule and no judge still allows.
   const evaluate: ToolPolicyService["Service"]["evaluate"] = Effect.fn(
     "ToolPolicyService.evaluate",
   )(function* (input, evaluateOptions) {
     const context = yield* resolveContext(input);
     const rule = yield* matchIn(context, input.toolName, input.toolInput);
-    const action = rule?.action ?? "allow";
+    let action: ToolPolicyAction = rule?.action ?? "allow";
     const ruleId = rule?.id ?? null;
-    const note = rule?.note ?? "";
+    let note = rule?.note ?? "";
+    if (rule === null) {
+      const judged = yield* judge(context, input.toolName, input.toolInput).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+      if (judged !== null) {
+        action = judged;
+        note = "LLM judge fallback.";
+      }
+    }
     const audit = (
       effectiveAction: ToolPolicyEffectiveAction,
       status: ToolAuditStatus,
