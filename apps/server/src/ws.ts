@@ -172,6 +172,7 @@ import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
+import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as Swarms from "./swarms/SwarmService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -1235,11 +1236,17 @@ type TrafficWsRpc = Extract<
 >;
 const isTrafficWsRpc = (rpc: ServerWsRpc): rpc is TrafficWsRpc =>
   rpc._tag.startsWith("traffic.") || rpc._tag.startsWith("findings.traffic.");
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc> =>
-  !isSplitWsRpc(rpc) && !isTrafficWsRpc(rpc);
+type AssessmentWsRpc = Extract<ServerWsRpc, { readonly _tag: `assessments.${string}` }>;
+const isAssessmentWsRpc = (rpc: ServerWsRpc): rpc is AssessmentWsRpc =>
+  rpc._tag.startsWith("assessments.");
+const isOtherWsRpc = (
+  rpc: ServerWsRpc,
+): rpc is Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc | AssessmentWsRpc> =>
+  !isSplitWsRpc(rpc) && !isTrafficWsRpc(rpc) && !isAssessmentWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
 const TrafficWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isTrafficWsRpc));
+const AssessmentWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isAssessmentWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: Exclude<
@@ -2090,6 +2097,7 @@ export const layerWsRpc = (
       const assessments = yield* Assessments.AssessmentService;
       const assessmentGraph = yield* AssessmentGraph.AssessmentGraphService;
       const assessmentPlanning = yield* AssessmentPlanning.AssessmentPlanningService;
+      const assessmentEngine = yield* AssessmentEngine.AssessmentEngine;
       const trafficStore = yield* TrafficStore.TrafficStore;
       const trafficEvidence = yield* TrafficEvidence.TrafficEvidenceService;
       const trafficProxy = yield* TrafficProxy.TrafficProxy;
@@ -3220,20 +3228,29 @@ export const layerWsRpc = (
         [WS_METHODS.assessmentsCreate]: (input) => assessments.create(input),
         [WS_METHODS.assessmentsList]: (input) => assessments.list(input),
         [WS_METHODS.assessmentsGet]: (input) => assessments.get(input.id),
-        [WS_METHODS.assessmentsControl]: (input) => assessments.control(input),
+        [WS_METHODS.assessmentsControl]: (input) => assessmentEngine.control(input),
         [WS_METHODS.assessmentsOverview]: (input) => assessments.overview(input.id),
         [WS_METHODS.assessmentsCoverage]: (input) => assessments.coverage(input.id),
         [WS_METHODS.assessmentsTrafficCapture]: (input) => assessments.setTrafficCapture(input),
         [WS_METHODS.assessmentsGraph]: (input) => assessmentGraph.graph(input),
         [WS_METHODS.assessmentsActivity]: (input) => assessmentGraph.activity(input),
-        [WS_METHODS.assessmentsHintsAdd]: (input) => assessmentGraph.addHints(input),
-        [WS_METHODS.assessmentsIntentsControl]: (input) => assessmentGraph.controlIntent(input),
+        [WS_METHODS.assessmentsHintsAdd]: (input) =>
+          assessmentGraph
+            .addHints(input)
+            .pipe(Effect.tap(() => assessmentEngine.wake(input.assessmentId))),
+        [WS_METHODS.assessmentsIntentsControl]: (input) =>
+          assessmentGraph
+            .controlIntent(input)
+            .pipe(Effect.tap(() => assessmentEngine.wake(input.assessmentId))),
         [WS_METHODS.assessmentsTodosGet]: (input) => assessmentGraph.todos(input.assessmentId),
         [WS_METHODS.assessmentsTodosUpdate]: (input) => assessmentGraph.updateTodos(input),
         [WS_METHODS.assessmentsConstraintsList]: (input) =>
           assessmentGraph.listConstraints(input.id),
         [WS_METHODS.assessmentsPlanNextRound]: (input) => assessmentPlanning.planNextRound(input),
         [WS_METHODS.assessmentsDispatchIntent]: (input) => assessmentPlanning.dispatchIntent(input),
+        [WS_METHODS.assessmentsEngineStart]: (input) => assessmentEngine.start(input),
+        [WS_METHODS.assessmentsEngineStatus]: (input) => assessmentEngine.status(input.id),
+        [WS_METHODS.assessmentsDelete]: (input) => assessmentEngine.delete(input),
         [WS_METHODS.trafficList]: (input) => trafficStore.list(input),
         [WS_METHODS.trafficGet]: (input) => trafficStore.get(input),
         [WS_METHODS.trafficBody]: (input) => trafficStore.body(input),
@@ -3249,10 +3266,19 @@ export const layerWsRpc = (
         [WS_METHODS.findingsTrafficBind]: (input) => trafficEvidence.bind(input),
         [WS_METHODS.findingsTrafficRemove]: (input) => trafficEvidence.remove(input),
         [WS_METHODS.findingsTrafficBody]: (input) => trafficEvidence.body(input),
-        [WS_METHODS.assessmentTargetsAdd]: (input) => assessments.addTargets(input),
+        [WS_METHODS.assessmentTargetsAdd]: (input) =>
+          assessments
+            .addTargets(input)
+            .pipe(Effect.tap(() => assessmentEngine.wake(input.assessmentId))),
         [WS_METHODS.assessmentTargetsList]: (input) => assessments.listTargets(input.id),
-        [WS_METHODS.assessmentGoalsAdd]: (input) => assessments.addGoals(input),
-        [WS_METHODS.assessmentIntentsAdd]: (input) => assessments.addIntents(input),
+        [WS_METHODS.assessmentGoalsAdd]: (input) =>
+          assessments
+            .addGoals(input)
+            .pipe(Effect.tap(() => assessmentEngine.wake(input.assessmentId))),
+        [WS_METHODS.assessmentIntentsAdd]: (input) =>
+          assessments
+            .addIntents(input)
+            .pipe(Effect.tap(() => assessmentEngine.wake(input.assessmentId))),
         [WS_METHODS.assessmentFactsRecord]: (input) => assessments.recordFact(input),
         [WS_METHODS.findingsCreate]: (input) => findings.create(input),
         [WS_METHODS.findingsList]: (input) => findings.list(input),
@@ -4847,15 +4873,19 @@ export const layerWsRpc = (
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
       const trafficHandlers: Pick<typeof handlers, TrafficWsRpc["_tag"]> = handlers;
+      const assessmentHandlers: Pick<typeof handlers, AssessmentWsRpc["_tag"]> = handlers;
       const otherHandlers: Pick<
         typeof handlers,
-        Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc>["_tag"]
+        Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc | AssessmentWsRpc>["_tag"]
       > = handlers;
       return Context.merge(
         yield* SplitWsRpcGroup.toHandlers(splitHandlers),
         Context.merge(
-          yield* OtherWsRpcGroup.toHandlers(otherHandlers),
-          yield* TrafficWsRpcGroup.toHandlers(trafficHandlers),
+          yield* AssessmentWsRpcGroup.toHandlers(assessmentHandlers),
+          Context.merge(
+            yield* OtherWsRpcGroup.toHandlers(otherHandlers),
+            yield* TrafficWsRpcGroup.toHandlers(trafficHandlers),
+          ),
         ),
       );
     }),

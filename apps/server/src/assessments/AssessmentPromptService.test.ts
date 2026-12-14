@@ -127,8 +127,34 @@ describe("buildPlannerPrompt", () => {
     expect(prompt).not.toContain("x".repeat(PROMPT_LIMITS.summaryChars));
   });
 
-  it("says plainly when there are no hints or targets", () => {
+  it("renders server-owned todos with statuses and keeps the planner off execution", () => {
+    const prompt = buildPlannerPrompt({
+      overview: overview(),
+      targets: [target],
+      todos: [
+        { position: 0, text: "Map the API", status: "completed" },
+        { position: 1, text: "Fuzz /upload", status: "in_progress" },
+        { position: 2, text: "Check SSO", status: "pending" },
+      ],
+      constraints: [
+        { id: "c1", assessmentId: id, type: "allow", text: "Staging only", createdAt: at },
+        { id: "c2", assessmentId: id, type: "deny", text: "No DoS", createdAt: at },
+      ],
+      round: 2,
+    });
+    expect(prompt).toContain(
+      "## Planner todos\n- [completed] Map the API\n- [in_progress] Fuzz /upload\n- [pending] Check SSO",
+    );
+    expect(prompt).toContain("## Operator constraints\n- ALLOW: Staging only\n- DENY: No DoS");
+    expect(prompt).toContain("You own the planner todo list");
+    expect(prompt).toContain("Never execute an intent yourself");
+    for (const tool of ["assessment_goal_met", "assessment_kill_work", "assessment_worker_trace"])
+      expect(prompt).toContain(tool);
+  });
+
+  it("says plainly when there are no hints, targets or todos", () => {
     const prompt = buildPlannerPrompt({ overview: overview(), targets: [], round: 1 });
+    expect(prompt).toContain("## Planner todos\nNone.");
     expect(prompt).toContain("## Hints\nNone.");
     expect(prompt).toContain("## Targets\nNo targets declared yet.");
     expect(prompt).toContain("## Operator constraints\nNone beyond the engagement scope.");
@@ -171,6 +197,24 @@ describe("buildWorkerPrompt", () => {
     expect(prompt).toContain('action "block"');
   });
 
+  it("holds the worker to its one intent and shows the planner's todos as context", () => {
+    const prompt = buildWorkerPrompt({
+      assessment,
+      intent,
+      targets: [target],
+      hints: [],
+      todos: [{ position: 0, text: "Fuzz /upload", status: "in_progress" }],
+    });
+    expect(prompt).toContain(
+      "## Planner todos (context only; the planner owns them)\n- [in_progress] Fuzz /upload",
+    );
+    expect(prompt).toContain("Work on this one intent only.");
+    expect(prompt).toContain("including negative results");
+    expect(prompt).toContain("Do not add intents, goals or todos");
+    expect(prompt).toContain(`assessment_worker_trace (assessmentId "${id}", intentId "intent-7")`);
+    expect(prompt).not.toContain("assessment_intent_add");
+  });
+
   it("handles an intent with no assets, hints or targets", () => {
     const prompt = buildWorkerPrompt({
       assessment,
@@ -181,5 +225,7 @@ describe("buildWorkerPrompt", () => {
     expect(prompt).toContain("## Intent assets\nNone anchored.");
     expect(prompt).toContain("## Hints\nNone.");
     expect(prompt).toContain("## Targets\nNo targets declared yet.");
+    expect(prompt).toContain("## Operator constraints\nNone beyond the engagement scope.");
+    expect(prompt).not.toContain("Planner todos");
   });
 });

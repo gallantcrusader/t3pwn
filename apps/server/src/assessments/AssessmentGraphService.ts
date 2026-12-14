@@ -4,8 +4,10 @@ import {
   AssessmentActivityListResult,
   AssessmentActivityRecordInput,
   AssessmentConstraint,
+  AssessmentConstraintAddInput,
   AssessmentError,
   AssessmentGraph,
+  AssessmentGoalMetInput,
   AssessmentGraphInput,
   AssessmentHintInput,
   AssessmentId,
@@ -14,6 +16,8 @@ import {
   AssessmentNodeSummary,
   AssessmentTodo,
   AssessmentTodosUpdateInput,
+  AssessmentWorkerTraceInput,
+  AssessmentWorkerTraceResult,
   TargetAssetId,
   type AssessmentIntentAction,
   type AssessmentNodeKind,
@@ -52,6 +56,17 @@ export class AssessmentGraphService extends Context.Service<
     readonly listConstraints: (
       id: AssessmentId,
     ) => Effect.Effect<AssessmentConstraint[], AssessmentError>;
+    readonly addConstraints: (
+      input: AssessmentConstraintAddInput,
+    ) => Effect.Effect<AssessmentConstraint[], AssessmentError>;
+    /** Marks an active goal met. The engine settles once no goal is active. */
+    readonly markGoalMet: (
+      input: AssessmentGoalMetInput,
+    ) => Effect.Effect<AssessmentNodeSummary, AssessmentError>;
+    /** Other workers' recorded steps; list and search leave out `intentId`'s own. */
+    readonly workerTrace: (
+      input: AssessmentWorkerTraceInput,
+    ) => Effect.Effect<AssessmentWorkerTraceResult, AssessmentError>;
   }
 >()("t3/assessments/AssessmentGraphService") {}
 
@@ -59,6 +74,7 @@ const DEFAULT_NODE_LIMIT = 200;
 const DEFAULT_EDGE_LIMIT = 400;
 const DEFAULT_ANCHOR_LIMIT = 400;
 const DEFAULT_ACTIVITY_LIMIT = 50;
+const DEFAULT_TRACE_LIMIT = 30;
 
 const INTENT_TRANSITIONS: Record<
   AssessmentIntentAction,
@@ -68,6 +84,7 @@ const INTENT_TRANSITIONS: Record<
   complete: { from: ["running"], to: "done" },
   block: { from: ["running"], to: "blocked" },
   cancel: { from: ["open", "running"], to: "cancelled" },
+  reset: { from: ["running"], to: "open" },
 };
 
 const isAssessmentError = Schema.is(AssessmentError);
@@ -107,6 +124,7 @@ const decodeActivityEntry = Schema.decodeUnknownEffect(AssessmentActivityEntry);
 const decodeSummary = Schema.decodeUnknownEffect(AssessmentNodeSummary);
 const decodeTodos = Schema.decodeUnknownEffect(Schema.Array(AssessmentTodo));
 const decodeConstraints = Schema.decodeUnknownEffect(Schema.Array(AssessmentConstraint));
+const decodeTrace = Schema.decodeUnknownEffect(AssessmentWorkerTraceResult);
 
 interface NodeRow {
   readonly id: string;
@@ -340,11 +358,14 @@ const make = Effect.gen(function* () {
             return yield* new AssessmentError({ reason: "invalid", target: input.intentId });
           }
           const now = DateTime.formatIso(yield* DateTime.now);
+          const clearsWorker = input.action === "reset" ? 1 : 0;
           // A single conditional UPDATE so concurrent claimers cannot both win.
           const updated = yield* sql<NodeRow>`UPDATE assessment_nodes
             SET state = ${transition.to},
-              thread_id = COALESCE(${input.threadId ?? null}, thread_id),
-              run_id = COALESCE(${input.runId ?? null}, run_id),
+              thread_id = CASE WHEN ${clearsWorker} = 1 THEN NULL
+                ELSE COALESCE(${input.threadId ?? null}, thread_id) END,
+              run_id = CASE WHEN ${clearsWorker} = 1 THEN NULL
+                ELSE COALESCE(${input.runId ?? null}, run_id) END,
               updated_at = ${now}
             WHERE id = ${input.intentId} AND assessment_id = ${input.assessmentId}
               AND kind = 'intent' AND state IN ${sql.in(transition.from)}
@@ -419,7 +440,7 @@ const make = Effect.gen(function* () {
       readonly text: string;
       readonly created_at: string;
     }>`SELECT id, assessment_id, type, text, created_at FROM assessment_constraints
-      WHERE assessment_id = ${id} ORDER BY created_at, id`);
+      WHERE assessment_id = ${id} ORDER BY created_at, rowid`);
     return yield* decodeConstraints(
       rows.map((row) => ({
         id: row.id,
@@ -434,6 +455,114 @@ const make = Effect.gen(function* () {
     );
   }, NodeSqliteClient.readOnly);
 
+  const addConstraints = Effect.fn("AssessmentGraphService.addConstraints")(function* (
+    input: AssessmentConstraintAddInput,
+  ) {
+    yield* requireAssessment(input.assessmentId);
+    return yield* withStorageErrors(
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const now = DateTime.formatIso(yield* DateTime.now);
+          const created: AssessmentConstraint[] = [];
+          for (const constraint of input.constraints) {
+            const id = yield* random.uuidV4();
+            yield* sql`INSERT INTO assessment_constraints (id, assessment_id, type, text, created_at)
+              VALUES (${id}, ${input.assessmentId}, ${constraint.type}, ${constraint.text}, ${now})`;
+            yield* insertActivity({
+              assessmentId: input.assessmentId,
+              type: "constraint",
+              detail: { id, type: constraint.type, text: constraint.text },
+            });
+            created.push({
+              id,
+              assessmentId: input.assessmentId,
+              type: constraint.type,
+              text: constraint.text,
+              createdAt: now,
+            });
+          }
+          return created;
+        }),
+      ),
+    );
+  });
+
+  const markGoalMet = Effect.fn("AssessmentGraphService.markGoalMet")(function* (
+    input: AssessmentGoalMetInput,
+  ) {
+    yield* requireAssessment(input.assessmentId);
+    return yield* withStorageErrors(
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const now = DateTime.formatIso(yield* DateTime.now);
+          const updated = yield* sql<NodeRow>`UPDATE assessment_nodes
+            SET state = 'met', updated_at = ${now}
+            WHERE id = ${input.goalId} AND assessment_id = ${input.assessmentId}
+              AND kind = 'goal' AND state = 'active'
+            RETURNING id, assessment_id, kind, state, payload_json, priority, created_at`;
+          const row = updated[0];
+          if (row === undefined) {
+            const existing = yield* sql<Pick<NodeRow, "kind" | "state">>`SELECT kind, state
+              FROM assessment_nodes
+              WHERE id = ${input.goalId} AND assessment_id = ${input.assessmentId}`;
+            const node = existing[0];
+            return yield* node === undefined || node.kind !== "goal"
+              ? new AssessmentError({ reason: "not-found", target: input.goalId })
+              : new AssessmentError({
+                  reason: "conflict",
+                  target: `goal ${input.goalId} is ${node.state}`,
+                });
+          }
+          yield* insertActivity({
+            assessmentId: input.assessmentId,
+            type: "goal_met",
+            nodeId: input.goalId,
+            ...(input.evidence === undefined ? {} : { detail: { evidence: input.evidence } }),
+          });
+          return yield* decodeSummary(toNodeSummary(row));
+        }),
+      ),
+    );
+  });
+
+  const workerTrace = Effect.fn("AssessmentGraphService.workerTrace")(function* (
+    input: AssessmentWorkerTraceInput,
+  ) {
+    yield* requireAssessment(input.assessmentId);
+    const limit = input.limit ?? DEFAULT_TRACE_LIMIT;
+    const ownIntent = input.intentId ?? null;
+    if (input.mode === "get") {
+      if (input.activityId === undefined) {
+        return yield* new AssessmentError({ reason: "invalid", target: "activityId is required" });
+      }
+      const rows = yield* withStorageErrors(sql<ActivityRow>`SELECT id, assessment_id, type,
+          node_id, intent_id, thread_id, run_id, worker, detail_json, created_at
+        FROM assessment_activity
+        WHERE assessment_id = ${input.assessmentId} AND id = ${input.activityId}`);
+      return yield* decodeTrace({ entries: rows.map(toActivityEntry) }).pipe(
+        Effect.mapError(storageError),
+      );
+    }
+    if (input.mode === "search" && input.query === undefined) {
+      return yield* new AssessmentError({ reason: "invalid", target: "query is required" });
+    }
+    // List and search return summary columns only; `get` fetches one entry's detail.
+    const pattern = input.query === undefined ? null : `%${input.query}%`;
+    const rows = yield* withStorageErrors(sql<Omit<ActivityRow, "detail_json">>`
+      SELECT a.id, a.assessment_id, a.type, a.node_id, a.intent_id, a.thread_id, a.run_id,
+        a.worker, a.created_at
+      FROM assessment_activity a
+      JOIN assessment_nodes n ON n.id = a.intent_id AND n.kind = 'intent'
+      WHERE a.assessment_id = ${input.assessmentId}
+        AND (${ownIntent} IS NULL OR a.intent_id <> ${ownIntent})
+        AND (${pattern} IS NULL OR a.type LIKE ${pattern} OR a.detail_json LIKE ${pattern}
+          OR n.payload_json LIKE ${pattern})
+      ORDER BY a.id DESC LIMIT ${limit}`);
+    return yield* decodeTrace({
+      entries: rows.map((row) => toActivityEntry({ ...row, detail_json: null })),
+    }).pipe(Effect.mapError(storageError));
+  }, NodeSqliteClient.readOnly);
+
   return AssessmentGraphService.of({
     graph,
     activity,
@@ -443,6 +572,9 @@ const make = Effect.gen(function* () {
     todos,
     updateTodos,
     listConstraints,
+    addConstraints,
+    markGoalMet,
+    workerTrace,
   });
 });
 

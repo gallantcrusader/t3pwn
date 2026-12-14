@@ -7,8 +7,15 @@ import {
   AssessmentIntentControlResult,
   AssessmentTodo,
   AssessmentTodosUpdateInput,
+  AssessmentConstraint,
+  AssessmentConstraintAddInput,
   AssessmentControlInput,
   AssessmentCoverage,
+  AssessmentGoalMetInput,
+  AssessmentKillWorkInput,
+  AssessmentSteerWorkInput,
+  AssessmentWorkerTraceInput,
+  AssessmentWorkerTraceResult,
   AssessmentTarget,
   AssessmentTargetAddInput,
   AssessmentCreateInput,
@@ -28,6 +35,7 @@ import {
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { Tool, Toolkit } from "effect/ai";
+import * as AssessmentEngine from "../../../assessments/AssessmentEngine.ts";
 import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
 import * as Assessments from "../../../assessments/AssessmentService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -40,6 +48,7 @@ const shared = {
     ThreadManagement.ThreadManagementService,
     Assessments.AssessmentService,
     AssessmentGraph.AssessmentGraphService,
+    AssessmentEngine.AssessmentEngine,
     McpInvocationContext.McpInvocationContext,
   ],
 };
@@ -159,6 +168,50 @@ export const AssessmentsToolkit = Toolkit.make(
     description: "Replace an assessment's planner todo list, in order.",
     parameters: Schema.Struct(AssessmentTodosUpdateInput.fields),
     success: Schema.Array(AssessmentTodo),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_goal_met", {
+    ...shared,
+    description:
+      "Planner: mark an active goal met, citing the facts or findings that prove it. The assessment settles once no goal is active.",
+    parameters: Schema.Struct(AssessmentGoalMetInput.fields),
+    success: AssessmentNodeSummary,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_worker_trace", {
+    ...shared,
+    description:
+      "Read other workers' recorded steps: list recent ones, search them by text, or get one step's detail by activityId. Pass your own intentId to leave it out.",
+    parameters: Schema.Struct(AssessmentWorkerTraceInput.fields),
+    success: AssessmentWorkerTraceResult,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, true),
+  Tool.make("assessment_kill_work", {
+    ...shared,
+    description:
+      "Planner: stop a running intent's worker and block the intent. What it recorded stays.",
+    parameters: Schema.Struct(AssessmentKillWorkInput.fields),
+    success: Schema.Struct({}),
+  })
+    .annotate(Tool.Destructive, true)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_steer_work", {
+    ...shared,
+    description: "Planner: send a course correction to a running intent's worker.",
+    parameters: Schema.Struct(AssessmentSteerWorkInput.fields),
+    success: Schema.Struct({}),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("assessment_constraint_add", {
+    ...shared,
+    description:
+      "Add operator constraints to an assessment: allow or deny rules every planner and worker prompt must follow.",
+    parameters: Schema.Struct(AssessmentConstraintAddInput.fields),
+    success: Schema.Array(AssessmentConstraint),
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, false),

@@ -15,8 +15,10 @@ import {
   AssessmentTarget,
   AssessmentTargetAddInput,
   AssessmentTrafficCaptureInput,
+  ModelSelection,
   ProjectId,
   TargetAssetId,
+  type AssessmentEngineState,
   type AssessmentNodeKind,
   type AssessmentStatus,
 } from "@t3tools/contracts";
@@ -79,6 +81,10 @@ const parseJson = <A>(text: string, fallback: A): A => {
 };
 
 const decodeAssessment = Schema.decodeUnknownEffect(Assessment);
+export const encodeModelSelectionJson = Schema.encodeEffect(Schema.fromJsonString(ModelSelection));
+export const decodeModelSelectionJson = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ModelSelection),
+);
 const decodeTarget = Schema.decodeUnknownEffect(AssessmentTarget);
 const decodeSummaries = Schema.decodeUnknownEffect(Schema.Array(AssessmentNodeSummary));
 const decodeOverview = Schema.decodeUnknownEffect(AssessmentOverview);
@@ -96,6 +102,11 @@ interface AssessmentRow {
   readonly traffic_capture_enabled: number;
   readonly planner_round: number;
   readonly worker_slots: number;
+  readonly deadline_at: string | null;
+  readonly planner_model_json: string | null;
+  readonly worker_model_json: string | null;
+  readonly engine_status: AssessmentEngineState;
+  readonly heartbeat_at: string | null;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -132,6 +143,11 @@ const toAssessment = (row: AssessmentRow) =>
     trafficCaptureEnabled: row.traffic_capture_enabled === 1,
     plannerRound: row.planner_round,
     workerSlots: row.worker_slots,
+    deadlineAt: row.deadline_at,
+    plannerModelSelection: parseJson(row.planner_model_json ?? "null", null),
+    workerModelSelection: parseJson(row.worker_model_json ?? "null", null),
+    engineStatus: row.engine_status,
+    heartbeatAt: row.heartbeat_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }).pipe(Effect.mapError(storageError));
@@ -175,6 +191,10 @@ const make = Effect.gen(function* () {
   const create = Effect.fn("AssessmentService.create")(function* (input: AssessmentCreateInput) {
     const now = DateTime.formatIso(yield* DateTime.now);
     const id = AssessmentId.make(yield* random.uuidV4());
+    const modelJson =
+      input.modelSelection === undefined
+        ? null
+        : yield* withStorageErrors(encodeModelSelectionJson(input.modelSelection));
     return yield* withStorageErrors(
       sql.withTransaction(
         Effect.gen(function* () {
@@ -185,10 +205,12 @@ const make = Effect.gen(function* () {
           }
           yield* sql`INSERT INTO assessments (
             id, project_id, title, description, goal, status, paused, coverage_enabled,
-            planner_round, worker_slots, created_at, updated_at
+            planner_round, worker_slots, planner_model_json, worker_model_json, deadline_at,
+            created_at, updated_at
           ) VALUES (
             ${id}, ${input.projectId}, ${input.title}, ${input.description ?? ""}, ${input.goal},
-            'created', 0, 1, 0, ${input.workerSlots ?? 3}, ${now}, ${now}
+            'created', 0, 1, 0, ${input.workerSlots ?? 3}, ${modelJson}, ${modelJson},
+            ${input.deadlineAt ?? null}, ${now}, ${now}
           )`;
           if (input.goal.trim().length > 0) {
             yield* sql`INSERT INTO assessment_nodes

@@ -15,6 +15,7 @@ import {
   assessmentsList,
   assessmentsOverview,
   assessmentsTrafficCapture,
+  assessmentDelete,
 } from "../../state/assessments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { AssessmentExplorationPanel } from "./AssessmentExplorationPanel";
@@ -179,6 +180,7 @@ function AssessmentsList({
             environmentId={project.environmentId}
             assessmentId={selected}
             onChanged={refresh}
+            onDeleted={() => setSelected(null)}
           />
         ) : null}
       </div>
@@ -191,11 +193,13 @@ function AssessmentOverviewPanel({
   environmentId,
   assessmentId,
   onChanged,
+  onDeleted,
 }: {
   readonly project: EnvironmentProject;
   readonly environmentId: EnvironmentProject["environmentId"];
   readonly assessmentId: string;
   readonly onChanged: () => void;
+  readonly onDeleted: () => void;
 }) {
   const gt = useGT();
   const [targetValue, setTargetValue] = useState("");
@@ -209,6 +213,7 @@ function AssessmentOverviewPanel({
   const targets = AsyncResult.getOrElse(targetsResult, () => []);
   const refreshTargets = useAtomRefresh(targetsAtom);
   const addTargets = useAtomCommand(assessmentTargetsAdd);
+  const removeAssessment = useAtomCommand(assessmentDelete);
   const setTrafficCapture = useAtomCommand(assessmentsTrafficCapture);
   const [capturePending, setCapturePending] = useState(false);
   const addTarget = async () => {
@@ -240,7 +245,18 @@ function AssessmentOverviewPanel({
   const coverageResult = useAtomValue(coverageAtom);
   const coverage = AsyncResult.getOrElse(coverageResult, () => null);
   const result = useAtomValue(atom);
+  const refreshOverview = useAtomRefresh(atom);
   const data = AsyncResult.getOrElse(result, () => null);
+  const remove = async () => {
+    const outcome = await removeAssessment({
+      environmentId,
+      input: { id: AssessmentId.make(assessmentId) },
+    });
+    if (outcome._tag === "Success") {
+      onDeleted();
+      onChanged();
+    }
+  };
   if (result._tag === "Failure" || data === null) {
     return (
       <p className="text-muted-foreground">
@@ -250,7 +266,12 @@ function AssessmentOverviewPanel({
   }
   return (
     <section className="rounded-lg border p-3">
-      <h2 className="font-medium">{gt`Assessment overview`}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-medium">{gt`Assessment overview`}</h2>
+        <Button type="button" variant="outline" size="compact" onClick={() => void remove()}>
+          {gt`Delete assessment`}
+        </Button>
+      </div>
       <p className="mt-1 text-sm text-muted-foreground">{data.assessment.goal}</p>
       <Button
         type="button"
@@ -356,7 +377,14 @@ function AssessmentOverviewPanel({
           ))}
         </ul>
       ) : null}
-      <AssessmentExplorationPanel project={project} overview={data} onChanged={onChanged} />
+      <AssessmentExplorationPanel
+        project={project}
+        overview={data}
+        onChanged={() => {
+          refreshOverview();
+          onChanged();
+        }}
+      />
     </section>
   );
 }

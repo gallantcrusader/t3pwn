@@ -33,3 +33,21 @@ export const parseAssessmentThreadTag = (tag: string): AssessmentThreadTag | nul
 
 export const isAssessmentThreadTag = (tag: string): boolean =>
   parseAssessmentThreadTag(tag) !== null;
+
+/**
+ * The caller's role on `assessmentId`, from its thread tags. `undefined` means no assessment
+ * role at all (a human thread or plain MCP client); `"other"` means a role on another assessment.
+ */
+export const assessmentRoleFor = (
+  tags: ReadonlyArray<string>,
+  assessmentId: string,
+): AssessmentThreadRole | "other" | undefined => {
+  let other = false;
+  for (const tag of tags) {
+    const parsed = parseAssessmentThreadTag(tag);
+    if (parsed === null) continue;
+    if (parsed.assessmentId === assessmentId) return parsed.role;
+    other = true;
+  }
+  return other ? "other" : undefined;
+};

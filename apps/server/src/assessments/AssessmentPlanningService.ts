@@ -29,7 +29,7 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { AssessmentGraphService } from "./AssessmentGraphService.ts";
 import { buildPlannerPrompt, buildWorkerPrompt } from "./AssessmentPromptService.ts";
-import { AssessmentService } from "./AssessmentService.ts";
+import { AssessmentService, encodeModelSelectionJson } from "./AssessmentService.ts";
 
 export class AssessmentPlanningService extends Context.Service<
   AssessmentPlanningService,
@@ -38,7 +38,10 @@ export class AssessmentPlanningService extends Context.Service<
     readonly planNextRound: (
       input: AssessmentPlanInput,
     ) => Effect.Effect<AssessmentPlanResult, AssessmentError>;
-    /** Claims one open intent and launches a worker thread for it. */
+    /**
+     * Claims one open intent and starts a worker for it, recording an `assessment_runs` row.
+     * With `workerSlot`, the slot's existing worker thread is reused with a fresh context.
+     */
     readonly dispatchIntent: (
       input: AssessmentDispatchInput,
     ) => Effect.Effect<AssessmentDispatchResult, AssessmentError>;
@@ -300,10 +303,11 @@ const make = Effect.gen(function* () {
         target: `intent ${input.intentId} is ${row.state}`,
       });
     }
-    const [overview, targets, constraints] = yield* Effect.all([
+    const [overview, targets, constraints, todos] = yield* Effect.all([
       assessments.overview(id),
       assessments.listTargets(id),
       graph.listConstraints(id),
+      graph.todos(id),
     ]);
     const intent = summarizeIntentRow(row);
     const prompt = buildWorkerPrompt({
@@ -312,23 +316,33 @@ const make = Effect.gen(function* () {
       targets,
       hints: overview.hints,
       constraints,
+      todos,
     });
+    const slot = input.workerSlot;
+    const slotRows =
+      slot === undefined
+        ? []
+        : yield* withStorageErrors(sql<{ readonly thread_id: string }>`SELECT thread_id
+            FROM assessment_workers WHERE assessment_id = ${id} AND slot = ${slot}`);
+    const reusedThreadId = slotRows[0] === undefined ? null : ThreadId.make(slotRows[0].thread_id);
     const key = yield* uuid;
-    const threadId = ThreadId.make(key);
+    const freshThreadId = ThreadId.make(key);
+    const claimThreadId = reusedThreadId ?? freshThreadId;
 
     // Claim before launch: a fast worker may report completion before launch returns.
     const claimed = yield* graph.controlIntent({
       assessmentId: id,
       intentId: intent.id,
       action: "claim",
-      threadId,
+      threadId: claimThreadId,
     });
-    const runId = yield* launcher
+    const title = `Assessment worker · ${intent.summary.slice(0, 80) || intent.id}`;
+    const launchFresh = launcher
       .launch({
         commandId: CommandId.make(`assessment-worker:${key}`),
-        threadId,
+        threadId: freshThreadId,
         projectId: assessment.projectId,
-        title: `Assessment worker · ${intent.summary.slice(0, 80) || intent.id}`,
+        title: slot === undefined ? title : `Assessment worker ${slot + 1} · ${assessment.title}`,
         titleRenamed: true,
         tags: [assessmentTag(id), assessmentWorkerTag(id)],
         modelSelection: input.modelSelection,
@@ -340,34 +354,89 @@ const make = Effect.gen(function* () {
         initialMessage: { text: prompt, attachments: [] },
       })
       .pipe(
-        Effect.map((result) => latestRun(result.projection.runs)?.id ?? null),
-        Effect.catch((cause) =>
-          Effect.gen(function* () {
-            const now = DateTime.formatIso(yield* DateTime.now);
-            yield* withStorageErrors(sql`UPDATE assessment_nodes
-              SET state = 'open', thread_id = NULL, run_id = NULL, updated_at = ${now}
-              WHERE id = ${intent.id} AND state = 'running' AND thread_id = ${threadId}`);
-            yield* graph.recordActivity({
-              assessmentId: id,
-              type: "intent_dispatch_failed",
-              nodeId: intent.id,
-              intentId: intent.id,
-              threadId,
-              worker: "worker",
-              detail: { error: errorText(cause) },
-            });
-            return yield* new AssessmentError({
-              reason: "launch-failed",
-              target: "worker thread",
-              cause,
-            });
-          }),
-        ),
+        Effect.map((result) => ({
+          threadId: freshThreadId,
+          runId: latestRun(result.projection.runs)?.id ?? null,
+        })),
       );
-    if (runId !== null) {
-      yield* withStorageErrors(sql`UPDATE assessment_nodes SET run_id = ${runId}
-        WHERE id = ${intent.id} AND thread_id = ${threadId}`);
-    }
+    const start =
+      reusedThreadId === null
+        ? launchFresh
+        : threads
+            .sendToThread({
+              projectId: assessment.projectId,
+              commandId: CommandId.make(`assessment-worker-send:${key}`),
+              threadId: reusedThreadId,
+              messageId: MessageId.make(`assessment-worker:${key}`),
+              text: prompt,
+              attachments: [],
+              modelSelection: input.modelSelection,
+              mode: "auto",
+              freshContext: true,
+              createdBy: "user",
+              creationSource: "web",
+            })
+            .pipe(
+              Effect.map((result) => ({ threadId: reusedThreadId, runId: result.run.id })),
+              // A slot thread that was archived or deleted gets replaced.
+              Effect.catch(() =>
+                withStorageErrors(sql`UPDATE assessment_nodes SET thread_id = ${freshThreadId}
+                  WHERE id = ${intent.id} AND state = 'running'`).pipe(Effect.andThen(launchFresh)),
+              ),
+            );
+    const { threadId, runId } = yield* start.pipe(
+      Effect.catch((cause) =>
+        Effect.gen(function* () {
+          const now = DateTime.formatIso(yield* DateTime.now);
+          yield* withStorageErrors(sql`UPDATE assessment_nodes
+            SET state = 'open', thread_id = NULL, run_id = NULL, updated_at = ${now}
+            WHERE id = ${intent.id} AND state = 'running'
+              AND thread_id IN (${claimThreadId}, ${freshThreadId})`);
+          yield* graph.recordActivity({
+            assessmentId: id,
+            type: "intent_dispatch_failed",
+            nodeId: intent.id,
+            intentId: intent.id,
+            threadId: claimThreadId,
+            worker: "worker",
+            detail: { error: errorText(cause), ...(slot === undefined ? {} : { slot }) },
+          });
+          return yield* new AssessmentError({
+            reason: "launch-failed",
+            target: "worker thread",
+            cause,
+          });
+        }),
+      ),
+    );
+    const modelJson = yield* withStorageErrors(encodeModelSelectionJson(input.modelSelection));
+    const runRowId = yield* uuid;
+    const attempt = yield* withStorageErrors(
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const now = DateTime.formatIso(yield* DateTime.now);
+          if (runId !== null) {
+            yield* sql`UPDATE assessment_nodes SET run_id = ${runId}
+              WHERE id = ${intent.id} AND thread_id = ${threadId}`;
+          }
+          const failed = yield* sql<{ readonly failed: number }>`SELECT COUNT(*) AS failed
+            FROM assessment_runs WHERE intent_id = ${intent.id} AND status = 'failed'`;
+          const attempt = (failed[0]?.failed ?? 0) + 1;
+          yield* sql`INSERT INTO assessment_runs (id, assessment_id, intent_id, thread_id, run_id,
+              status, started_at, attempt, worker_slot, heartbeat_at, model_json)
+            VALUES (${runRowId}, ${id}, ${intent.id}, ${threadId}, ${runId}, 'running', ${now},
+              ${attempt}, ${slot ?? null}, ${now}, ${modelJson})`;
+          if (slot !== undefined) {
+            yield* sql`INSERT INTO assessment_workers
+                (assessment_id, slot, thread_id, model_json, status, created_at, updated_at)
+              VALUES (${id}, ${slot}, ${threadId}, ${modelJson}, 'busy', ${now}, ${now})
+              ON CONFLICT (assessment_id, slot) DO UPDATE SET thread_id = excluded.thread_id,
+                model_json = excluded.model_json, status = 'busy', updated_at = excluded.updated_at`;
+          }
+          return attempt;
+        }),
+      ),
+    );
     yield* graph.recordActivity({
       assessmentId: id,
       type: "intent_dispatched",
@@ -375,8 +444,13 @@ const make = Effect.gen(function* () {
       intentId: intent.id,
       threadId,
       ...(runId === null ? {} : { runId }),
-      worker: "worker",
-      detail: { summary: intent.summary, model: input.modelSelection.model },
+      worker: slot === undefined ? "worker" : `worker:${slot}`,
+      detail: {
+        summary: intent.summary,
+        model: input.modelSelection.model,
+        attempt,
+        ...(slot === undefined ? {} : { slot, reusedThread: threadId === reusedThreadId }),
+      },
     });
     return { assessmentId: id, intent: claimed.intent, threadId, runId };
   });

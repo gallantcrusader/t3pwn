@@ -155,8 +155,11 @@ import {
   AssessmentActivityListInput,
   AssessmentActivityListResult,
   AssessmentConstraint,
+  AssessmentDeleteInput,
   AssessmentDispatchInput,
   AssessmentDispatchResult,
+  AssessmentEngineStartInput,
+  AssessmentEngineStatus,
   AssessmentGraph,
   AssessmentGraphInput,
   AssessmentHintInput,
@@ -845,6 +848,9 @@ export const WS_METHODS = {
   assessmentsConstraintsList: "assessments.constraintsList",
   assessmentsPlanNextRound: "assessments.planNextRound",
   assessmentsDispatchIntent: "assessments.dispatchIntent",
+  assessmentsEngineStart: "assessments.engineStart",
+  assessmentsEngineStatus: "assessments.engineStatus",
+  assessmentsDelete: "assessments.delete",
   assessmentTargetsAdd: "assessments.targetsAdd",
   assessmentTargetsList: "assessments.targetsList",
   assessmentGoalsAdd: "assessments.goalsAdd",
@@ -2925,6 +2931,21 @@ const WsAssessmentsDispatchIntentRpc = Rpc.make(WS_METHODS.assessmentsDispatchIn
   success: AssessmentDispatchResult,
   error: assessmentRpcError,
 });
+const WsAssessmentsEngineStartRpc = Rpc.make(WS_METHODS.assessmentsEngineStart, {
+  payload: AssessmentEngineStartInput,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const WsAssessmentsEngineStatusRpc = Rpc.make(WS_METHODS.assessmentsEngineStatus, {
+  payload: AssessmentKey,
+  success: AssessmentEngineStatus,
+  error: assessmentRpcError,
+});
+const WsAssessmentsDeleteRpc = Rpc.make(WS_METHODS.assessmentsDelete, {
+  payload: AssessmentDeleteInput,
+  success: Schema.Void,
+  error: assessmentRpcError,
+});
 const trafficRpcError = Schema.Union([TrafficError, EnvironmentAuthorizationError]);
 const findingsTrafficRpcError = Schema.Union([
   FindingError,
@@ -3335,6 +3356,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssessmentsConstraintsListRpc,
   WsAssessmentsPlanNextRoundRpc,
   WsAssessmentsDispatchIntentRpc,
+  WsAssessmentsEngineStartRpc,
+  WsAssessmentsEngineStatusRpc,
+  WsAssessmentsDeleteRpc,
   WsAssessmentTargetsAddRpc,
   WsAssessmentTargetsListRpc,
   WsAssessmentGoalsAddRpc,

@@ -38,6 +38,15 @@ export type AssessmentNodeState = typeof AssessmentNodeState.Type;
 
 const payload = Schema.Record(Schema.String, Schema.Unknown);
 
+export const AssessmentEngineState = Schema.Literals([
+  "idle",
+  "queued",
+  "running",
+  "planning",
+  "waiting",
+]);
+export type AssessmentEngineState = typeof AssessmentEngineState.Type;
+
 export const Assessment = Schema.Struct({
   id: AssessmentId,
   projectId: ProjectId,
@@ -50,6 +59,11 @@ export const Assessment = Schema.Struct({
   trafficCaptureEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   plannerRound: NonNegativeInt,
   workerSlots: NonNegativeInt,
+  deadlineAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
+  plannerModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  workerModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  engineStatus: Schema.optionalKey(AssessmentEngineState),
+  heartbeatAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -61,8 +75,34 @@ export const AssessmentCreateInput = Schema.Struct({
   description: Schema.optional(Schema.String.check(Schema.isMaxLength(32_000))),
   goal: Schema.String.check(Schema.isMaxLength(32_000)),
   workerSlots: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }))),
+  /** Planner and worker model for the autonomous engine; it can also be set when starting. */
+  modelSelection: Schema.optional(ModelSelection),
+  deadlineAt: Schema.optional(IsoDateTime),
 });
 export type AssessmentCreateInput = typeof AssessmentCreateInput.Type;
+
+export const AssessmentEngineStartInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  modelSelection: ModelSelection,
+  workerSlots: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }))),
+  deadlineAt: Schema.optional(IsoDateTime),
+});
+export type AssessmentEngineStartInput = typeof AssessmentEngineStartInput.Type;
+
+export const AssessmentEngineStatus = Schema.Struct({
+  assessmentId: AssessmentId,
+  engineStatus: AssessmentEngineState,
+  /** Whether this server currently runs the assessment's engine loop. */
+  running: Schema.Boolean,
+  activeWorkers: NonNegativeInt,
+  openIntents: NonNegativeInt,
+  runningIntents: NonNegativeInt,
+  lastHeartbeatAt: Schema.NullOr(IsoDateTime),
+});
+export type AssessmentEngineStatus = typeof AssessmentEngineStatus.Type;
+
+export const AssessmentDeleteInput = Schema.Struct({ id: AssessmentId });
+export type AssessmentDeleteInput = typeof AssessmentDeleteInput.Type;
 
 export const AssessmentTrafficCaptureInput = Schema.Struct({
   id: AssessmentId,
@@ -281,7 +321,14 @@ export const AssessmentHintInput = Schema.Struct({
 });
 export type AssessmentHintInput = typeof AssessmentHintInput.Type;
 
-export const AssessmentIntentAction = Schema.Literals(["claim", "complete", "block", "cancel"]);
+/** `reset` returns a running intent to `open`, for engine retries and recovery. */
+export const AssessmentIntentAction = Schema.Literals([
+  "claim",
+  "complete",
+  "block",
+  "cancel",
+  "reset",
+]);
 export type AssessmentIntentAction = typeof AssessmentIntentAction.Type;
 
 export const AssessmentIntentControlInput = Schema.Struct({
@@ -340,6 +387,42 @@ export const AssessmentActivityListResult = Schema.Struct({
   nextCursor: Schema.NullOr(NonNegativeInt),
 });
 export type AssessmentActivityListResult = typeof AssessmentActivityListResult.Type;
+
+export const AssessmentGoalMetInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  goalId: nodeId,
+  evidence: Schema.optional(Schema.String.check(Schema.isMaxLength(8_000))),
+});
+export type AssessmentGoalMetInput = typeof AssessmentGoalMetInput.Type;
+
+export const AssessmentWorkerTraceInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  mode: Schema.Literals(["list", "search", "get"]),
+  /** The caller's own intent, excluded from list and search. */
+  intentId: Schema.optional(nodeId),
+  activityId: Schema.optional(NonNegativeInt),
+  query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(500))),
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+});
+export type AssessmentWorkerTraceInput = typeof AssessmentWorkerTraceInput.Type;
+
+export const AssessmentWorkerTraceResult = Schema.Struct({
+  entries: Schema.Array(AssessmentActivityEntry),
+});
+export type AssessmentWorkerTraceResult = typeof AssessmentWorkerTraceResult.Type;
+
+export const AssessmentKillWorkInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  intentId: nodeId,
+});
+export type AssessmentKillWorkInput = typeof AssessmentKillWorkInput.Type;
+
+export const AssessmentSteerWorkInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  intentId: nodeId,
+  message: TrimmedNonEmptyString.check(Schema.isMaxLength(4_000)),
+});
+export type AssessmentSteerWorkInput = typeof AssessmentSteerWorkInput.Type;
 
 export const AssessmentGraphInput = Schema.Struct({
   assessmentId: AssessmentId,
@@ -427,6 +510,17 @@ export const AssessmentConstraint = Schema.Struct({
 });
 export type AssessmentConstraint = typeof AssessmentConstraint.Type;
 
+export const AssessmentConstraintAddInput = Schema.Struct({
+  assessmentId: AssessmentId,
+  constraints: Schema.Array(
+    Schema.Struct({
+      type: AssessmentConstraint.fields.type,
+      text: TrimmedNonEmptyString.check(Schema.isMaxLength(4_000)),
+    }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+});
+export type AssessmentConstraintAddInput = typeof AssessmentConstraintAddInput.Type;
+
 export const AssessmentPlanInput = Schema.Struct({
   assessmentId: AssessmentId,
   modelSelection: ModelSelection,
@@ -450,6 +544,8 @@ export const AssessmentDispatchInput = Schema.Struct({
   modelSelection: ModelSelection,
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
+  /** Engine worker slot; its thread is reused across intents. Manual dispatch omits it. */
+  workerSlot: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 7 }))),
 });
 export type AssessmentDispatchInput = typeof AssessmentDispatchInput.Type;
 

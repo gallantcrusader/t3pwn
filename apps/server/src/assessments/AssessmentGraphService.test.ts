@@ -1,6 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { AssessmentId, ProjectId, TargetAssetId } from "@t3tools/contracts";
+import {
+  AssessmentId,
+  ProjectId,
+  TargetAssetId,
+  type AssessmentIntentAction,
+} from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -145,11 +150,11 @@ describe("AssessmentGraphService", () => {
   it.effect("applies exactly the allowed intent transitions", () =>
     Effect.gen(function* () {
       yield* seed;
-      for (const id of ["i1", "i2", "i3", "i4"]) yield* insertNode({ id });
+      for (const id of ["i1", "i2", "i3", "i4", "i5"]) yield* insertNode({ id });
       const graphs = yield* AssessmentGraphService;
-      const control = (intentId: string, action: "claim" | "complete" | "block" | "cancel") =>
+      const control = (intentId: string, action: AssessmentIntentAction) =>
         graphs.controlIntent({ assessmentId: assessmentA, intentId, action });
-      const conflict = (intentId: string, action: "claim" | "complete" | "block" | "cancel") =>
+      const conflict = (intentId: string, action: AssessmentIntentAction) =>
         control(intentId, action).pipe(
           Effect.flip,
           Effect.map((error) => error.reason),
@@ -188,11 +193,22 @@ describe("AssessmentGraphService", () => {
       expect((yield* control("i3", "cancel")).intent.state).toBe("cancelled");
       yield* control("i4", "claim");
       expect((yield* control("i4", "cancel")).intent.state).toBe("cancelled");
+      expect(yield* conflict("i5", "reset")).toBe("conflict");
+      yield* graphs.controlIntent({
+        assessmentId: assessmentA,
+        intentId: "i5",
+        action: "claim",
+        threadId: "thread-5",
+      });
+      expect((yield* control("i5", "reset")).intent.state).toBe("open");
 
       const sql = yield* SqlClient.SqlClient;
       const [row] = yield* sql<{ readonly thread_id: string; readonly run_id: string }>`
         SELECT thread_id, run_id FROM assessment_nodes WHERE id = 'i1'`;
       expect(row).toEqual({ thread_id: "thread-1", run_id: "run-1" });
+      const [reset] = yield* sql<{ readonly thread_id: string | null }>`
+        SELECT thread_id FROM assessment_nodes WHERE id = 'i5'`;
+      expect(reset).toEqual({ thread_id: null });
       const { entries } = yield* graphs.activity({ assessmentId: assessmentA, limit: 100 });
       const blockEntry = entries.find((entry) => entry.id === blocked.activityId);
       expect(blockEntry).toMatchObject({ type: "intent", intentId: "i2" });

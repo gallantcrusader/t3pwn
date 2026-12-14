@@ -145,6 +145,7 @@ import * as TargetAssets from "../src/assets/TargetAssetService.ts";
 import * as Assessments from "../src/assessments/AssessmentService.ts";
 import * as AssessmentGraph from "../src/assessments/AssessmentGraphService.ts";
 import * as AssessmentPlanning from "../src/assessments/AssessmentPlanningService.ts";
+import * as AssessmentEngine from "../src/assessments/AssessmentEngine.ts";
 import * as TrafficEvidence from "../src/traffic/TrafficEvidenceService.ts";
 import * as TrafficProxy from "../src/traffic/TrafficProxy.ts";
 import * as TrafficStore from "../src/traffic/TrafficStore.ts";
@@ -1440,6 +1441,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerAllServices = Layer.mergeAll(
         Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
         Layer.mock(AssessmentPlanning.AssessmentPlanningService)({}),
+        Layer.mock(AssessmentEngine.AssessmentEngine)({}),
         Layer.mock(TrafficStore.TrafficStore)({}),
         Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
         Layer.mock(TrafficProxy.TrafficProxy)({}),
@@ -1669,7 +1671,14 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       yield* sink.write({ events: shellFleetEvents(CODEX_PROVIDER) });
 
       const server = yield* Layer.build(
-        HttpRouter.serve(layerRoutes, { disableListenLog: true }).pipe(
+        // The benchmark assembles handlers from several service mocks; erase the deep layer
+        // requirement inference that the RPC groups inflate, while still building the HttpServer.
+        HttpRouter.serve(
+          layerRoutes as unknown as Layer.Layer<HttpServer.HttpServer, never, never>,
+          {
+            disableListenLog: true,
+          },
+        ).pipe(
           Layer.provide(Layer.succeedContext(serviceContext)),
           Layer.provideMerge(
             NodeHttpServer.layer(NodeHttp.createServer, {

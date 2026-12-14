@@ -203,6 +203,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
+import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
 import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
 import * as TrafficProxy from "./traffic/TrafficProxy.ts";
@@ -937,6 +938,10 @@ const layerAssessmentPlanning = Layer.unwrap(
   }),
 );
 
+const layerAssessmentEngine = AssessmentEngine.layer.pipe(
+  Layer.provideMerge(layerAssessmentPlanning),
+);
+
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(layerPersistence),
   Layer.provideMerge(TargetAssets.layer),
@@ -1100,6 +1105,17 @@ const layerMakeRoutes = layerMakeRoutesBase.pipe(
   Layer.provide(ServerHttp.layerBrowserApiCors),
   Layer.provide(ServerHttp.layerHttpCompression),
   Layer.provideMerge(layerAssessmentPlanning),
+  Layer.provideMerge(layerAssessmentEngine),
+  (layer) =>
+    Layer.merge(
+      layer,
+      Layer.effectDiscard(
+        Effect.gen(function* () {
+          const engine = yield* AssessmentEngine.AssessmentEngine;
+          yield* engine.recover();
+        }),
+      ).pipe(Layer.provideMerge(layerAssessmentEngine)),
+    ),
 );
 
 const layerMakeServer = Layer.unwrap(

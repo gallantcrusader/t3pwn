@@ -61,6 +61,12 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       idleTtlMs: 30_000,
     }),
+    engineStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:engine-status",
+      tag: WS_METHODS.assessmentsEngineStatus,
+      staleTimeMs: 0,
+      idleTtlMs: 15_000,
+    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:assessments:create",
       tag: WS_METHODS.assessmentsCreate,
@@ -108,6 +114,14 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
     dispatchIntent: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:assessments:dispatch-intent",
       tag: WS_METHODS.assessmentsDispatchIntent,
+    }),
+    engineStart: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:engine-start",
+      tag: WS_METHODS.assessmentsEngineStart,
+    }),
+    delete: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:delete",
+      tag: WS_METHODS.assessmentsDelete,
     }),
   };
 }

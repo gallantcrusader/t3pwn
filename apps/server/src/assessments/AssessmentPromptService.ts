@@ -21,6 +21,7 @@ export const PROMPT_LIMITS = {
   targets: 50,
   constraints: 30,
   todos: 50,
+  workerTodos: 20,
   summaryChars: 300,
   goalChars: 4_000,
 } as const;
@@ -40,6 +41,7 @@ export interface WorkerPromptInput {
   readonly targets: ReadonlyArray<AssessmentTarget>;
   readonly hints: ReadonlyArray<AssessmentNodeSummary>;
   readonly constraints?: ReadonlyArray<AssessmentConstraint>;
+  readonly todos?: ReadonlyArray<AssessmentTodo>;
 }
 
 const clip = (text: string, max: number): string => {
@@ -89,25 +91,31 @@ const constraintsSection = (constraints: ReadonlyArray<AssessmentConstraint>): s
     "None beyond the engagement scope.",
   );
 
+const todoLine = (todo: AssessmentTodo): string =>
+  `- [${todo.status}] ${clip(todo.text, PROMPT_LIMITS.summaryChars)}`;
+
 const PLANNER_TOOLS = [
-  "assessment_overview, assessment_coverage, assessment_target_list, assessment_activity_list: read state",
+  "assessment_overview, assessment_coverage, assessment_target_list, assessment_activity_list, assessment_worker_trace: read state and what workers did",
   "assessment_goal_add: add a sub-goal the assessment must prove",
   "assessment_intent_add: add concrete, testable intents (one check each), with priority, assetIds and parentIds",
   "assessment_hint_add: record a lead for later rounds",
   "assessment_intent_control: cancel an open intent that is redundant or out of scope",
   "assessment_todos_update: replace the planner todo list",
+  "assessment_goal_met: mark a goal met, citing the facts or findings that prove it",
+  "assessment_steer_work, assessment_kill_work: correct or stop a running intent's worker",
   "assessment_target_add, target_asset_search: declare targets and look up known assets",
 ];
 
 const PLANNER_RULES = [
   "You plan; you do not test. Do not run scans, exploits or requests against targets yourself.",
-  "Humans dispatch intents to workers. Do not start threads, delegates or workers.",
+  "The engine dispatches open intents to workers. Never execute an intent yourself, and do not start threads, delegates or workers.",
   "Stay inside the engagement scope and the targets above. Never plan work an operator constraint denies.",
   "Write each intent as one concrete check a worker can finish in a single session, and say what evidence would settle it.",
   "Do not duplicate open, running or recently finished intents. Build on facts and findings instead.",
   "Add at most 8 new intents per round, highest-value first (priority 0-10).",
   "Anchor intents to assets when you know them; link follow-ups to the intents or facts they derive from with parentIds.",
-  "Keep the todo list current: it is how the next round knows what you meant to do.",
+  "You own the planner todo list. The server keeps it between rounds; keep it current with assessment_todos_update so the next round knows what you meant to do.",
+  "Mark a goal met only with evidence from recorded facts or findings.",
 ];
 
 export const buildPlannerPrompt = (input: PlannerPromptInput): string => {
@@ -116,7 +124,7 @@ export const buildPlannerPrompt = (input: PlannerPromptInput): string => {
   const opening =
     round <= 1
       ? "This is the first round. Decompose the goal into sub-goals and an initial set of intents. If no targets are declared, declare them from the goal before planning against them."
-      : "This is a follow-up round. Review what changed since the last round (finished intents, new facts, findings and hints), then add, re-prioritize or cancel intents. If the goals are met or nothing useful remains, say so and add nothing.";
+      : "This is a follow-up round. Review what changed since the last round (finished intents, new facts, findings and hints), then add, re-prioritize or cancel intents. Mark each proven goal with assessment_goal_met. If nothing useful remains, say so and add nothing.";
   const extraLine = (node: AssessmentNodeSummary) => nodeLine(node, ` · ${node.state}`);
   return [
     `# Assessment planner · round ${round}`,
@@ -162,12 +170,7 @@ export const buildPlannerPrompt = (input: PlannerPromptInput): string => {
       "None.",
       Math.max(overview.counts.findings, overview.findings.length),
     ),
-    section(
-      "Planner todos",
-      input.todos ?? [],
-      PROMPT_LIMITS.todos,
-      (todo) => `- [${todo.status}] ${clip(todo.text, PROMPT_LIMITS.summaryChars)}`,
-    ),
+    section("Planner todos", input.todos ?? [], PROMPT_LIMITS.todos, todoLine),
     `## Tools\n${PLANNER_TOOLS.map((line) => `- ${line}`).join("\n")}`,
     `## Rules\n${PLANNER_RULES.map((line) => `- ${line}`).join("\n")}`,
     `## Finish\nWhen this round's planning is done, end your reply with a one-paragraph summary of what you changed and why, then the line ${PLANNER_ROUND_COMPLETE}.`,
@@ -190,6 +193,16 @@ export const buildWorkerPrompt = (input: WorkerPromptInput): string => {
     targetsSection(input.targets),
     constraintsSection(input.constraints ?? []),
     section("Hints", input.hints, PROMPT_LIMITS.hints, (node) => nodeLine(node)),
+    ...((input.todos ?? []).length === 0
+      ? []
+      : [
+          section(
+            "Planner todos (context only; the planner owns them)",
+            input.todos ?? [],
+            PROMPT_LIMITS.workerTodos,
+            todoLine,
+          ),
+        ]),
     [
       "## Scope",
       "- Test only the intent above, and only targets inside the engagement scope and the targets listed. Call check_scope before touching anything you are unsure of.",
@@ -198,10 +211,12 @@ export const buildWorkerPrompt = (input: WorkerPromptInput): string => {
     ].join("\n"),
     [
       "## How to work",
-      `- Record each thing you observe with assessment_fact_record (${ids}, assetIds). Facts are evidence: record what you saw, not guesses.`,
+      "- Work on this one intent only.",
+      `- Record each thing you observe with assessment_fact_record (${ids}, assetIds), including negative results. Facts are evidence: record what you saw, not guesses.`,
       `- Report each vulnerability with report_finding, with evidence a reviewer can reproduce.`,
       "- Record newly discovered hosts, URLs or services with target_asset_record (pass the assessmentId).",
-      "- Do not add intents or goals; mention follow-up leads in your completion summary and the planner will pick them up.",
+      `- To avoid repeating work, read other workers' steps with assessment_worker_trace (${ids}).`,
+      "- Do not add intents, goals or todos; mention follow-up leads in your completion summary and the planner will pick them up.",
     ].join("\n"),
     [
       "## Finish",

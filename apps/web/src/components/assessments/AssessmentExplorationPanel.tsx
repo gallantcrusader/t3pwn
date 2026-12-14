@@ -11,7 +11,10 @@ import { useState } from "react";
 import { useEnvironmentProviders } from "../../state/environments";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import {
+  assessmentControl,
   assessmentDispatchIntent,
+  assessmentEngineStart,
+  assessmentEngineStatus,
   assessmentHintsAdd,
   assessmentIntentsControl,
   assessmentPlanNextRound,
@@ -74,15 +77,48 @@ export function AssessmentExplorationPanel({
   const refreshGraph = useAtomRefresh(graphAtom);
   const refreshActivity = useAtomRefresh(activityAtom);
   const refreshTodos = useAtomRefresh(todosAtom);
+  const engineStatusAtom = assessmentEngineStatus({
+    environmentId,
+    input: { id: assessmentId },
+  });
+  const engineStatus = AsyncResult.getOrElse(useAtomValue(engineStatusAtom), () => null);
+  const refreshEngineStatus = useAtomRefresh(engineStatusAtom);
   const plan = useAtomCommand(assessmentPlanNextRound);
   const dispatch = useAtomCommand(assessmentDispatchIntent);
   const addHints = useAtomCommand(assessmentHintsAdd);
   const controlIntent = useAtomCommand(assessmentIntentsControl);
+  const startEngine = useAtomCommand(assessmentEngineStart);
+  const controlEngine = useAtomCommand(assessmentControl);
   const refreshAll = () => {
     refreshGraph();
     refreshActivity();
     refreshTodos();
+    refreshEngineStatus();
     onChanged();
+  };
+  const runEngine = async () => {
+    if (chosen === undefined) return;
+    setPending(true);
+    const outcome = await startEngine({
+      environmentId,
+      input: {
+        assessmentId,
+        modelSelection: chosen.selection,
+        workerSlots: overview.assessment.workerSlots,
+      },
+    });
+    setPending(false);
+    if (outcome._tag === "Success") refreshAll();
+    else console.error("assessment engine start failed", outcome.cause);
+  };
+  const control = async (action: "pause" | "resume" | "stop") => {
+    setPending(true);
+    const outcome = await controlEngine({
+      environmentId,
+      input: { id: assessmentId, action },
+    });
+    setPending(false);
+    if (outcome._tag === "Success") refreshAll();
   };
   const planRound = async () => {
     if (chosen === undefined) return;
@@ -177,6 +213,46 @@ export function AssessmentExplorationPanel({
           >
             {gt`Plan next round`}
           </Button>
+          {engineStatus?.running === true ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="compact"
+                disabled={pending}
+                onClick={() => void control("pause")}
+              >
+                {gt`Pause`}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="compact"
+                disabled={pending}
+                onClick={() => void control("stop")}
+              >
+                {gt`Stop`}
+              </Button>
+            </>
+          ) : overview.assessment.status === "paused" ? (
+            <Button
+              type="button"
+              size="compact"
+              disabled={pending}
+              onClick={() => void control("resume")}
+            >
+              {gt`Resume`}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="compact"
+              disabled={pending || chosen === undefined}
+              onClick={() => void runEngine()}
+            >
+              {gt`Run assessment`}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -207,6 +283,9 @@ export function AssessmentExplorationPanel({
           </p>
           <p className="text-xs text-muted-foreground">
             {gt`${openIntents.length} open · ${runningIntents.length} running · ${facts.length} facts · ${hints.length} hints`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {gt`Engine: ${engineStatus?.engineStatus ?? "idle"} · ${engineStatus?.activeWorkers ?? 0} active workers`}
           </p>
         </div>
         <div className="rounded-md border p-2 text-sm">
