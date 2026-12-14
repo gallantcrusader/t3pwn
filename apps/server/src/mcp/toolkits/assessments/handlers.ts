@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as AssessmentEngine from "../../../assessments/AssessmentEngine.ts";
 import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
 import * as Assessments from "../../../assessments/AssessmentService.ts";
+import { governed } from "../../../policy/toolPolicyGate.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { readCaller, resolveProjectId } from "../../threadAccess.ts";
 import { AssessmentsToolkit } from "./tools.ts";
@@ -69,6 +70,27 @@ const ownedTarget = Effect.fn("mcp.assessmentsOwnedTarget")(function* (
   return { assessment, service, role };
 });
 
+/**
+ * A mutation on one assessment: access and role checks first, then the tool policy gate, so a
+ * refused caller never raises an approval.
+ */
+const governedWrites = <P, A, E, R>(
+  toolName: string,
+  assessmentIdOf: (input: P) => AssessmentId,
+  roles: ReadonlyArray<AssessmentThreadRole>,
+  handle: (
+    input: P,
+    owned: Effect.Success<ReturnType<typeof ownedTarget>>,
+  ) => Effect.Effect<A, E, R>,
+) =>
+  McpToolAccess.writes((input: P) =>
+    ownedTarget(assessmentIdOf(input), roles).pipe(
+      Effect.flatMap((owned) =>
+        governed(toolName, assessmentIdOf, (params: P) => handle(params, owned))(input),
+      ),
+    ),
+  );
+
 export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
   create_assessment: McpToolAccess.writes(
     (input) =>
@@ -84,11 +106,11 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
       return yield* service.list({ ...input, projectId });
     }),
   ),
-  assessment_target_add: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      const { service } = yield* ownedTarget(input.assessmentId, ANY_ROLE);
-      return yield* service.addTargets(input);
-    }),
+  assessment_target_add: governedWrites(
+    "assessment_target_add",
+    (input) => input.assessmentId,
+    ANY_ROLE,
+    (input, { service }) => service.addTargets(input),
   ),
   assessment_target_list: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
@@ -108,52 +130,64 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
       return yield* service.overview(input.id);
     }),
   ),
-  assessment_goal_add: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      const { service } = yield* ownedTarget(input.assessmentId, PLANNING);
-      return yield* service.addGoals(input);
-    }),
+  assessment_goal_add: governedWrites(
+    "assessment_goal_add",
+    (input) => input.assessmentId,
+    PLANNING,
+    (input, { service }) => service.addGoals(input),
   ),
-  assessment_intent_add: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      const { service } = yield* ownedTarget(input.assessmentId, PLANNING);
-      return yield* service.addIntents(input);
-    }),
+  assessment_intent_add: governedWrites(
+    "assessment_intent_add",
+    (input) => input.assessmentId,
+    PLANNING,
+    (input, { service }) => service.addIntents(input),
   ),
-  assessment_fact_record: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      const { service } = yield* ownedTarget(input.assessmentId, WORKING);
-      return yield* service.recordFact(input);
-    }),
+  assessment_fact_record: governedWrites(
+    "assessment_fact_record",
+    (input) => input.assessmentId,
+    WORKING,
+    (input, { service }) => service.recordFact(input),
   ),
-  assessment_hint_add: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      yield* ownedTarget(input.assessmentId, PLANNING);
-      return yield* (yield* AssessmentGraph.AssessmentGraphService).addHints(input);
-    }),
+  assessment_hint_add: governedWrites(
+    "assessment_hint_add",
+    (input) => input.assessmentId,
+    PLANNING,
+    (input) =>
+      Effect.gen(function* () {
+        return yield* (yield* AssessmentGraph.AssessmentGraphService).addHints(input);
+      }),
   ),
-  assessment_intent_control: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      const { role } = yield* ownedTarget(input.assessmentId, ANY_ROLE);
-      if (role !== undefined && !INTENT_ACTIONS[role].includes(input.action))
-        return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message: `The assessment ${role} role can only ${INTENT_ACTIONS[role].join(" or ")} intents.`,
-        });
-      return yield* (yield* AssessmentGraph.AssessmentGraphService).controlIntent(input);
-    }),
+  assessment_intent_control: governedWrites(
+    "assessment_intent_control",
+    (input) => input.assessmentId,
+    ANY_ROLE,
+    (input, { role }) =>
+      Effect.gen(function* () {
+        if (role !== undefined && !INTENT_ACTIONS[role].includes(input.action))
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: `The assessment ${role} role can only ${INTENT_ACTIONS[role].join(" or ")} intents.`,
+          });
+        return yield* (yield* AssessmentGraph.AssessmentGraphService).controlIntent(input);
+      }),
   ),
-  assessment_todos_update: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      yield* ownedTarget(input.assessmentId, PLANNING);
-      return yield* (yield* AssessmentGraph.AssessmentGraphService).updateTodos(input);
-    }),
+  assessment_todos_update: governedWrites(
+    "assessment_todos_update",
+    (input) => input.assessmentId,
+    PLANNING,
+    (input) =>
+      Effect.gen(function* () {
+        return yield* (yield* AssessmentGraph.AssessmentGraphService).updateTodos(input);
+      }),
   ),
-  assessment_goal_met: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      yield* ownedTarget(input.assessmentId, PLANNING);
-      return yield* (yield* AssessmentEngine.AssessmentEngine).markGoalMet(input);
-    }),
+  assessment_goal_met: governedWrites(
+    "assessment_goal_met",
+    (input) => input.assessmentId,
+    PLANNING,
+    (input) =>
+      Effect.gen(function* () {
+        return yield* (yield* AssessmentEngine.AssessmentEngine).markGoalMet(input);
+      }),
   ),
   assessment_worker_trace: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
@@ -161,25 +195,34 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
       return yield* (yield* AssessmentGraph.AssessmentGraphService).workerTrace(input);
     }),
   ),
-  assessment_kill_work: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      yield* ownedTarget(input.assessmentId, PLANNING);
-      yield* (yield* AssessmentEngine.AssessmentEngine).killWork(input);
-      return {};
-    }),
+  assessment_kill_work: governedWrites(
+    "assessment_kill_work",
+    (input) => input.assessmentId,
+    PLANNING,
+    (input) =>
+      Effect.gen(function* () {
+        yield* (yield* AssessmentEngine.AssessmentEngine).killWork(input);
+        return {};
+      }),
   ),
-  assessment_steer_work: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      yield* ownedTarget(input.assessmentId, PLANNING);
-      yield* (yield* AssessmentEngine.AssessmentEngine).steerWork(input);
-      return {};
-    }),
+  assessment_steer_work: governedWrites(
+    "assessment_steer_work",
+    (input) => input.assessmentId,
+    PLANNING,
+    (input) =>
+      Effect.gen(function* () {
+        yield* (yield* AssessmentEngine.AssessmentEngine).steerWork(input);
+        return {};
+      }),
   ),
-  assessment_constraint_add: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      yield* ownedTarget(input.assessmentId, CONTROL);
-      return yield* (yield* AssessmentGraph.AssessmentGraphService).addConstraints(input);
-    }),
+  assessment_constraint_add: governedWrites(
+    "assessment_constraint_add",
+    (input) => input.assessmentId,
+    CONTROL,
+    (input) =>
+      Effect.gen(function* () {
+        return yield* (yield* AssessmentGraph.AssessmentGraphService).addConstraints(input);
+      }),
   ),
   assessment_activity_list: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
@@ -187,10 +230,10 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
       return yield* (yield* AssessmentGraph.AssessmentGraphService).activity(input);
     }),
   ),
-  control_assessment: McpToolAccess.writes((input) =>
-    Effect.gen(function* () {
-      const { service } = yield* ownedTarget(input.id, CONTROL);
-      return yield* service.control(input);
-    }),
+  control_assessment: governedWrites(
+    "control_assessment",
+    (input) => input.id,
+    CONTROL,
+    (input, { service }) => service.control(input),
   ),
 });

@@ -7,12 +7,14 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import {
   CommandId,
+  FindingError,
   FindingId,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
   TurnId,
   TargetAssetId,
+  TrafficExchangeId,
   type FindingCreateInput,
 } from "@t3tools/contracts";
 import { ChildProcessSpawner } from "effect/process";
@@ -543,5 +545,79 @@ describe("FindingsService", () => {
         .pipe(Effect.flip);
       expect(invalid.reason).toBe("invalid-reference");
     }).pipe(Effect.provide(service)),
+  );
+  it.effect(
+    "writes notification events in the finding's own transaction, and none for a rolled-back create or an unchanged status",
+    () =>
+      Effect.gen(function* () {
+        const findings = yield* setup;
+        const sql = yield* SqlClient.SqlClient;
+        const events = () =>
+          sql<{
+            readonly findingId: string;
+            readonly type: string;
+            readonly severity: string;
+            readonly snapshot: string;
+          }>`SELECT finding_id AS "findingId", type, severity, snapshot_json AS "snapshot"
+            FROM notification_events ORDER BY rowid`;
+        const primary = yield* findings.create(input);
+        const duplicate = yield* findings.create({ ...input, severity: "low" });
+        yield* findings.updateStatus({ projectId, id: primary.id, status: "confirmed" });
+        yield* findings.updateStatus({ projectId, id: primary.id, status: "confirmed" });
+        yield* findings.merge({ projectId, id: primary.id, duplicateIds: [duplicate.id] });
+        yield* findings.unmerge({ projectId, id: duplicate.id });
+        const rows = (yield* events()).map((row) => ({
+          ...row,
+          snapshot: JSON.parse(row.snapshot),
+        }));
+        expect(rows.map((row) => [row.findingId, row.type, row.severity])).toEqual([
+          [primary.id, "finding.created", "high"],
+          [duplicate.id, "finding.created", "low"],
+          [primary.id, "finding.status_changed", "high"],
+          [duplicate.id, "finding.status_changed", "low"],
+          [duplicate.id, "finding.status_changed", "low"],
+        ]);
+        expect(rows[0]!.snapshot).toMatchObject({
+          title: input.title,
+          severity: "high",
+          status: "open",
+          assetIds: [],
+        });
+        expect(rows[2]!.snapshot).toMatchObject({
+          status: "confirmed",
+          previousStatus: "open",
+          transition: "status",
+        });
+        expect(rows[3]!.snapshot).toMatchObject({ transition: "merged", mergedInto: primary.id });
+        expect(rows[4]!.snapshot).toMatchObject({ transition: "unmerged", mergedInto: null });
+      }).pipe(Effect.provide(service)),
+  );
+
+  it.effect("leaves no notification event when the finding's transaction fails", () =>
+    Effect.gen(function* () {
+      const findings = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      const failed = yield* findings
+        .create({ ...input, trafficRefs: [TrafficExchangeId.make(1)] })
+        .pipe(Effect.flip);
+      expect(failed.reason).toBe("invalid-reference");
+      expect(yield* sql`SELECT id FROM project_findings`).toEqual([]);
+      expect(yield* sql`SELECT id FROM notification_events`).toEqual([]);
+    }).pipe(
+      Effect.provide(
+        Findings.layer.pipe(
+          Layer.provideMerge(database),
+          Layer.provide(NodeCrypto.layer),
+          Layer.provide(
+            Layer.mock(TrafficEvidence.TrafficEvidenceService)({
+              listForFinding: () => Effect.succeed([]),
+              bindRefs: () => Effect.fail(new FindingError({ reason: "invalid-reference" })),
+            }),
+          ),
+          Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+          Layer.provide(Layer.mock(SecurityWorkflows.SecurityWorkflowService)({})),
+        ),
+      ),
+    ),
   );
 });

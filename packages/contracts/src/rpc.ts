@@ -175,6 +175,54 @@ import {
   AssessmentTodosUpdateInput,
 } from "./assessment.ts";
 import {
+  ToolApprovalDecisionInput,
+  ToolApprovalDecisionResult,
+  ToolApprovalListInput,
+  ToolApprovalListResult,
+  ToolAuditListInput,
+  ToolAuditListResult,
+  ToolPolicyError,
+  ToolPolicyRule,
+  ToolPolicyRuleCreateInput,
+  ToolPolicyRuleDeleteInput,
+  ToolPolicyRuleListInput,
+  ToolPolicyRuleListResult,
+  ToolPolicyRuleUpdateInput,
+} from "./toolPolicy.ts";
+import {
+  AssessmentReportGetInput,
+  AssessmentReportInput,
+  AssessmentReportListInput,
+  AssessmentReportListResult,
+  AssessmentReportResult,
+  FindingDeepenInput,
+  FindingDeepenResult,
+  FindingDeliveryError,
+  FindingRetest,
+  FindingRetestCancelInput,
+  FindingRetestInput,
+  FindingRetestListInput,
+  FindingRetestListResult,
+  FindingRetestResult,
+  FindingRetestVerdictInput,
+  FindingRetestVerdictResult,
+} from "./findingDelivery.ts";
+import {
+  NotificationChannel,
+  NotificationChannelKey,
+  NotificationChannelListInput,
+  NotificationChannelListResult,
+  NotificationChannelUpsertInput,
+  NotificationDeliveryListInput,
+  NotificationDeliveryListResult,
+  NotificationDeliveryResendInput,
+  NotificationDeliverySummary,
+  NotificationChannelTestResult,
+  NotificationEventListInput,
+  NotificationEventListResult,
+  NotificationError,
+} from "./notification.ts";
+import {
   TrafficBodyInput,
   TrafficBodyResult,
   TrafficCompactResult,
@@ -851,6 +899,28 @@ export const WS_METHODS = {
   assessmentsEngineStart: "assessments.engineStart",
   assessmentsEngineStatus: "assessments.engineStatus",
   assessmentsDelete: "assessments.delete",
+  policyRulesList: "policy.rules.list",
+  policyRulesCreate: "policy.rules.create",
+  policyRulesUpdate: "policy.rules.update",
+  policyRulesDelete: "policy.rules.delete",
+  policyApprovalsList: "policy.approvals.list",
+  policyApprovalsDecide: "policy.approvals.decide",
+  policyAuditList: "policy.audit.list",
+  notificationChannelsList: "notifications.channels.list",
+  notificationChannelsUpsert: "notifications.channels.upsert",
+  notificationChannelsDelete: "notifications.channels.delete",
+  notificationChannelsTest: "notifications.channels.test",
+  notificationEventsList: "notifications.events.list",
+  notificationDeliveriesList: "notifications.deliveries.list",
+  notificationDeliveriesResend: "notifications.deliveries.resend",
+  findingReportGenerate: "findings.report.generate",
+  findingReportList: "findings.report.list",
+  findingReportGet: "findings.report.get",
+  findingRetestStart: "findings.retest.start",
+  findingRetestVerdict: "findings.retest.verdict",
+  findingRetestCancel: "findings.retest.cancel",
+  findingRetestList: "findings.retest.list",
+  findingDeepen: "findings.deepen",
   assessmentTargetsAdd: "assessments.targetsAdd",
   assessmentTargetsList: "assessments.targetsList",
   assessmentGoalsAdd: "assessments.goalsAdd",
@@ -2946,6 +3016,116 @@ const WsAssessmentsDeleteRpc = Rpc.make(WS_METHODS.assessmentsDelete, {
   success: Schema.Void,
   error: assessmentRpcError,
 });
+const WsPolicyRulesListRpc = Rpc.make(WS_METHODS.policyRulesList, {
+  payload: ToolPolicyRuleListInput,
+  success: ToolPolicyRuleListResult,
+  error: ToolPolicyError,
+});
+const WsPolicyRulesCreateRpc = Rpc.make(WS_METHODS.policyRulesCreate, {
+  payload: ToolPolicyRuleCreateInput,
+  success: ToolPolicyRule,
+  error: ToolPolicyError,
+});
+const WsPolicyRulesUpdateRpc = Rpc.make(WS_METHODS.policyRulesUpdate, {
+  payload: ToolPolicyRuleUpdateInput,
+  success: ToolPolicyRule,
+  error: ToolPolicyError,
+});
+const WsPolicyRulesDeleteRpc = Rpc.make(WS_METHODS.policyRulesDelete, {
+  payload: ToolPolicyRuleDeleteInput,
+  success: Schema.Void,
+  error: ToolPolicyError,
+});
+const WsPolicyApprovalsListRpc = Rpc.make(WS_METHODS.policyApprovalsList, {
+  payload: ToolApprovalListInput,
+  success: ToolApprovalListResult,
+  error: ToolPolicyError,
+});
+const WsPolicyApprovalsDecideRpc = Rpc.make(WS_METHODS.policyApprovalsDecide, {
+  payload: ToolApprovalDecisionInput,
+  success: ToolApprovalDecisionResult,
+  error: ToolPolicyError,
+});
+const WsPolicyAuditListRpc = Rpc.make(WS_METHODS.policyAuditList, {
+  payload: ToolAuditListInput,
+  success: ToolAuditListResult,
+  error: ToolPolicyError,
+});
+const WsNotificationChannelsListRpc = Rpc.make(WS_METHODS.notificationChannelsList, {
+  payload: NotificationChannelListInput,
+  success: NotificationChannelListResult,
+  error: NotificationError,
+});
+const WsNotificationChannelsUpsertRpc = Rpc.make(WS_METHODS.notificationChannelsUpsert, {
+  payload: NotificationChannelUpsertInput,
+  success: NotificationChannel,
+  error: NotificationError,
+});
+const WsNotificationChannelsDeleteRpc = Rpc.make(WS_METHODS.notificationChannelsDelete, {
+  payload: NotificationChannelKey,
+  success: Schema.Void,
+  error: NotificationError,
+});
+const WsNotificationChannelsTestRpc = Rpc.make(WS_METHODS.notificationChannelsTest, {
+  payload: NotificationChannelKey,
+  success: NotificationChannelTestResult,
+  error: NotificationError,
+});
+const WsNotificationEventsListRpc = Rpc.make(WS_METHODS.notificationEventsList, {
+  payload: NotificationEventListInput,
+  success: NotificationEventListResult,
+  error: NotificationError,
+});
+const WsNotificationDeliveriesListRpc = Rpc.make(WS_METHODS.notificationDeliveriesList, {
+  payload: NotificationDeliveryListInput,
+  success: NotificationDeliveryListResult,
+  error: NotificationError,
+});
+const WsNotificationDeliveriesResendRpc = Rpc.make(WS_METHODS.notificationDeliveriesResend, {
+  payload: NotificationDeliveryResendInput,
+  success: NotificationDeliverySummary,
+  error: NotificationError,
+});
+const WsFindingReportGenerateRpc = Rpc.make(WS_METHODS.findingReportGenerate, {
+  payload: AssessmentReportInput,
+  success: AssessmentReportResult,
+  error: FindingDeliveryError,
+});
+const WsFindingReportListRpc = Rpc.make(WS_METHODS.findingReportList, {
+  payload: AssessmentReportListInput,
+  success: AssessmentReportListResult,
+  error: FindingDeliveryError,
+});
+const WsFindingReportGetRpc = Rpc.make(WS_METHODS.findingReportGet, {
+  payload: AssessmentReportGetInput,
+  success: AssessmentReportResult,
+  error: FindingDeliveryError,
+});
+const WsFindingRetestStartRpc = Rpc.make(WS_METHODS.findingRetestStart, {
+  payload: FindingRetestInput,
+  success: FindingRetestResult,
+  error: FindingDeliveryError,
+});
+const WsFindingRetestVerdictRpc = Rpc.make(WS_METHODS.findingRetestVerdict, {
+  payload: FindingRetestVerdictInput,
+  success: FindingRetestVerdictResult,
+  error: FindingDeliveryError,
+});
+const WsFindingRetestCancelRpc = Rpc.make(WS_METHODS.findingRetestCancel, {
+  payload: FindingRetestCancelInput,
+  success: FindingRetest,
+  error: FindingDeliveryError,
+});
+const WsFindingRetestListRpc = Rpc.make(WS_METHODS.findingRetestList, {
+  payload: FindingRetestListInput,
+  success: FindingRetestListResult,
+  error: FindingDeliveryError,
+});
+const WsFindingDeepenRpc = Rpc.make(WS_METHODS.findingDeepen, {
+  payload: FindingDeepenInput,
+  success: FindingDeepenResult,
+  error: FindingDeliveryError,
+});
 const trafficRpcError = Schema.Union([TrafficError, EnvironmentAuthorizationError]);
 const findingsTrafficRpcError = Schema.Union([
   FindingError,
@@ -3359,6 +3539,28 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssessmentsEngineStartRpc,
   WsAssessmentsEngineStatusRpc,
   WsAssessmentsDeleteRpc,
+  WsPolicyRulesListRpc,
+  WsPolicyRulesCreateRpc,
+  WsPolicyRulesUpdateRpc,
+  WsPolicyRulesDeleteRpc,
+  WsPolicyApprovalsListRpc,
+  WsPolicyApprovalsDecideRpc,
+  WsPolicyAuditListRpc,
+  WsNotificationChannelsListRpc,
+  WsNotificationChannelsUpsertRpc,
+  WsNotificationChannelsDeleteRpc,
+  WsNotificationChannelsTestRpc,
+  WsNotificationEventsListRpc,
+  WsNotificationDeliveriesListRpc,
+  WsNotificationDeliveriesResendRpc,
+  WsFindingReportGenerateRpc,
+  WsFindingReportListRpc,
+  WsFindingReportGetRpc,
+  WsFindingRetestStartRpc,
+  WsFindingRetestVerdictRpc,
+  WsFindingRetestCancelRpc,
+  WsFindingRetestListRpc,
+  WsFindingDeepenRpc,
   WsAssessmentTargetsAddRpc,
   WsAssessmentTargetsListRpc,
   WsAssessmentGoalsAddRpc,

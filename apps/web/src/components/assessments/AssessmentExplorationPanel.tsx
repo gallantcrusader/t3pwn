@@ -22,6 +22,7 @@ import {
   assessmentsActivity,
   assessmentsGraph,
 } from "../../state/assessments";
+import { findingReportGenerate } from "../../state/findingDelivery";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -89,6 +90,7 @@ export function AssessmentExplorationPanel({
   const controlIntent = useAtomCommand(assessmentIntentsControl);
   const startEngine = useAtomCommand(assessmentEngineStart);
   const controlEngine = useAtomCommand(assessmentControl);
+  const generateReport = useAtomCommand(findingReportGenerate);
   const refreshAll = () => {
     refreshGraph();
     refreshActivity();
@@ -110,6 +112,23 @@ export function AssessmentExplorationPanel({
     setPending(false);
     if (outcome._tag === "Success") refreshAll();
     else console.error("assessment engine start failed", outcome.cause);
+  };
+  const downloadReport = async () => {
+    setPending(true);
+    const outcome = await generateReport({
+      environmentId,
+      input: { projectId: project.id, assessmentId, format: "markdown" },
+    });
+    setPending(false);
+    if (outcome._tag === "Success") {
+      const blob = new Blob([outcome.value.content], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = outcome.value.filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    }
   };
   const control = async (action: "pause" | "resume" | "stop") => {
     setPending(true);
@@ -253,6 +272,15 @@ export function AssessmentExplorationPanel({
               {gt`Run assessment`}
             </Button>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="compact"
+            disabled={pending}
+            onClick={() => void downloadReport()}
+          >
+            {gt`Download report`}
+          </Button>
         </div>
       </div>
 

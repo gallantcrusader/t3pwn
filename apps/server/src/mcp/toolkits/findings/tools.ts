@@ -7,6 +7,9 @@ import {
   FindingListResult,
   FindingMergeInput,
   FindingSummary,
+  FindingDeliveryError,
+  FindingRetestVerdictInput,
+  FindingRetestVerdictResult,
   FindingUpdateStatusInput,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -16,14 +19,16 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { Tool, Toolkit } from "effect/ai";
 import * as Findings from "../../../findings/FindingsService.ts";
+import * as FindingRetest from "../../../findings/FindingRetestService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const shared = {
-  failure: Schema.Union([FindingError, OrchestratorMcpFailure]),
+  failure: Schema.Union([FindingError, FindingDeliveryError, OrchestratorMcpFailure]),
   failureMode: "return" as const,
   dependencies: [
     Findings.FindingsService,
+    FindingRetest.FindingRetestService,
     ThreadManagement.ThreadManagementService,
     McpInvocationContext.McpInvocationContext,
   ],
@@ -87,6 +92,18 @@ export const FindingsToolkit = Toolkit.make(
       "Set a finding's review status: open, confirmed, fixed, false-positive or wont-fix. Use open to reopen it. Only mark fixed after checking the fix. Omit projectId for this thread's project.",
     parameters: Schema.Struct({ ...FindingUpdateStatusInput.fields, ...target }),
     success: FindingSummary,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, false),
+  Tool.make("finding_retest_verdict", {
+    ...shared,
+    description:
+      "Record the verdict for a finding retest thread: fixed, not-fixed or inconclusive. A fixed verdict marks the finding fixed once the retest run completed. Repeating the same verdict is harmless; a different verdict conflicts. Omit projectId for this thread's project.",
+    parameters: Schema.Struct({
+      ...Struct.omit(FindingRetestVerdictInput.fields, ["projectId"]),
+      ...target,
+    }),
+    success: FindingRetestVerdictResult,
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, false),

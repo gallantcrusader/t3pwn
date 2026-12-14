@@ -204,6 +204,10 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
+import * as ToolPolicy from "./policy/ToolPolicyService.ts";
+import * as Notification from "./notifications/NotificationService.ts";
+import * as FindingReport from "./findings/FindingReportService.ts";
+import * as FindingRetest from "./findings/FindingRetestService.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
 import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
 import * as TrafficProxy from "./traffic/TrafficProxy.ts";
@@ -942,6 +946,11 @@ const layerAssessmentEngine = AssessmentEngine.layer.pipe(
   Layer.provideMerge(layerAssessmentPlanning),
 );
 
+const layerFindingRetest = FindingRetest.layer.pipe(
+  Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
+  Layer.provideMerge(layerAssessmentEngine),
+);
+
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(layerPersistence),
   Layer.provideMerge(TargetAssets.layer),
@@ -949,12 +958,30 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       AssessmentGraph.layer,
+      ToolPolicy.layer,
+      Notification.layerLive.pipe(Layer.provide(ServerSecretStore.layer)),
+      FindingReport.layer.pipe(
+        Layer.provide(Assessments.layer),
+        Layer.provide(TrafficEvidence.layer.pipe(Layer.provide(TrafficStore.layer))),
+      ),
       TrafficStore.layer,
       TrafficProxy.layer,
       TrafficEvidence.layer.pipe(Layer.provide(TrafficStore.layer)),
     ),
   ),
   Layer.provideMerge(layerUsage),
+  (layer) =>
+    Layer.merge(
+      layer,
+      Layer.effectDiscard(
+        Effect.gen(function* () {
+          const notifications = yield* Notification.NotificationService;
+          yield* notifications.start();
+        }),
+      ).pipe(
+        Layer.provideMerge(Notification.layerLive.pipe(Layer.provide(ServerSecretStore.layer))),
+      ),
+    ),
   Layer.provideMerge(layerBackground),
   // The same layer the event sink uses; memoized, subscriptions and batch ranking share it.
   Layer.provideMerge(ThreadViewers.layer),
@@ -1106,6 +1133,7 @@ const layerMakeRoutes = layerMakeRoutesBase.pipe(
   Layer.provide(ServerHttp.layerHttpCompression),
   Layer.provideMerge(layerAssessmentPlanning),
   Layer.provideMerge(layerAssessmentEngine),
+  Layer.provideMerge(layerFindingRetest),
   (layer) =>
     Layer.merge(
       layer,
@@ -1113,8 +1141,10 @@ const layerMakeRoutes = layerMakeRoutesBase.pipe(
         Effect.gen(function* () {
           const engine = yield* AssessmentEngine.AssessmentEngine;
           yield* engine.recover();
+          const retests = yield* FindingRetest.FindingRetestService;
+          yield* retests.recover();
         }),
-      ).pipe(Layer.provideMerge(layerAssessmentEngine)),
+      ).pipe(Layer.provideMerge(layerAssessmentEngine), Layer.provideMerge(layerFindingRetest)),
     ),
 );
 
@@ -1436,7 +1466,7 @@ const layerMakeServer = Layer.unwrap(
         Layer.provide(layerLauncher),
         // Route handlers share the already-built runtime services, including assessment planning.
         Layer.provideMerge(layerRuntimeServices),
-      ),
+      ) as unknown as Layer.Layer<never, never, never>,
       {
         disableLogger: !config.logWebSocketEvents,
         routerConfig: HTTP_ROUTER_CONFIG,

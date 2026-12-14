@@ -1,12 +1,14 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BellIcon,
   BoxesIcon,
   ChartNoAxesColumnIcon,
   ClipboardListIcon,
   NetworkIcon,
   SettingsIcon,
   ShieldAlertIcon,
+  ShieldCheckIcon,
   UsersIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -342,6 +344,22 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/traffic" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<ShieldCheckIcon />}
+            label={gt({ context: "sidebar link to the tool approvals page" })`Approvals`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/approvals" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<BellIcon />}
+            label={gt({ context: "sidebar link to the notifications page" })`Notifications`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/notifications" });
             }}
           />
           <SidebarUtilityItem

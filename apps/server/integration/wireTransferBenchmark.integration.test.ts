@@ -146,6 +146,10 @@ import * as Assessments from "../src/assessments/AssessmentService.ts";
 import * as AssessmentGraph from "../src/assessments/AssessmentGraphService.ts";
 import * as AssessmentPlanning from "../src/assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "../src/assessments/AssessmentEngine.ts";
+import * as ToolPolicy from "../src/policy/ToolPolicyService.ts";
+import * as Notification from "../src/notifications/NotificationService.ts";
+import * as FindingReport from "../src/findings/FindingReportService.ts";
+import * as FindingRetest from "../src/findings/FindingRetestService.ts";
 import * as TrafficEvidence from "../src/traffic/TrafficEvidenceService.ts";
 import * as TrafficProxy from "../src/traffic/TrafficProxy.ts";
 import * as TrafficStore from "../src/traffic/TrafficStore.ts";
@@ -1442,6 +1446,10 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
         Layer.mock(AssessmentPlanning.AssessmentPlanningService)({}),
         Layer.mock(AssessmentEngine.AssessmentEngine)({}),
+        Layer.mock(ToolPolicy.ToolPolicyService)({}),
+        Layer.mock(Notification.NotificationService)({}),
+        Layer.mock(FindingReport.FindingReportService)({}),
+        Layer.mock(FindingRetest.FindingRetestService)({}),
         Layer.mock(TrafficStore.TrafficStore)({}),
         Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
         Layer.mock(TrafficProxy.TrafficProxy)({}),

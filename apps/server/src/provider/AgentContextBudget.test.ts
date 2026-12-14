@@ -55,6 +55,10 @@ import * as TargetAssets from "../assets/TargetAssetService.ts";
 import * as Assessments from "../assessments/AssessmentService.ts";
 import * as AssessmentGraph from "../assessments/AssessmentGraphService.ts";
 import * as AssessmentEngine from "../assessments/AssessmentEngine.ts";
+import * as ToolPolicy from "../policy/ToolPolicyService.ts";
+import * as Notification from "../notifications/NotificationService.ts";
+import * as FindingReport from "../findings/FindingReportService.ts";
+import * as FindingRetest from "../findings/FindingRetestService.ts";
 import * as TrafficEvidence from "../traffic/TrafficEvidenceService.ts";
 import * as TrafficStore from "../traffic/TrafficStore.ts";
 import * as Swarms from "../swarms/SwarmService.ts";
@@ -80,6 +84,10 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(Assessments.AssessmentService)({}),
   Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
   Layer.mock(AssessmentEngine.AssessmentEngine)({}),
+  Layer.mock(ToolPolicy.ToolPolicyService)({}),
+  Layer.mock(Notification.NotificationService)({}),
+  Layer.mock(FindingReport.FindingReportService)({}),
+  Layer.mock(FindingRetest.FindingRetestService)({}),
   Layer.mock(TrafficStore.TrafficStore)({}),
   Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
   Layer.mock(Swarms.SwarmService)({}),

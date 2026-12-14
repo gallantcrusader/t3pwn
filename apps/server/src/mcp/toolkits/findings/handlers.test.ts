@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import { Tool } from "effect/ai";
 import * as Findings from "../../../findings/FindingsService.ts";
+import * as FindingRetest from "../../../findings/FindingRetestService.ts";
 import { runMigrations } from "../../../persistence/Migrations.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as SecurityWorkflows from "../../../securityWorkflows/SecurityWorkflowService.ts";
@@ -109,6 +110,7 @@ it.effect(
         const dependencies = Layer.mergeAll(
           Layer.succeed(McpInvocationContext.McpInvocationContext, scope),
           Testkit.liveThreadsLayer,
+          Layer.mock(FindingRetest.FindingRetestService)({}),
           Layer.mock(PeerForwarding.PeerForwarding)({}),
         );
         const toolkit = yield* FindingsToolkit.pipe(

@@ -7,6 +7,7 @@ import type {
   FindingSummary,
   FindingTrafficBinding,
   EnvironmentId,
+  ModelSelection,
   ProjectId,
   ThreadId,
   TrafficExchangeId,
@@ -17,8 +18,10 @@ import { AsyncResult } from "effect/reactivity";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { readThreadShell } from "../../state/entities";
+import { useEnvironmentProviders } from "../../state/environments";
 import {
   findingsDelete,
   findingsDetail,
@@ -27,6 +30,7 @@ import {
   findingsUnmerge,
 } from "../../state/findings";
 import { useEnvironmentQuery } from "../../state/query";
+import { findingRetestStart, findingRetests } from "../../state/findingDelivery";
 import { securityWorkflowsEnvironment } from "../../state/securityWorkflows";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
@@ -36,6 +40,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
 const runStatusLabels = {
   working: msg({ context: "status of a workflow run" })`Working`,
@@ -78,6 +83,31 @@ export function FindingDetail({
   const canMerge = useAtomValue(findingsMerge.permissionAtom(environmentId));
   const canUnmerge = useAtomValue(findingsUnmerge.permissionAtom(environmentId));
   const canStartWorkflow = useAtomValue(findingsStartWorkflow.permissionAtom(environmentId));
+  const providers = useEnvironmentProviders().get(environmentId) ?? [];
+  const settings = useEnvironmentSettings(environmentId);
+  const retestModels = providers
+    .filter((provider) => provider.availability !== "unavailable")
+    .flatMap((provider) =>
+      provider.models.map((model) => ({
+        value: `${provider.instanceId}/${model.slug}`,
+        label: `${provider.displayName ?? provider.driver} · ${model.name}`,
+        selection: { instanceId: provider.instanceId, model: model.slug } as ModelSelection,
+      })),
+    );
+  const defaultRetestModel = project.defaultModelSelection ?? settings.defaultModelSelection;
+  const [retestModelKey, setRetestModelKey] = useState(
+    defaultRetestModel ? `${defaultRetestModel.instanceId}/${defaultRetestModel.model}` : "",
+  );
+  const retestModel =
+    retestModels.find((model) => model.value === retestModelKey) ?? retestModels[0];
+  const retestsAtom = findingRetests({
+    environmentId,
+    input: { projectId: project.id, findingId: id },
+  });
+  const retests = AsyncResult.getOrElse(useAtomValue(retestsAtom), () => null);
+  const refreshRetests = useAtomRefresh(retestsAtom);
+  const startRetest = useAtomCommand(findingRetestStart);
+  const canRetest = useAtomValue(findingRetestStart.permissionAtom(environmentId));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, setPending] = useState(false);
   // Null while the chooser is closed.
@@ -432,6 +462,64 @@ export function FindingDetail({
                   )}
                 </fieldset>
               )}
+              <section className="mt-5 rounded border p-3">
+                <h3 className="text-sm font-semibold">
+                  <T>Retest</T>
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {retests === null || retests.retests.length === 0
+                    ? gt`No retest has run for this finding.`
+                    : gt`Latest retest: ${retests.retests[0]?.status ?? "unknown"} · ${retests.retests[0]?.verdict ?? "no verdict"}`}
+                </p>
+                <div className="mt-2 flex flex-wrap items-end gap-2">
+                  <Select
+                    value={retestModelKey}
+                    onValueChange={(value) => {
+                      if (value !== null) setRetestModelKey(value);
+                    }}
+                  >
+                    <SelectTrigger aria-label={gt`Retest model`} className="w-56">
+                      <SelectValue>{retestModel?.label ?? gt`No model available`}</SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup>
+                      {retestModels.map((model) => (
+                        <SelectItem key={model.value} value={model.value}>
+                          {model.label}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      !canRetest ||
+                      pending ||
+                      retestModel === undefined ||
+                      finding.mergedInto !== null
+                    }
+                    onClick={() => {
+                      if (retestModel === undefined) return;
+                      setPending(true);
+                      void startRetest({
+                        environmentId,
+                        input: {
+                          projectId: project.id,
+                          findingId: id,
+                          modelSelection: retestModel.selection,
+                          runtimeMode: "full-access",
+                          interactionMode: "default",
+                        },
+                      }).then(() => {
+                        setPending(false);
+                        refreshRetests();
+                      });
+                    }}
+                  >
+                    <T>Start retest</T>
+                  </Button>
+                </div>
+              </section>
               <div className="mt-5 flex flex-wrap gap-2">
                 {finding.mergedInto !== null ? null : chosen === null ? (
                   <Button

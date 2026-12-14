@@ -819,6 +819,18 @@
     "./pull-request-references": {
       "types": "./src/pullRequestReferences.ts",
       "default": "./src/pullRequestReferences.ts"
+    },
+    "./state/policy": {
+      "types": "./src/state/policy.ts",
+      "default": "./src/state/policy.ts"
+    },
+    "./state/notifications": {
+      "types": "./src/state/notifications.ts",
+      "default": "./src/state/notifications.ts"
+    },
+    "./state/findingDelivery": {
+      "types": "./src/state/findingDelivery.ts",
+      "default": "./src/state/findingDelivery.ts"
     }
   },
   "scripts": {

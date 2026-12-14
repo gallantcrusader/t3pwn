@@ -28,6 +28,7 @@ import type * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as TrafficEvidence from "../traffic/TrafficEvidenceService.ts";
+import * as NotificationEvents from "../notifications/NotificationEvents.ts";
 
 export class FindingsService extends Context.Service<
   FindingsService,
@@ -116,6 +117,7 @@ const make = Effect.gen(function* () {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const workflows = yield* SecurityWorkflows.SecurityWorkflowService;
   const trafficEvidence = yield* TrafficEvidence.TrafficEvidenceService;
+  const events = yield* NotificationEvents.NotificationEvents;
   const summaryColumns = sql`id, project_id AS "projectId", thread_id AS "threadId", turn_id AS "turnId",
     severity, title, status, created_at AS "createdAt", merged_into AS "mergedInto",
     COALESCE((SELECT json_group_array(asset_id) FROM finding_assets
@@ -294,7 +296,9 @@ const make = Effect.gen(function* () {
       if (input.trafficRefs !== undefined && input.trafficRefs.length > 0) {
         yield* trafficEvidence.bindRefs(input.projectId, id, input.trafficRefs);
       }
-      return yield* readSummary({ projectId: input.projectId, id });
+      const summary = yield* readSummary({ projectId: input.projectId, id });
+      yield* events.recordFindingCreated(summary);
+      return summary;
     },
     sql.withTransaction,
     Effect.mapError(storageError),
@@ -330,9 +334,13 @@ const make = Effect.gen(function* () {
   const updateStatus = Effect.fn("FindingsService.updateStatus")(
     function* (input: FindingUpdateStatusInput) {
       yield* requireProject(input.projectId);
+      const before = yield* readSummary(input);
       yield* sql`UPDATE project_findings SET status = ${input.status}
       WHERE project_id = ${input.projectId} AND id = ${input.id}`;
-      return yield* readSummary(input);
+      const after = yield* readSummary(input);
+      if (before.status !== after.status)
+        yield* events.recordFindingStatusChanged(after, { from: before.status });
+      return after;
     },
     sql.withTransaction,
     Effect.mapError(storageError),
@@ -355,6 +363,14 @@ const make = Effect.gen(function* () {
       yield* sql`UPDATE project_findings SET merged_into = ${input.id}
         WHERE project_id = ${input.projectId}
           AND (id IN ${sql.in(duplicateIds)} OR merged_into IN ${sql.in(duplicateIds)})`;
+      for (const row of rows) {
+        if (row.id === input.id || row.mergedInto === input.id) continue;
+        const merged = yield* readSummary({ projectId: input.projectId, id: row.id });
+        yield* events.recordFindingStatusChanged(merged, {
+          from: merged.status,
+          transition: "merged",
+        });
+      }
       return yield* readSummary(input);
     },
     sql.withTransaction,
@@ -364,9 +380,16 @@ const make = Effect.gen(function* () {
   const unmerge = Effect.fn("FindingsService.unmerge")(
     function* (input: FindingKey) {
       yield* requireProject(input.projectId);
+      const before = yield* readSummary(input);
       yield* sql`UPDATE project_findings SET merged_into = NULL
         WHERE project_id = ${input.projectId} AND id = ${input.id}`;
-      return yield* readSummary(input);
+      const after = yield* readSummary(input);
+      if (before.mergedInto !== null)
+        yield* events.recordFindingStatusChanged(after, {
+          from: after.status,
+          transition: "unmerged",
+        });
+      return after;
     },
     sql.withTransaction,
     Effect.mapError(storageError),
@@ -460,4 +483,7 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(FindingsService, make);
+// Events are an outbox written in the finding's own transaction, so the recorder is private.
+export const layer = Layer.effect(FindingsService, make).pipe(
+  Layer.provide(NotificationEvents.layer),
+);

@@ -1,3 +1,4 @@
+// @effect-diagnostics anyUnknownInErrorContext:off -- This test builds the full RPC layer; its inferred requirements are intentionally huge.
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
@@ -134,6 +135,10 @@ import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
+import * as ToolPolicy from "./policy/ToolPolicyService.ts";
+import * as Notification from "./notifications/NotificationService.ts";
+import * as FindingReport from "./findings/FindingReportService.ts";
+import * as FindingRetest from "./findings/FindingRetestService.ts";
 import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
 import * as TrafficProxy from "./traffic/TrafficProxy.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
@@ -1623,6 +1628,10 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
   Layer.mock(AssessmentPlanning.AssessmentPlanningService)({}),
   Layer.mock(AssessmentEngine.AssessmentEngine)({}),
+  Layer.mock(ToolPolicy.ToolPolicyService)({}),
+  Layer.mock(Notification.NotificationService)({}),
+  Layer.mock(FindingReport.FindingReportService)({}),
+  Layer.mock(FindingRetest.FindingRetestService)({}),
   Layer.mock(TrafficStore.TrafficStore)({}),
   Layer.mock(TrafficEvidence.TrafficEvidenceService)({}),
   Layer.mock(TrafficProxy.TrafficProxy)({}),

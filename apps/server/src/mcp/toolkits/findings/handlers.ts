@@ -1,6 +1,7 @@
 import { OrchestratorMcpFailure, TurnId, type ProjectId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Findings from "../../../findings/FindingsService.ts";
+import * as FindingRetest from "../../../findings/FindingRetestService.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { readCaller, resolveProjectId } from "../../threadAccess.ts";
 import { FindingsToolkit } from "./tools.ts";
@@ -67,6 +68,15 @@ export const layer = McpToolAccess.toLayer(FindingsToolkit, {
       Effect.gen(function* () {
         const { projectId, service } = yield* target(input.projectId);
         return yield* service.updateStatus({ ...input, projectId });
+      }),
+    { linkedCallers: "allowed" },
+  ),
+  finding_retest_verdict: McpToolAccess.writes(
+    (input) =>
+      Effect.gen(function* () {
+        const { projectId } = yield* target(input.projectId);
+        const retests = yield* FindingRetest.FindingRetestService;
+        return yield* retests.recordVerdict({ ...input, projectId });
       }),
     { linkedCallers: "allowed" },
   ),

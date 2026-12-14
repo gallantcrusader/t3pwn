@@ -87,5 +87,8 @@ export * from "./readAloud.ts";
 export * from "./targetAsset.ts";
 export * from "./assessment.ts";
 export * from "./traffic.ts";
+export * from "./toolPolicy.ts";
 export * from "./securityWorkflow.ts";
 export * from "./engagementScope.ts";
+export * from "./notification.ts";
+export * from "./findingDelivery.ts";

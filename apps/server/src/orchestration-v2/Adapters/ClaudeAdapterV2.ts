@@ -212,6 +212,14 @@ import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryCl
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import {
+  CLAUDE_POLICY_CHECKED_TOOLS,
+  CLAUDE_POLICY_HOOK_TIMEOUT_SECONDS,
+  chainPreToolUseHooks,
+  makeClaudeToolPolicyHook,
+} from "../../policy/claudeToolPolicyHook.ts";
+import { gateToolCall } from "../../policy/toolPolicyGate.ts";
+import { ToolPolicyService } from "../../policy/ToolPolicyService.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
@@ -2765,6 +2773,8 @@ export function makeClaudeQueryOptions(input: {
   readonly permissionMode?: PermissionMode;
   readonly canUseTool?: CanUseTool;
   readonly engagementScopeHook?: HookCallback;
+  /** Runs after the scope hook lets a call through; it may wait on a tool approval. */
+  readonly toolPolicyHook?: HookCallback;
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
@@ -2864,6 +2874,21 @@ export function makeClaudeQueryOptions(input: {
         } as ClaudeSdkSettings);
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
   const scopeHook = input.engagementScopeHook;
+  const policyHook = input.toolPolicyHook;
+  const preToolUse =
+    policyHook === undefined
+      ? scopeHook === undefined
+        ? undefined
+        : { matcher: CLAUDE_SCOPE_CHECKED_TOOLS, hooks: [scopeHook] }
+      : {
+          matcher: [
+            ...new Set([...CLAUDE_SCOPE_CHECKED_TOOLS.split("|"), ...CLAUDE_POLICY_CHECKED_TOOLS]),
+          ].join("|"),
+          hooks: [
+            scopeHook === undefined ? policyHook : chainPreToolUseHooks(scopeHook, policyHook),
+          ],
+          timeout: CLAUDE_POLICY_HOOK_TIMEOUT_SECONDS,
+        };
   const subagentStartHooks = [
     ...(deviceInstructions ? [subagentDeviceInstructions] : []),
     ...(scopeHook === undefined ? [] : [scopeHook]),
@@ -2938,18 +2963,14 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(subagentStartHooks.length === 0 && scopeHook === undefined && input.onStop === undefined
+    ...(subagentStartHooks.length === 0 && preToolUse === undefined && input.onStop === undefined
       ? {}
       : {
           hooks: {
             ...(subagentStartHooks.length === 0
               ? {}
               : { SubagentStart: [{ hooks: subagentStartHooks }] }),
-            ...(scopeHook === undefined
-              ? {}
-              : {
-                  PreToolUse: [{ matcher: CLAUDE_SCOPE_CHECKED_TOOLS, hooks: [scopeHook] }],
-                }),
+            ...(preToolUse === undefined ? {} : { PreToolUse: [preToolUse] }),
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
           },
         }),
@@ -6593,6 +6614,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  const toolPolicy = yield* Effect.serviceOption(ToolPolicyService);
   const { attachmentsDir, fileSystem, path, random, idAllocator, queryRunner } = adapterOptions;
   const loadModelCatalog = (
     adapterOptions.modelCatalog ?? Effect.succeed(BUNDLED_CLAUDE_MODEL_CATALOG)
@@ -15165,6 +15187,22 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                             settings.engagementScopes[turnInput.appThread.projectId] ?? null,
                         ),
                       ),
+                    ),
+                  ),
+                }),
+            ...(Option.isNone(toolPolicy)
+              ? {}
+              : {
+                  // Only assessment threads are governed; other threads keep Claude's own modes.
+                  toolPolicyHook: makeClaudeToolPolicyHook((call, signal) =>
+                    runPromise(
+                      gateToolCall({
+                        ...call,
+                        threadId: turnInput.threadId,
+                        projectId: turnInput.appThread.projectId,
+                        assessmentsOnly: true,
+                      }).pipe(Effect.provideService(ToolPolicyService, toolPolicy.value)),
+                      { signal },
                     ),
                   ),
                 }),

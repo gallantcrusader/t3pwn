@@ -24,11 +24,13 @@ import { Route as ChatTrafficRouteImport } from './routes/_chat.traffic'
 import { Route as ChatSwarmsRouteImport } from './routes/_chat.swarms'
 import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
 import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-requests'
+import { Route as ChatNotificationsRouteImport } from './routes/_chat.notifications'
 import { Route as ChatNewRouteImport } from './routes/_chat.new'
 import { Route as ChatIssuesRouteImport } from './routes/_chat.issues'
 import { Route as ChatFindingsRouteImport } from './routes/_chat.findings'
 import { Route as ChatAssetsRouteImport } from './routes/_chat.assets'
 import { Route as ChatAssessmentsRouteImport } from './routes/_chat.assessments'
+import { Route as ChatApprovalsRouteImport } from './routes/_chat.approvals'
 import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threads.$environmentId.$threadId'
 import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
 import { Route as ChatSettingsVoiceRouteImport } from './routes/_chat.settings.voice'
@@ -136,6 +138,11 @@ const ChatPullRequestsRoute = ChatPullRequestsRouteImport.update({
   path: '/pull-requests',
   getParentRoute: () => ChatRoute,
 } as any)
+const ChatNotificationsRoute = ChatNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ChatNewRoute = ChatNewRouteImport.update({
   id: '/new',
   path: '/new',
@@ -159,6 +166,11 @@ const ChatAssetsRoute = ChatAssetsRouteImport.update({
 const ChatAssessmentsRoute = ChatAssessmentsRouteImport.update({
   id: '/assessments',
   path: '/assessments',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatApprovalsRoute = ChatApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
   getParentRoute: () => ChatRoute,
 } as any)
 const ThreadsEnvironmentIdThreadIdRoute =
@@ -339,11 +351,13 @@ export interface FileRoutesByFullPath {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/approvals': typeof ChatApprovalsRoute
   '/assessments': typeof ChatAssessmentsRoute
   '/assets': typeof ChatAssetsRoute
   '/findings': typeof ChatFindingsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
+  '/notifications': typeof ChatNotificationsRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/settings': typeof ChatSettingsRouteWithChildren
   '/swarms': typeof ChatSwarmsRoute
@@ -391,11 +405,13 @@ export interface FileRoutesByTo {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/approvals': typeof ChatApprovalsRoute
   '/assessments': typeof ChatAssessmentsRoute
   '/assets': typeof ChatAssetsRoute
   '/findings': typeof ChatFindingsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
+  '/notifications': typeof ChatNotificationsRoute
   '/pull-requests': typeof ChatPullRequestsRoute
   '/settings': typeof ChatSettingsRouteWithChildren
   '/swarms': typeof ChatSwarmsRoute
@@ -446,11 +462,13 @@ export interface FileRoutesById {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/_chat/approvals': typeof ChatApprovalsRoute
   '/_chat/assessments': typeof ChatAssessmentsRoute
   '/_chat/assets': typeof ChatAssetsRoute
   '/_chat/findings': typeof ChatFindingsRoute
   '/_chat/issues': typeof ChatIssuesRoute
   '/_chat/new': typeof ChatNewRoute
+  '/_chat/notifications': typeof ChatNotificationsRoute
   '/_chat/pull-requests': typeof ChatPullRequestsRoute
   '/_chat/settings': typeof ChatSettingsRouteWithChildren
   '/_chat/swarms': typeof ChatSwarmsRoute
@@ -502,11 +520,13 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/approvals'
     | '/assessments'
     | '/assets'
     | '/findings'
     | '/issues'
     | '/new'
+    | '/notifications'
     | '/pull-requests'
     | '/settings'
     | '/swarms'
@@ -554,11 +574,13 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/approvals'
     | '/assessments'
     | '/assets'
     | '/findings'
     | '/issues'
     | '/new'
+    | '/notifications'
     | '/pull-requests'
     | '/settings'
     | '/swarms'
@@ -608,11 +630,13 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/_chat/approvals'
     | '/_chat/assessments'
     | '/_chat/assets'
     | '/_chat/findings'
     | '/_chat/issues'
     | '/_chat/new'
+    | '/_chat/notifications'
     | '/_chat/pull-requests'
     | '/_chat/settings'
     | '/_chat/swarms'
@@ -774,6 +798,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatPullRequestsRouteImport
       parentRoute: typeof ChatRoute
     }
+    '/_chat/notifications': {
+      id: '/_chat/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof ChatNotificationsRouteImport
+      parentRoute: typeof ChatRoute
+    }
     '/_chat/new': {
       id: '/_chat/new'
       path: '/new'
@@ -807,6 +838,13 @@ declare module '@tanstack/react-router' {
       path: '/assessments'
       fullPath: '/assessments'
       preLoaderRoute: typeof ChatAssessmentsRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/approvals': {
+      id: '/_chat/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof ChatApprovalsRouteImport
       parentRoute: typeof ChatRoute
     }
     '/threads/$environmentId/$threadId': {
@@ -1103,11 +1141,13 @@ const ChatSettingsRouteWithChildren = ChatSettingsRoute._addFileChildren(
 )
 
 interface ChatRouteChildren {
+  ChatApprovalsRoute: typeof ChatApprovalsRoute
   ChatAssessmentsRoute: typeof ChatAssessmentsRoute
   ChatAssetsRoute: typeof ChatAssetsRoute
   ChatFindingsRoute: typeof ChatFindingsRoute
   ChatIssuesRoute: typeof ChatIssuesRoute
   ChatNewRoute: typeof ChatNewRoute
+  ChatNotificationsRoute: typeof ChatNotificationsRoute
   ChatPullRequestsRoute: typeof ChatPullRequestsRoute
   ChatSettingsRoute: typeof ChatSettingsRouteWithChildren
   ChatSwarmsRoute: typeof ChatSwarmsRoute
@@ -1121,11 +1161,13 @@ interface ChatRouteChildren {
 }
 
 const ChatRouteChildren: ChatRouteChildren = {
+  ChatApprovalsRoute: ChatApprovalsRoute,
   ChatAssessmentsRoute: ChatAssessmentsRoute,
   ChatAssetsRoute: ChatAssetsRoute,
   ChatFindingsRoute: ChatFindingsRoute,
   ChatIssuesRoute: ChatIssuesRoute,
   ChatNewRoute: ChatNewRoute,
+  ChatNotificationsRoute: ChatNotificationsRoute,
   ChatPullRequestsRoute: ChatPullRequestsRoute,
   ChatSettingsRoute: ChatSettingsRouteWithChildren,
   ChatSwarmsRoute: ChatSwarmsRoute,

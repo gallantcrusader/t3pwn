@@ -1,3 +1,4 @@
+// @effect-diagnostics anyUnknownInErrorContext:off -- The full RPC handler map is intentionally large; its inferred requirement channel is widened by TypeScript.
 import {
   AgentToolsListError,
   GitCommandError,
@@ -173,6 +174,10 @@ import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
+import * as ToolPolicy from "./policy/ToolPolicyService.ts";
+import * as Notification from "./notifications/NotificationService.ts";
+import * as FindingReport from "./findings/FindingReportService.ts";
+import * as FindingRetest from "./findings/FindingRetestService.ts";
 import * as Swarms from "./swarms/SwarmService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -1239,14 +1244,35 @@ const isTrafficWsRpc = (rpc: ServerWsRpc): rpc is TrafficWsRpc =>
 type AssessmentWsRpc = Extract<ServerWsRpc, { readonly _tag: `assessments.${string}` }>;
 const isAssessmentWsRpc = (rpc: ServerWsRpc): rpc is AssessmentWsRpc =>
   rpc._tag.startsWith("assessments.");
-const isOtherWsRpc = (
-  rpc: ServerWsRpc,
-): rpc is Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc | AssessmentWsRpc> =>
-  !isSplitWsRpc(rpc) && !isTrafficWsRpc(rpc) && !isAssessmentWsRpc(rpc);
+type FindingsWsRpc = Extract<ServerWsRpc, { readonly _tag: `findings.${string}` }>;
+const isFindingsWsRpc = (rpc: ServerWsRpc): rpc is FindingsWsRpc =>
+  rpc._tag.startsWith("findings.") && !isTrafficWsRpc(rpc);
+type PolicyWsRpc = Extract<ServerWsRpc, { readonly _tag: `policy.${string}` }>;
+const isPolicyWsRpc = (rpc: ServerWsRpc): rpc is PolicyWsRpc => rpc._tag.startsWith("policy.");
+type NotificationWsRpc = Extract<ServerWsRpc, { readonly _tag: `notifications.${string}` }>;
+const isNotificationWsRpc = (rpc: ServerWsRpc): rpc is NotificationWsRpc =>
+  rpc._tag.startsWith("notifications.");
+type SplitOutWsRpc =
+  | SplitWsRpc
+  | TrafficWsRpc
+  | AssessmentWsRpc
+  | FindingsWsRpc
+  | PolicyWsRpc
+  | NotificationWsRpc;
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitOutWsRpc> =>
+  !isSplitWsRpc(rpc) &&
+  !isTrafficWsRpc(rpc) &&
+  !isAssessmentWsRpc(rpc) &&
+  !isFindingsWsRpc(rpc) &&
+  !isPolicyWsRpc(rpc) &&
+  !isNotificationWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
 const TrafficWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isTrafficWsRpc));
 const AssessmentWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isAssessmentWsRpc));
+const FindingsWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isFindingsWsRpc));
+const PolicyWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isPolicyWsRpc));
+const NotificationWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isNotificationWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: Exclude<
@@ -2098,6 +2124,10 @@ export const layerWsRpc = (
       const assessmentGraph = yield* AssessmentGraph.AssessmentGraphService;
       const assessmentPlanning = yield* AssessmentPlanning.AssessmentPlanningService;
       const assessmentEngine = yield* AssessmentEngine.AssessmentEngine;
+      const policy = yield* ToolPolicy.ToolPolicyService;
+      const notifications = yield* Notification.NotificationService;
+      const findingReport = yield* FindingReport.FindingReportService;
+      const findingRetest = yield* FindingRetest.FindingRetestService;
       const trafficStore = yield* TrafficStore.TrafficStore;
       const trafficEvidence = yield* TrafficEvidence.TrafficEvidenceService;
       const trafficProxy = yield* TrafficProxy.TrafficProxy;
@@ -3251,6 +3281,28 @@ export const layerWsRpc = (
         [WS_METHODS.assessmentsEngineStart]: (input) => assessmentEngine.start(input),
         [WS_METHODS.assessmentsEngineStatus]: (input) => assessmentEngine.status(input.id),
         [WS_METHODS.assessmentsDelete]: (input) => assessmentEngine.delete(input),
+        [WS_METHODS.policyRulesList]: (input) => policy.listRules(input),
+        [WS_METHODS.policyRulesCreate]: (input) => policy.createRule(input),
+        [WS_METHODS.policyRulesUpdate]: (input) => policy.updateRule(input),
+        [WS_METHODS.policyRulesDelete]: (input) => policy.deleteRule(input),
+        [WS_METHODS.policyApprovalsList]: (input) => policy.listApprovals(input),
+        [WS_METHODS.policyApprovalsDecide]: (input) => policy.decideApproval(input),
+        [WS_METHODS.policyAuditList]: (input) => policy.listAudit(input),
+        [WS_METHODS.notificationChannelsList]: (input) => notifications.listChannels(input),
+        [WS_METHODS.notificationChannelsUpsert]: (input) => notifications.upsertChannel(input),
+        [WS_METHODS.notificationChannelsDelete]: (input) => notifications.deleteChannel(input),
+        [WS_METHODS.notificationChannelsTest]: (input) => notifications.testChannel(input),
+        [WS_METHODS.notificationEventsList]: (input) => notifications.listEvents(input),
+        [WS_METHODS.notificationDeliveriesList]: (input) => notifications.listDeliveries(input),
+        [WS_METHODS.notificationDeliveriesResend]: (input) => notifications.resendDelivery(input),
+        [WS_METHODS.findingReportGenerate]: (input) => findingReport.generate(input),
+        [WS_METHODS.findingReportList]: (input) => findingReport.list(input),
+        [WS_METHODS.findingReportGet]: (input) => findingReport.get(input),
+        [WS_METHODS.findingRetestStart]: (input) => findingRetest.start(input),
+        [WS_METHODS.findingRetestVerdict]: (input) => findingRetest.recordVerdict(input),
+        [WS_METHODS.findingRetestCancel]: (input) => findingRetest.cancel(input),
+        [WS_METHODS.findingRetestList]: (input) => findingRetest.list(input),
+        [WS_METHODS.findingDeepen]: (input) => findingRetest.deepen(input),
         [WS_METHODS.trafficList]: (input) => trafficStore.list(input),
         [WS_METHODS.trafficGet]: (input) => trafficStore.get(input),
         [WS_METHODS.trafficBody]: (input) => trafficStore.body(input),
@@ -4874,17 +4926,27 @@ export const layerWsRpc = (
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
       const trafficHandlers: Pick<typeof handlers, TrafficWsRpc["_tag"]> = handlers;
       const assessmentHandlers: Pick<typeof handlers, AssessmentWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<
-        typeof handlers,
-        Exclude<ServerWsRpc, SplitWsRpc | TrafficWsRpc | AssessmentWsRpc>["_tag"]
-      > = handlers;
+      const findingsHandlers: Pick<typeof handlers, FindingsWsRpc["_tag"]> = handlers;
+      const policyHandlers: Pick<typeof handlers, PolicyWsRpc["_tag"]> = handlers;
+      const notificationHandlers: Pick<typeof handlers, NotificationWsRpc["_tag"]> = handlers;
+      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitOutWsRpc>["_tag"]> =
+        handlers;
       return Context.merge(
         yield* SplitWsRpcGroup.toHandlers(splitHandlers),
         Context.merge(
           yield* AssessmentWsRpcGroup.toHandlers(assessmentHandlers),
           Context.merge(
-            yield* OtherWsRpcGroup.toHandlers(otherHandlers),
-            yield* TrafficWsRpcGroup.toHandlers(trafficHandlers),
+            yield* FindingsWsRpcGroup.toHandlers(findingsHandlers),
+            Context.merge(
+              yield* PolicyWsRpcGroup.toHandlers(policyHandlers),
+              Context.merge(
+                yield* NotificationWsRpcGroup.toHandlers(notificationHandlers),
+                Context.merge(
+                  yield* OtherWsRpcGroup.toHandlers(otherHandlers),
+                  yield* TrafficWsRpcGroup.toHandlers(trafficHandlers),
+                ),
+              ),
+            ),
           ),
         ),
       );
