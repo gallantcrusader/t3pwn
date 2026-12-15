@@ -5,6 +5,7 @@ import {
   BoxesIcon,
   ChartNoAxesColumnIcon,
   ClipboardListIcon,
+  MenuIcon,
   NetworkIcon,
   SettingsIcon,
   ShieldAlertIcon,
@@ -37,6 +38,14 @@ import {
 } from "../SidebarStageBackdrop";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import {
+  Menu,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+  MenuTrigger,
+} from "../ui/menu";
 import {
   SidebarFooter,
   SidebarMenu,
@@ -238,6 +247,97 @@ function SidebarUtilityItem({
   );
 }
 
+function SidebarSecurityToolsMenu({ onNavigate }: { onNavigate: () => void }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const tools = [
+    {
+      to: "/findings",
+      Icon: ShieldAlertIcon,
+      label: gt({ context: "sidebar link to the security findings page" })`Findings`,
+    },
+    {
+      to: "/assets",
+      Icon: BoxesIcon,
+      label: gt({ context: "sidebar link to the target asset inventory" })`Assets`,
+    },
+    {
+      to: "/assessments",
+      Icon: ClipboardListIcon,
+      label: gt({ context: "sidebar link to the assessments page" })`Assessments`,
+    },
+    {
+      to: "/traffic",
+      Icon: NetworkIcon,
+      label: gt({ context: "sidebar link to the captured traffic page" })`Traffic`,
+    },
+    {
+      to: "/approvals",
+      Icon: ShieldCheckIcon,
+      label: gt({ context: "sidebar link to the tool approvals page" })`Approvals`,
+    },
+    {
+      to: "/notifications",
+      Icon: BellIcon,
+      label: gt({ context: "sidebar link to the notifications page" })`Notifications`,
+    },
+    {
+      to: "/swarms",
+      Icon: UsersIcon,
+      label: gt({ context: "sidebar link to the agent swarms page" })`Swarms`,
+    },
+  ] as const;
+  const activeTool = tools.find(
+    (tool) => pathname === tool.to || pathname.startsWith(`${tool.to}/`),
+  );
+  const triggerLabel = gt({ context: "sidebar menu of security tool pages" })`Security tools`;
+
+  return (
+    <Menu>
+      <SidebarMenuItem className="shrink-0">
+        <SharedTooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <SidebarMenuButton
+                  aria-label={triggerLabel}
+                  isActive={activeTool !== undefined}
+                  size="icon"
+                />
+              }
+            />
+          }
+          label={triggerLabel}
+        >
+          <MenuIcon />
+        </SharedTooltipTrigger>
+      </SidebarMenuItem>
+      <MenuPopup align="start" side="top">
+        <MenuRadioGroup value={activeTool?.to ?? null}>
+          {tools.map(({ to, Icon, label }) => (
+            <MenuRadioItem
+              key={to}
+              value={to}
+              closeOnClick
+              onClick={() => {
+                onNavigate();
+                void navigate({ to });
+              }}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Icon aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -314,62 +414,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
-          <SidebarUtilityItem
-            icon={<ShieldAlertIcon />}
-            label={gt({ context: "sidebar link to the security findings page" })`Findings`}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/findings" });
-            }}
-          />
-          <SidebarUtilityItem
-            icon={<BoxesIcon />}
-            label={gt({ context: "sidebar link to the target asset inventory" })`Assets`}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/assets" });
-            }}
-          />
-          <SidebarUtilityItem
-            icon={<ClipboardListIcon />}
-            label={gt({ context: "sidebar link to the assessments page" })`Assessments`}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/assessments" });
-            }}
-          />
-          <SidebarUtilityItem
-            icon={<NetworkIcon />}
-            label={gt({ context: "sidebar link to the captured traffic page" })`Traffic`}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/traffic" });
-            }}
-          />
-          <SidebarUtilityItem
-            icon={<ShieldCheckIcon />}
-            label={gt({ context: "sidebar link to the tool approvals page" })`Approvals`}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/approvals" });
-            }}
-          />
-          <SidebarUtilityItem
-            icon={<BellIcon />}
-            label={gt({ context: "sidebar link to the notifications page" })`Notifications`}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/notifications" });
-            }}
-          />
-          <SidebarUtilityItem
-            icon={<UsersIcon />}
-            label={gt({ context: "sidebar link to the agent swarms page" })`Swarms`}
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/swarms" });
-            }}
-          />
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
               icon={<ChartNoAxesColumnIcon />}
@@ -379,6 +423,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
         </>
       )}
+      <SidebarSecurityToolsMenu onNavigate={closeMobileSidebar} />
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
     </SidebarMenu>
