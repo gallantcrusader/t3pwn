@@ -1,5 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
+  AssessmentTemplateId,
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
@@ -99,12 +100,14 @@ vi.mock("../../components/ui/SegmentedControl", () => ({
 }));
 vi.mock("../../components/ui/ThemedSwitch", () => ({
   ThemedSwitch: ({
+    accessibilityLabel,
     value,
     onValueChange,
   }: {
+    accessibilityLabel?: string;
     value: boolean;
     onValueChange: (value: boolean) => void;
-  }) => <button onClick={() => onValueChange(!value)}>Toggle enabled</button>,
+  }) => <button onClick={() => onValueChange(!value)}>{accessibilityLabel}</button>,
 }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => [
@@ -138,6 +141,12 @@ vi.mock("../../state/session", () => ({
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
     scheduledTasksLive: () => ({}),
+    settingsValueAtom: () =>
+      Atom.make({
+        engagementScopes: {
+          project: { allowedTargets: ["app.example.com", "api.example.com"] },
+        },
+      }),
     upsertScheduledTask: { permissionAtom: () => Atom.make(true) },
   },
 }));
@@ -231,6 +240,30 @@ describe("scheduled task batched edits", () => {
         id: "task",
         requireExisting: true,
         schedule: { type: "interval", everyMs: 3_600_000 },
+      }),
+    });
+  });
+  it("edits an assessment's targets and offers no webhook or destination", async () => {
+    const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
+    const task = mocks.tasks[0];
+    if (!editor || !task) throw new Error("Missing editor");
+    const assessment = {
+      templateId: AssessmentTemplateId.make("template"),
+      revision: 2,
+      targets: ["app.example.com", "api.example.com"],
+    };
+    act(() => startScheduledTaskEditor({ ...editor, draft: editDraft({ ...task, assessment }) }));
+    expect(container.textContent).not.toContain("On webhook");
+    expect(container.textContent).not.toContain("New worktree");
+    await act(async () => {
+      button("api.example.com").click();
+      button("Save changes").click();
+    });
+    expect(mocks.upsert).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "environment",
+      input: expect.objectContaining({
+        assessment: { ...assessment, targets: ["app.example.com"] },
+        workspaceStrategy: { type: "root" },
       }),
     });
   });

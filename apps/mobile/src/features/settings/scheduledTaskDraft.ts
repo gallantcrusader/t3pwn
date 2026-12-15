@@ -4,6 +4,7 @@ import type {
   ServerConfig,
   ProjectId,
   RuntimeMode,
+  ScheduledAssessment,
   ScheduledTask,
   ScheduledTaskThreadMode,
   ScheduledTaskUpsertSchedule,
@@ -202,6 +203,8 @@ export type ScheduledTaskDraft = {
   readonly task: ScheduledTask | null;
   readonly title: string;
   readonly prompt: string;
+  /** Set when each run starts an assessment; such a task keeps its project and destination. */
+  readonly assessment: ScheduledAssessment | null;
   readonly projectId: ProjectId | null;
   readonly threadId: ThreadId | null;
   readonly modelSelection: ModelSelection | null;
@@ -220,6 +223,7 @@ function draftSignature(draft: ScheduledTaskDraft): string {
   return JSON.stringify([
     draft.title,
     draft.prompt,
+    [...(draft.assessment?.targets ?? [])].sort(),
     draft.projectId,
     draft.threadId,
     draft.modelSelection?.instanceId,
@@ -294,6 +298,7 @@ export function createDraft(
     task: null,
     title: "",
     prompt: "",
+    assessment: null,
     projectId,
     threadId: null,
     modelSelection,
@@ -314,6 +319,7 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
     task,
     title: task.title,
     prompt: task.prompt,
+    assessment: task.assessment ?? null,
     projectId: task.projectId,
     threadId: task.threadId,
     modelSelection: task.modelSelection,

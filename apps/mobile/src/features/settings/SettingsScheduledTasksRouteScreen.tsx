@@ -77,6 +77,7 @@ import { ScheduledTaskPromptField } from "./components/ScheduledTaskPromptField"
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { ScopeTargetRows, useScopeTargets } from "../assessments/ScopeTargetRows";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import {
   changeDraftProject,
@@ -766,6 +767,7 @@ function TaskForm({
     automaticBaseRefs.data === null &&
     automaticBaseRefs.error === null;
   const config = useEnvironmentServerConfig(environmentId);
+  const scopeTargets = useScopeTargets(environmentId, draft.projectId);
   const destinationLabel = useScheduledTaskDestinationLabel(environmentId, draft.threadId);
   const boundThread = useScheduledTaskThread(environmentId, draft.threadId);
   // Bound runs use the thread's current model, so the locked row shows that one.
@@ -867,6 +869,10 @@ function TaskForm({
       );
       return;
     }
+    if (draft.assessment?.targets.length === 0) {
+      Dialog.alert(gt`No targets`, gt`Turn on at least one target for the assessment.`);
+      return;
+    }
     if (!projects.some((project) => project.id === draft.projectId)) {
       Dialog.alert(gt`Project unavailable`, gt`Choose a project in this environment.`);
       return;
@@ -875,6 +881,7 @@ function TaskForm({
       ...(draft.task ? { id: draft.task.id, requireExisting: true } : {}),
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
+      ...(draft.assessment === null ? {} : { assessment: draft.assessment }),
       projectId: draft.projectId,
       modelSelection: withImplicitFastModeSelection(draft.modelSelection, config?.providers ?? []),
       schedule,
@@ -977,11 +984,15 @@ function TaskForm({
               projects.find((project) => project.id === draft.projectId)?.title ??
               (projects.length ? gt`Choose project` : gt`No projects available`)
             }
-            actions={projects.map((project) => ({
-              id: project.id,
-              title: project.title,
-              state: project.id === draft.projectId ? "on" : undefined,
-            }))}
+            actions={
+              draft.assessment !== null
+                ? []
+                : projects.map((project) => ({
+                    id: project.id,
+                    title: project.title,
+                    state: project.id === draft.projectId ? "on" : undefined,
+                  }))
+            }
             onSelect={(id) => {
               const project = projects.find((item) => item.id === id);
               if (!project) return;
@@ -1025,117 +1036,146 @@ function TaskForm({
           />
         </SettingsSection>
 
-        <SettingsSection
-          title={gt`Destination`}
-          footer={
-            draft.threadMode === "new_thread"
-              ? gt`Each run starts a new thread.`
-              : draft.threadMode === "continue"
-                ? draft.threadId === null
-                  ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
-                  : gt`Runs continue one conversation. Deleting it also deletes this task.`
-                : draft.threadId === null
-                  ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
-                  : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
-          }
-        >
-          {offersThreadModes ? (
-            <SelectRow
-              label={gt`Runs go to`}
-              value={m(THREAD_MODE_LABELS[draft.threadMode])}
-              actions={(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map(
-                (mode) => ({
-                  id: mode,
-                  title: m(THREAD_MODE_LABELS[mode]),
-                  state: draft.threadMode === mode ? "on" : undefined,
-                }),
-              )}
-              onSelect={(id) => {
-                if (id === "new_thread")
-                  setDraft((current) => ({ ...unbindDraftFromThread(current), threadMode: id }));
-                else if (id === "continue" || id === "fresh_session")
-                  setDraft((current) => ({ ...current, threadMode: id }));
-              }}
-            />
-          ) : null}
-          {!offersThreadModes || draft.threadMode !== "new_thread" ? (
-            <PickerRow
-              label={gt`Thread`}
-              borderTop={offersThreadModes}
-              value={
-                draft.threadId === null && draft.threadMode !== "new_thread"
-                  ? gt`Started by the first run`
-                  : destinationLabel
-              }
-              onPress={() => navigation.navigate("SettingsScheduledTaskThread")}
-              disabled={!draft.projectId || saving || dictationPending || environmentUnavailable}
-            />
-          ) : null}
-        </SettingsSection>
-
-        <SettingsSection title={gt`Workspace`}>
-          <SelectRow
-            label={gt`Run in`}
-            value={
-              draft.workspace === "worktree"
-                ? gt`New worktree`
-                : draft.workspace === "root"
-                  ? gt`Project checkout`
-                  : gt`Specific checkout`
-            }
-            actions={[
-              {
-                id: "worktree",
-                title: gt`New worktree`,
-                state: draft.workspace === "worktree" ? "on" : undefined,
-              },
-              {
-                id: "root",
-                title: gt`Project checkout`,
-                state: draft.workspace === "root" ? "on" : undefined,
-              },
-              {
-                id: "existing_worktree",
-                title: gt`Specific checkout`,
-                state: draft.workspace === "existing_worktree" ? "on" : undefined,
-              },
-            ]}
-            onSelect={(id) => {
-              if (id === "worktree" || id === "root" || id === "existing_worktree")
-                setDraft((current) => ({ ...current, workspace: id }));
-            }}
-          />
-          {draft.workspace === "worktree" ? (
-            <PickerRow
-              label={gt`Base branch`}
-              value={resolveNewTaskBranchLabel(
-                {
-                  branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
-                  startFromOrigin: draft.startFromOrigin,
-                  workspaceMode: "worktree",
-                },
-                m,
-              )}
-              borderTop
-              disabled={!draft.projectId || saving || dictationPending || environmentUnavailable}
-              onPress={() => navigation.navigate("SettingsScheduledTaskBranch")}
-            />
-          ) : null}
-          {draft.workspace === "existing_worktree" ? (
-            <FormField
-              label={gt`Checkout path`}
+        {draft.assessment !== null ? (
+          <SettingsSection
+            title={gt({ context: "section heading: what an assessment tests" })`Targets`}
+            footer={gt`Each run starts an assessment of these targets. The prompt is its goal.`}
+          >
+            <ScopeTargetRows
+              scopeTargets={scopeTargets}
+              selected={draft.assessment.targets}
               disabled={saving}
-              value={draft.checkoutPath}
-              borderTop
-              onChange={(checkoutPath) =>
-                setEnvironmentDraft((current) => ({
-                  ...current,
-                  checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
-                }))
+              onChange={(targets) =>
+                setDraft((current) =>
+                  current.assessment === null
+                    ? current
+                    : { ...current, assessment: { ...current.assessment, targets } },
+                )
               }
             />
-          ) : null}
-        </SettingsSection>
+          </SettingsSection>
+        ) : (
+          <>
+            <SettingsSection
+              title={gt`Destination`}
+              footer={
+                draft.threadMode === "new_thread"
+                  ? gt`Each run starts a new thread.`
+                  : draft.threadMode === "continue"
+                    ? draft.threadId === null
+                      ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
+                      : gt`Runs continue one conversation. Deleting it also deletes this task.`
+                    : draft.threadId === null
+                      ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
+                      : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
+              }
+            >
+              {offersThreadModes ? (
+                <SelectRow
+                  label={gt`Runs go to`}
+                  value={m(THREAD_MODE_LABELS[draft.threadMode])}
+                  actions={(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map(
+                    (mode) => ({
+                      id: mode,
+                      title: m(THREAD_MODE_LABELS[mode]),
+                      state: draft.threadMode === mode ? "on" : undefined,
+                    }),
+                  )}
+                  onSelect={(id) => {
+                    if (id === "new_thread")
+                      setDraft((current) => ({
+                        ...unbindDraftFromThread(current),
+                        threadMode: id,
+                      }));
+                    else if (id === "continue" || id === "fresh_session")
+                      setDraft((current) => ({ ...current, threadMode: id }));
+                  }}
+                />
+              ) : null}
+              {!offersThreadModes || draft.threadMode !== "new_thread" ? (
+                <PickerRow
+                  label={gt`Thread`}
+                  borderTop={offersThreadModes}
+                  value={
+                    draft.threadId === null && draft.threadMode !== "new_thread"
+                      ? gt`Started by the first run`
+                      : destinationLabel
+                  }
+                  onPress={() => navigation.navigate("SettingsScheduledTaskThread")}
+                  disabled={
+                    !draft.projectId || saving || dictationPending || environmentUnavailable
+                  }
+                />
+              ) : null}
+            </SettingsSection>
+
+            <SettingsSection title={gt`Workspace`}>
+              <SelectRow
+                label={gt`Run in`}
+                value={
+                  draft.workspace === "worktree"
+                    ? gt`New worktree`
+                    : draft.workspace === "root"
+                      ? gt`Project checkout`
+                      : gt`Specific checkout`
+                }
+                actions={[
+                  {
+                    id: "worktree",
+                    title: gt`New worktree`,
+                    state: draft.workspace === "worktree" ? "on" : undefined,
+                  },
+                  {
+                    id: "root",
+                    title: gt`Project checkout`,
+                    state: draft.workspace === "root" ? "on" : undefined,
+                  },
+                  {
+                    id: "existing_worktree",
+                    title: gt`Specific checkout`,
+                    state: draft.workspace === "existing_worktree" ? "on" : undefined,
+                  },
+                ]}
+                onSelect={(id) => {
+                  if (id === "worktree" || id === "root" || id === "existing_worktree")
+                    setDraft((current) => ({ ...current, workspace: id }));
+                }}
+              />
+              {draft.workspace === "worktree" ? (
+                <PickerRow
+                  label={gt`Base branch`}
+                  value={resolveNewTaskBranchLabel(
+                    {
+                      branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
+                      startFromOrigin: draft.startFromOrigin,
+                      workspaceMode: "worktree",
+                    },
+                    m,
+                  )}
+                  borderTop
+                  disabled={
+                    !draft.projectId || saving || dictationPending || environmentUnavailable
+                  }
+                  onPress={() => navigation.navigate("SettingsScheduledTaskBranch")}
+                />
+              ) : null}
+              {draft.workspace === "existing_worktree" ? (
+                <FormField
+                  label={gt`Checkout path`}
+                  disabled={saving}
+                  value={draft.checkoutPath}
+                  borderTop
+                  onChange={(checkoutPath) =>
+                    setEnvironmentDraft((current) => ({
+                      ...current,
+                      checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
+                    }))
+                  }
+                />
+              ) : null}
+            </SettingsSection>
+          </>
+        )}
 
         <SettingsSection title={gt({ context: "noun, section heading" })`Schedule`}>
           <View className="px-4 py-3">
@@ -1153,7 +1193,8 @@ function TaskForm({
                     ]
                   : []),
                 { value: "interval", label: gt`Interval` },
-                ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
+                ...((webhookDenial === undefined && draft.assessment === null) ||
+                draft.schedule.mode === "webhook"
                   ? [{ value: "webhook" as const, label: gt`On webhook` }]
                   : []),
               ]}
@@ -1676,6 +1717,11 @@ function EnvironmentTasks({
                     ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
                     : describeSchedule(task, tasks.data?.timeZone, m, locale)}
               </Text>
+              {task.assessment ? (
+                <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+                  {gt`Assessment of ${{ targets: task.assessment.targets.join(", ") }}`}
+                </Text>
+              ) : null}
               {task.blockedByPolicy ? (
                 <Text className="text-sm text-foreground-muted" numberOfLines={2}>
                   {task.blockedByPolicy}
