@@ -144,6 +144,7 @@ import * as Swarms from "../src/swarms/SwarmService.ts";
 import * as TargetAssets from "../src/assets/TargetAssetService.ts";
 import * as Assessments from "../src/assessments/AssessmentService.ts";
 import * as AssessmentGraph from "../src/assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "../src/assessments/AssessmentOperationsService.ts";
 import * as AssessmentPlanning from "../src/assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "../src/assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "../src/policy/ToolPolicyService.ts";
@@ -1444,6 +1445,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       const layerAllServices = Layer.mergeAll(
         Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
+        Layer.mock(AssessmentOperations.AssessmentOperationsService)({}),
         Layer.mock(AssessmentPlanning.AssessmentPlanningService)({}),
         Layer.mock(AssessmentEngine.AssessmentEngine)({}),
         Layer.mock(ToolPolicy.ToolPolicyService)({}),

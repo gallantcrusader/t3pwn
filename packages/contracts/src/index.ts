@@ -86,6 +86,7 @@ export * from "./clientRpcPermissions.ts";
 export * from "./readAloud.ts";
 export * from "./targetAsset.ts";
 export * from "./assessment.ts";
+export * from "./assessmentOperations.ts";
 export * from "./traffic.ts";
 export * from "./toolPolicy.ts";
 export * from "./securityWorkflow.ts";

@@ -107,6 +107,11 @@ interface AssessmentRow {
   readonly worker_model_json: string | null;
   readonly engine_status: AssessmentEngineState;
   readonly heartbeat_at: string | null;
+  readonly category: string;
+  readonly tags_json: string;
+  readonly planner_fallback_json: string;
+  readonly worker_fallback_json: string;
+  readonly archived_at: string | null;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -148,6 +153,11 @@ const toAssessment = (row: AssessmentRow) =>
     workerModelSelection: parseJson(row.worker_model_json ?? "null", null),
     engineStatus: row.engine_status,
     heartbeatAt: row.heartbeat_at,
+    category: row.category,
+    tags: parseJson(row.tags_json, []),
+    plannerFallbackModels: parseJson(row.planner_fallback_json, []),
+    workerFallbackModels: parseJson(row.worker_fallback_json, []),
+    archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }).pipe(Effect.mapError(storageError));

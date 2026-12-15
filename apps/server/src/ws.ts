@@ -172,6 +172,7 @@ import * as TrafficStore from "./traffic/TrafficStore.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "./assessments/AssessmentOperationsService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
@@ -2122,6 +2123,7 @@ export const layerWsRpc = (
       const targetAssets = yield* TargetAssets.TargetAssetService;
       const assessments = yield* Assessments.AssessmentService;
       const assessmentGraph = yield* AssessmentGraph.AssessmentGraphService;
+      const assessmentOperations = yield* AssessmentOperations.AssessmentOperationsService;
       const assessmentPlanning = yield* AssessmentPlanning.AssessmentPlanningService;
       const assessmentEngine = yield* AssessmentEngine.AssessmentEngine;
       const policy = yield* ToolPolicy.ToolPolicyService;
@@ -3281,6 +3283,42 @@ export const layerWsRpc = (
         [WS_METHODS.assessmentsEngineStart]: (input) => assessmentEngine.start(input),
         [WS_METHODS.assessmentsEngineStatus]: (input) => assessmentEngine.status(input.id),
         [WS_METHODS.assessmentsDelete]: (input) => assessmentEngine.delete(input),
+        [WS_METHODS.assessmentsOperationsTemplatesList]: (input) =>
+          assessmentOperations.listTemplates(input),
+        [WS_METHODS.assessmentsOperationsTemplatesGet]: (input) =>
+          assessmentOperations.getTemplate(input.id),
+        [WS_METHODS.assessmentsOperationsTemplatesCreate]: (input) =>
+          assessmentOperations.createTemplate(input),
+        [WS_METHODS.assessmentsOperationsTemplatesUpdate]: (input) =>
+          assessmentOperations.updateTemplate(input),
+        [WS_METHODS.assessmentsOperationsTemplatesDelete]: (input) =>
+          assessmentOperations.deleteTemplate(input.id),
+        [WS_METHODS.assessmentsOperationsCreateFromTemplate]: (input) =>
+          assessmentOperations.createFromTemplate(input),
+        [WS_METHODS.assessmentsOperationsInherit]: (input) => assessmentOperations.inherit(input),
+        [WS_METHODS.assessmentsOperationsTagsUpdate]: (input) =>
+          assessmentOperations.updateTags(input),
+        [WS_METHODS.assessmentsOperationsPromptVersionsList]: (input) =>
+          assessmentOperations.listPromptVersions(input),
+        [WS_METHODS.assessmentsOperationsPromptVersionsGet]: (input) =>
+          assessmentOperations.getPromptVersion(input),
+        [WS_METHODS.assessmentsOperationsPromptVersionsUpsert]: (input) =>
+          assessmentOperations.upsertPromptVersion(input),
+        [WS_METHODS.assessmentsOperationsPromptVersionsPreview]: (input) =>
+          assessmentOperations.previewPrompt(input),
+        [WS_METHODS.assessmentsOperationsFallbacksGet]: (input) =>
+          assessmentOperations.getFallbacks(input.id),
+        [WS_METHODS.assessmentsOperationsFallbacksUpdate]: (input) =>
+          assessmentOperations.updateFallbacks(input),
+        [WS_METHODS.assessmentsOperationsArchive]: (input) => assessmentOperations.archive(input),
+        [WS_METHODS.assessmentsOperationsExport]: (input) =>
+          assessmentOperations.exportAssessment(input.assessmentId),
+        [WS_METHODS.assessmentsOperationsDigestsList]: (input) =>
+          assessmentOperations.listDigests(input.assessmentId),
+        [WS_METHODS.assessmentsOperationsDigestsRefresh]: (input) =>
+          assessmentOperations.refreshDigest(input.assessmentId),
+        [WS_METHODS.assessmentsOperationsScopeSync]: (input) =>
+          assessmentOperations.syncScope(input.assessmentId),
         [WS_METHODS.policyRulesList]: (input) => policy.listRules(input),
         [WS_METHODS.policyRulesCreate]: (input) => policy.createRule(input),
         [WS_METHODS.policyRulesUpdate]: (input) => policy.updateRule(input),

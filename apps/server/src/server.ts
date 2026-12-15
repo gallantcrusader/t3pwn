@@ -202,6 +202,8 @@ import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "./assessments/AssessmentOperationsService.ts";
+import * as ScopeService from "./security/ScopeService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
@@ -958,6 +960,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       AssessmentGraph.layer,
+      AssessmentOperations.layer.pipe(Layer.provide(ScopeService.layer)),
       ToolPolicy.layer,
       Notification.layerLive.pipe(Layer.provide(ServerSecretStore.layer)),
       FindingReport.layer.pipe(

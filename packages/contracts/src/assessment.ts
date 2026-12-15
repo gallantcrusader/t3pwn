@@ -47,6 +47,24 @@ export const AssessmentEngineState = Schema.Literals([
 ]);
 export type AssessmentEngineState = typeof AssessmentEngineState.Type;
 
+export const AssessmentCategory = Schema.Literals([
+  "web",
+  "api",
+  "network",
+  "cloud",
+  "mobile",
+  "other",
+]);
+export type AssessmentCategory = typeof AssessmentCategory.Type;
+
+export const AssessmentTag = TrimmedNonEmptyString.check(Schema.isMaxLength(40));
+export const AssessmentTags = Schema.Array(AssessmentTag).check(Schema.isMaxLength(20));
+export type AssessmentTags = typeof AssessmentTags.Type;
+
+/** Models tried in order when the primary planner or worker model fails. */
+export const AssessmentFallbackModels = Schema.Array(ModelSelection).check(Schema.isMaxLength(4));
+export type AssessmentFallbackModels = typeof AssessmentFallbackModels.Type;
+
 export const Assessment = Schema.Struct({
   id: AssessmentId,
   projectId: ProjectId,
@@ -64,6 +82,11 @@ export const Assessment = Schema.Struct({
   workerModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   engineStatus: Schema.optionalKey(AssessmentEngineState),
   heartbeatAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
+  category: Schema.optionalKey(AssessmentCategory),
+  tags: Schema.optionalKey(AssessmentTags),
+  plannerFallbackModels: Schema.optionalKey(AssessmentFallbackModels),
+  workerFallbackModels: Schema.optionalKey(AssessmentFallbackModels),
+  archivedAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

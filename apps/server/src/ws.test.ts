@@ -133,6 +133,7 @@ import * as LearningService from "./learning/LearningService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "./assessments/AssessmentOperationsService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
@@ -1626,6 +1627,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(TargetAssets.TargetAssetService)({}),
   Layer.mock(Assessments.AssessmentService)({}),
   Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
+  Layer.mock(AssessmentOperations.AssessmentOperationsService)({}),
   Layer.mock(AssessmentPlanning.AssessmentPlanningService)({}),
   Layer.mock(AssessmentEngine.AssessmentEngine)({}),
   Layer.mock(ToolPolicy.ToolPolicyService)({}),

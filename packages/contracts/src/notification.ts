@@ -6,7 +6,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { AssessmentId } from "./assessment.ts";
+import { AssessmentId, AssessmentStatus } from "./assessment.ts";
 import { FindingId, FindingSeverity, FindingStatus } from "./finding.ts";
 import { TargetAssetId } from "./targetAsset.ts";
 
@@ -147,6 +147,8 @@ export const NotificationEventSnapshot = Schema.Struct({
   threadId: Schema.optional(Schema.NullOr(ThreadId)),
   vulnClass: Schema.optional(Schema.NullOr(Schema.String)),
   assetIds: Schema.Array(TargetAssetId),
+  /** Set on `assessment.finished` events; `title` is then the assessment's title. */
+  assessmentStatus: Schema.optional(AssessmentStatus),
 });
 export type NotificationEventSnapshot = typeof NotificationEventSnapshot.Type;
 export const NotificationEventSummary = Schema.Struct({

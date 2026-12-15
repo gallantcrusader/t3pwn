@@ -175,6 +175,36 @@ import {
   AssessmentTodosUpdateInput,
 } from "./assessment.ts";
 import {
+  AssessmentArchiveInput,
+  AssessmentCreateFromTemplateInput,
+  AssessmentDigestListInput,
+  AssessmentDigestListResult,
+  AssessmentDigestRefreshInput,
+  AssessmentDigestRefreshResult,
+  AssessmentExportInput,
+  AssessmentExportResult,
+  AssessmentFallbacks,
+  AssessmentFallbacksUpdateInput,
+  AssessmentInheritInput,
+  AssessmentPromptPreviewInput,
+  AssessmentPromptPreviewResult,
+  AssessmentPromptVersion,
+  AssessmentPromptVersionGetInput,
+  AssessmentPromptVersionGetResult,
+  AssessmentPromptVersionListInput,
+  AssessmentPromptVersionListResult,
+  AssessmentPromptVersionUpsertInput,
+  AssessmentScopeSyncInput,
+  AssessmentScopeSyncResult,
+  AssessmentTagsUpdateInput,
+  AssessmentTemplate,
+  AssessmentTemplateCreateInput,
+  AssessmentTemplateKey,
+  AssessmentTemplateListInput,
+  AssessmentTemplateListResult,
+  AssessmentTemplateUpdateInput,
+} from "./assessmentOperations.ts";
+import {
   ToolApprovalDecisionInput,
   ToolApprovalDecisionResult,
   ToolApprovalListInput,
@@ -899,6 +929,25 @@ export const WS_METHODS = {
   assessmentsEngineStart: "assessments.engineStart",
   assessmentsEngineStatus: "assessments.engineStatus",
   assessmentsDelete: "assessments.delete",
+  assessmentsOperationsTemplatesList: "assessments.operations.templatesList",
+  assessmentsOperationsTemplatesGet: "assessments.operations.templatesGet",
+  assessmentsOperationsTemplatesCreate: "assessments.operations.templatesCreate",
+  assessmentsOperationsTemplatesUpdate: "assessments.operations.templatesUpdate",
+  assessmentsOperationsTemplatesDelete: "assessments.operations.templatesDelete",
+  assessmentsOperationsCreateFromTemplate: "assessments.operations.createFromTemplate",
+  assessmentsOperationsInherit: "assessments.operations.inherit",
+  assessmentsOperationsTagsUpdate: "assessments.operations.tagsUpdate",
+  assessmentsOperationsPromptVersionsList: "assessments.operations.promptVersionsList",
+  assessmentsOperationsPromptVersionsGet: "assessments.operations.promptVersionsGet",
+  assessmentsOperationsPromptVersionsUpsert: "assessments.operations.promptVersionsUpsert",
+  assessmentsOperationsPromptVersionsPreview: "assessments.operations.promptVersionsPreview",
+  assessmentsOperationsFallbacksGet: "assessments.operations.fallbacksGet",
+  assessmentsOperationsFallbacksUpdate: "assessments.operations.fallbacksUpdate",
+  assessmentsOperationsArchive: "assessments.operations.archive",
+  assessmentsOperationsExport: "assessments.operations.export",
+  assessmentsOperationsDigestsList: "assessments.operations.digestsList",
+  assessmentsOperationsDigestsRefresh: "assessments.operations.digestsRefresh",
+  assessmentsOperationsScopeSync: "assessments.operations.scopeSync",
   policyRulesList: "policy.rules.list",
   policyRulesCreate: "policy.rules.create",
   policyRulesUpdate: "policy.rules.update",
@@ -3016,6 +3065,143 @@ const WsAssessmentsDeleteRpc = Rpc.make(WS_METHODS.assessmentsDelete, {
   success: Schema.Void,
   error: assessmentRpcError,
 });
+const WsAssessmentsOperationsTemplatesListRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsTemplatesList,
+  {
+    payload: AssessmentTemplateListInput,
+    success: AssessmentTemplateListResult,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsTemplatesGetRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsTemplatesGet,
+  {
+    payload: AssessmentTemplateKey,
+    success: AssessmentTemplate,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsTemplatesCreateRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsTemplatesCreate,
+  {
+    payload: AssessmentTemplateCreateInput,
+    success: AssessmentTemplate,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsTemplatesUpdateRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsTemplatesUpdate,
+  {
+    payload: AssessmentTemplateUpdateInput,
+    success: AssessmentTemplate,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsTemplatesDeleteRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsTemplatesDelete,
+  {
+    payload: AssessmentTemplateKey,
+    success: Schema.Void,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsCreateFromTemplateRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsCreateFromTemplate,
+  {
+    payload: AssessmentCreateFromTemplateInput,
+    success: Assessment,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsInheritRpc = Rpc.make(WS_METHODS.assessmentsOperationsInherit, {
+  payload: AssessmentInheritInput,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const WsAssessmentsOperationsTagsUpdateRpc = Rpc.make(WS_METHODS.assessmentsOperationsTagsUpdate, {
+  payload: AssessmentTagsUpdateInput,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const WsAssessmentsOperationsPromptVersionsListRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsPromptVersionsList,
+  {
+    payload: AssessmentPromptVersionListInput,
+    success: AssessmentPromptVersionListResult,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsPromptVersionsGetRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsPromptVersionsGet,
+  {
+    payload: AssessmentPromptVersionGetInput,
+    success: AssessmentPromptVersionGetResult,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsPromptVersionsUpsertRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsPromptVersionsUpsert,
+  {
+    payload: AssessmentPromptVersionUpsertInput,
+    success: AssessmentPromptVersion,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsPromptVersionsPreviewRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsPromptVersionsPreview,
+  {
+    payload: AssessmentPromptPreviewInput,
+    success: AssessmentPromptPreviewResult,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsFallbacksGetRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsFallbacksGet,
+  {
+    payload: AssessmentKey,
+    success: AssessmentFallbacks,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsFallbacksUpdateRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsFallbacksUpdate,
+  {
+    payload: AssessmentFallbacksUpdateInput,
+    success: AssessmentFallbacks,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsArchiveRpc = Rpc.make(WS_METHODS.assessmentsOperationsArchive, {
+  payload: AssessmentArchiveInput,
+  success: Assessment,
+  error: assessmentRpcError,
+});
+const WsAssessmentsOperationsExportRpc = Rpc.make(WS_METHODS.assessmentsOperationsExport, {
+  payload: AssessmentExportInput,
+  success: AssessmentExportResult,
+  error: assessmentRpcError,
+});
+const WsAssessmentsOperationsDigestsListRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsDigestsList,
+  {
+    payload: AssessmentDigestListInput,
+    success: AssessmentDigestListResult,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsDigestsRefreshRpc = Rpc.make(
+  WS_METHODS.assessmentsOperationsDigestsRefresh,
+  {
+    payload: AssessmentDigestRefreshInput,
+    success: AssessmentDigestRefreshResult,
+    error: assessmentRpcError,
+  },
+);
+const WsAssessmentsOperationsScopeSyncRpc = Rpc.make(WS_METHODS.assessmentsOperationsScopeSync, {
+  payload: AssessmentScopeSyncInput,
+  success: AssessmentScopeSyncResult,
+  error: assessmentRpcError,
+});
 const WsPolicyRulesListRpc = Rpc.make(WS_METHODS.policyRulesList, {
   payload: ToolPolicyRuleListInput,
   success: ToolPolicyRuleListResult,
@@ -3539,6 +3725,25 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssessmentsEngineStartRpc,
   WsAssessmentsEngineStatusRpc,
   WsAssessmentsDeleteRpc,
+  WsAssessmentsOperationsTemplatesListRpc,
+  WsAssessmentsOperationsTemplatesGetRpc,
+  WsAssessmentsOperationsTemplatesCreateRpc,
+  WsAssessmentsOperationsTemplatesUpdateRpc,
+  WsAssessmentsOperationsTemplatesDeleteRpc,
+  WsAssessmentsOperationsCreateFromTemplateRpc,
+  WsAssessmentsOperationsInheritRpc,
+  WsAssessmentsOperationsTagsUpdateRpc,
+  WsAssessmentsOperationsPromptVersionsListRpc,
+  WsAssessmentsOperationsPromptVersionsGetRpc,
+  WsAssessmentsOperationsPromptVersionsUpsertRpc,
+  WsAssessmentsOperationsPromptVersionsPreviewRpc,
+  WsAssessmentsOperationsFallbacksGetRpc,
+  WsAssessmentsOperationsFallbacksUpdateRpc,
+  WsAssessmentsOperationsArchiveRpc,
+  WsAssessmentsOperationsExportRpc,
+  WsAssessmentsOperationsDigestsListRpc,
+  WsAssessmentsOperationsDigestsRefreshRpc,
+  WsAssessmentsOperationsScopeSyncRpc,
   WsPolicyRulesListRpc,
   WsPolicyRulesCreateRpc,
   WsPolicyRulesUpdateRpc,
