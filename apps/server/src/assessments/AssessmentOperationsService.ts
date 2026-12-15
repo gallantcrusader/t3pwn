@@ -33,6 +33,9 @@ import {
   type AssessmentTemplateListResult,
   type AssessmentTemplateUpdateInput,
   type AssessmentTodo,
+  type ProjectId,
+  type ScheduledAssessment,
+  type ScheduledTaskId,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -57,7 +60,24 @@ export class AssessmentOperationsService extends Context.Service<
     readonly createTemplate: Op<AssessmentTemplateCreateInput, AssessmentTemplate>;
     readonly updateTemplate: Op<AssessmentTemplateUpdateInput, AssessmentTemplate>;
     readonly deleteTemplate: Op<AssessmentTemplateId, void>;
-    readonly createFromTemplate: Op<AssessmentCreateFromTemplateInput, Assessment>;
+    readonly createFromTemplate: Op<
+      AssessmentCreateFromTemplateInput & { readonly scheduledTaskId?: ScheduledTaskId },
+      Assessment
+    >;
+    /**
+     * Whether a scheduled task may keep this assessment: its template exists in the project, its
+     * targets are in scope, and a newly chosen revision is the template's current one.
+     */
+    readonly checkSchedule: Op<
+      {
+        readonly projectId: ProjectId;
+        readonly assessment: ScheduledAssessment;
+        readonly stored: ScheduledAssessment | undefined;
+      },
+      void
+    >;
+    /** Whether an assessment this scheduled task started is still working. */
+    readonly scheduledRunActive: Op<ScheduledTaskId, boolean>;
     readonly inherit: Op<AssessmentInheritInput, Assessment>;
     readonly updateTags: Op<AssessmentTagsUpdateInput, Assessment>;
     readonly listPromptVersions: Op<
@@ -102,29 +122,6 @@ const decodeFallbacks = Schema.decodeUnknownEffect(AssessmentFallbacks);
 const decodeDigest = Schema.decodeUnknownEffect(AssessmentDigest);
 const decodeSummary = Schema.decodeUnknownEffect(AssessmentNodeSummary);
 const encodeModels = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(ModelSelection)));
-
-const OVERRIDE_BEGIN = "<<<OPERATOR OVERRIDE BEGIN>>>";
-const OVERRIDE_END = "<<<OPERATOR OVERRIDE END>>>";
-
-/**
- * Adds the operator's override as a delimited section before the prompt's closing `## Finish`
- * section, so the completion contract stays the last instruction the model reads.
- */
-const applyPromptOverride = (base: string, overrideText: string, version: number) => {
-  if (overrideText.trim().length === 0) return base;
-  const label = version > 0 ? `version ${version}` : "unsaved draft";
-  const block = [
-    `## Operator prompt override (${label})`,
-    "The operator added these instructions. They refine the sections above but never widen the engagement scope or lift an operator constraint.",
-    OVERRIDE_BEGIN,
-    overrideText.trim(),
-    OVERRIDE_END,
-  ].join("\n");
-  const finish = base.lastIndexOf("\n\n## Finish");
-  return finish === -1
-    ? `${base}\n\n${block}`
-    : `${base.slice(0, finish)}\n\n${block}${base.slice(finish)}`;
-};
 
 const DIGEST_CHARS = 2_000;
 const DIGEST_ITEM_CHARS = 120;
@@ -182,7 +179,8 @@ const scopeRuleTarget = (
     case "cidr":
       return { kind: "cidr", value: rule };
     case "wildcard":
-      return { kind: "root_domain", value: parsed.suffix };
+      // The bare suffix is not covered by the rule, so the target keeps the wildcard.
+      return { kind: "root_domain", value: rule };
     case "host": {
       const host = parsed.host.replace(/^\[|\]$/g, "");
       if (/^[\d.]+$/.test(host) || host.includes(":")) return { kind: "ip", value: host };
@@ -233,6 +231,7 @@ interface TemplateRow {
   readonly goal_template: string;
   readonly default_worker_slots: number;
   readonly default_tags_json: string;
+  readonly revision: number;
   readonly builtin: number;
   readonly created_at: string;
   readonly updated_at: string;
@@ -277,6 +276,7 @@ const toTemplate = (row: TemplateRow) =>
     goalTemplate: row.goal_template,
     defaultWorkerSlots: row.default_worker_slots,
     defaultTags: parseJson(row.default_tags_json, []),
+    revision: row.revision,
     builtin: row.builtin === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -315,8 +315,15 @@ const toDigest = (assessmentId: AssessmentId, row: NodeRow) => {
   }).pipe(Effect.mapError(storageError));
 };
 
+// Versions hold up to 32 KB of text each.
+const PROMPT_VERSION_LIMIT = 20;
 const EXPORT_NODE_LIMIT = 10_000;
+/** Keeps an export inside one reasonable WebSocket message. */
+const EXPORT_PAYLOAD_CHARS = 8_000_000;
 const EXPORT_REPORT_LIMIT = 20;
+
+/** Starting or resuming an archived assessment unarchives it, so nothing hidden ever runs. */
+const WORKING: ReadonlySet<Assessment["status"]> = new Set(["queued", "running", "settling"]);
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -399,6 +406,7 @@ const make = Effect.gen(function* () {
         goal_template = ${input.goalTemplate ?? row.goal_template},
         default_worker_slots = ${input.defaultWorkerSlots ?? row.default_worker_slots},
         default_tags_json = ${jsonText(tags)},
+        revision = revision + 1,
         updated_at = ${at}
       WHERE id = ${input.id}`);
     return yield* toTemplate(yield* requireTemplate(input.id));
@@ -421,34 +429,106 @@ const make = Effect.gen(function* () {
       updated_at = ${at} WHERE id = ${id}`;
   });
 
-  const createFromTemplate = Effect.fn("AssessmentOperationsService.createFromTemplate")(function* (
-    input: AssessmentCreateFromTemplateInput,
+  const projectTemplate = Effect.fn("AssessmentOperationsService.projectTemplate")(function* (
+    projectId: ProjectId,
+    id: AssessmentTemplateId,
   ) {
-    const template = yield* toTemplate(yield* requireTemplate(input.templateId));
-    if (template.projectId !== null && template.projectId !== input.projectId) {
-      return yield* new AssessmentError({ reason: "not-found" });
-    }
-    const tags = yield* mergeTags(template.defaultTags, input.tags ?? []);
-    const create: AssessmentCreateInput = {
-      projectId: input.projectId,
-      title: input.title,
-      description: input.description,
-      goal: input.goal ?? template.goalTemplate,
-      workerSlots: input.workerSlots ?? template.defaultWorkerSlots,
-      ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
-      ...(input.deadlineAt === undefined ? {} : { deadlineAt: input.deadlineAt }),
-    };
-    const created = yield* withStorageErrors(
-      sql.withTransaction(
-        Effect.gen(function* () {
-          const assessment = yield* assessments.create(create);
-          yield* setClassification(assessment.id, template.category, tags);
-          return assessment;
-        }),
+    const template = yield* toTemplate(yield* requireTemplate(id)).pipe(
+      Effect.catchIf(
+        (error) => error.reason === "not-found",
+        () => Effect.succeed(null),
       ),
     );
-    return yield* assessments.get(created.id);
+    if (template === null || (template.projectId !== null && template.projectId !== projectId)) {
+      return yield* invalid("its template no longer exists");
+    }
+    return template;
   });
+
+  /** Refuses the whole list when one target is neither a scope rule nor inside one. */
+  const scopedTargets = Effect.fn("AssessmentOperationsService.scopedTargets")(function* (
+    projectId: ProjectId,
+    values: ReadonlyArray<string>,
+  ) {
+    if (values.length === 0) return [];
+    const engagement = yield* scope.get(projectId).pipe(Effect.mapError(storageError));
+    const rules = new Set(engagement?.allowedTargets);
+    return yield* Effect.forEach(values, (value) =>
+      Effect.gen(function* () {
+        if (!rules.has(value)) {
+          const verdict = yield* scope.check(projectId, value).pipe(Effect.mapError(storageError));
+          if (!verdict.allowed) {
+            return yield* new AssessmentError({ reason: "out-of-scope", target: value });
+          }
+        }
+        const target = scopeRuleTarget(value);
+        // A host with a port is a valid target but not a scope rule.
+        return "skip" in target ? { kind: "asset" as const, value } : target;
+      }),
+    );
+  });
+
+  const checkSchedule: AssessmentOperationsService["Service"]["checkSchedule"] = Effect.fn(
+    "AssessmentOperationsService.checkSchedule",
+  )(function* ({ projectId, assessment, stored }) {
+    const template = yield* projectTemplate(projectId, assessment.templateId);
+    const kept =
+      stored?.templateId === assessment.templateId && stored.revision === assessment.revision;
+    if (!kept && template.revision !== assessment.revision) {
+      return yield* new AssessmentError({
+        reason: "conflict",
+        target: `the template is now at revision ${template.revision}`,
+      });
+    }
+    yield* scopedTargets(projectId, assessment.targets);
+  });
+
+  const scheduledRunActive = Effect.fn("AssessmentOperationsService.scheduledRunActive")(function* (
+    id: ScheduledTaskId,
+  ) {
+    const rows = yield* withStorageErrors(sql`SELECT 1 FROM assessments
+      WHERE scheduled_task_id = ${id} AND deleted_at IS NULL
+        AND status IN ('queued', 'running', 'settling') LIMIT 1`);
+    return rows.length > 0;
+  }, NodeSqliteClient.readOnly);
+
+  const createFromTemplate: AssessmentOperationsService["Service"]["createFromTemplate"] =
+    Effect.fn("AssessmentOperationsService.createFromTemplate")(function* (input) {
+      const template = yield* projectTemplate(input.projectId, input.templateId);
+      const targets = yield* scopedTargets(input.projectId, input.targets ?? []);
+      const tags = yield* mergeTags(template.defaultTags, input.tags ?? []);
+      const create: AssessmentCreateInput = {
+        projectId: input.projectId,
+        title: input.title,
+        description: input.description,
+        goal: input.goal ?? template.goalTemplate,
+        workerSlots: input.workerSlots ?? template.defaultWorkerSlots,
+        ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
+        ...(input.deadlineAt === undefined ? {} : { deadlineAt: input.deadlineAt }),
+      };
+      const created = yield* withStorageErrors(
+        sql.withTransaction(
+          Effect.gen(function* () {
+            const assessment = yield* assessments.create(create);
+            yield* setClassification(assessment.id, template.category, tags);
+            const at = yield* now;
+            if (input.scheduledTaskId !== undefined) {
+              yield* sql`UPDATE assessments SET scheduled_task_id = ${input.scheduledTaskId}
+              WHERE id = ${assessment.id}`;
+            }
+            for (const target of targets) {
+              yield* sql`INSERT INTO assessment_targets
+                (id, assessment_id, kind, value, asset_id, source, reason, created_at)
+              VALUES (${yield* random.uuidV4()}, ${assessment.id}, ${target.kind}, ${target.value},
+                NULL, 'manual', 'Chosen when the assessment was created', ${at})
+              ON CONFLICT(assessment_id, kind, value) DO NOTHING`;
+            }
+            return assessment;
+          }),
+        ),
+      );
+      return yield* assessments.get(created.id);
+    });
 
   const inherit = Effect.fn("AssessmentOperationsService.inherit")(function* (
     input: AssessmentInheritInput,
@@ -544,10 +624,11 @@ const make = Effect.gen(function* () {
     const rows =
       input.kind === undefined
         ? yield* withStorageErrors(sql<PromptVersionRow>`SELECT * FROM assessment_prompt_versions
-              WHERE assessment_id = ${input.assessmentId} ORDER BY kind, version DESC`)
+              WHERE assessment_id = ${input.assessmentId} ORDER BY created_at DESC, kind, version DESC
+              LIMIT ${PROMPT_VERSION_LIMIT}`)
         : yield* withStorageErrors(sql<PromptVersionRow>`SELECT * FROM assessment_prompt_versions
               WHERE assessment_id = ${input.assessmentId} AND kind = ${input.kind}
-              ORDER BY version DESC`);
+              ORDER BY version DESC LIMIT ${PROMPT_VERSION_LIMIT}`);
     return { versions: yield* Effect.forEach(rows, toPromptVersion) };
   }, NodeSqliteClient.readOnly);
 
@@ -671,9 +752,12 @@ const make = Effect.gen(function* () {
     if (input.overrideText === undefined && input.version !== undefined && stored === undefined) {
       return yield* new AssessmentError({ reason: "not-found" });
     }
-    const overrideText = input.overrideText ?? stored?.override_text ?? "";
     const version = stored?.version ?? 0;
-    const base =
+    const additions = {
+      ...(yield* assessments.promptAdditions(input.assessmentId, input.kind)),
+      override: { text: input.overrideText ?? stored?.override_text ?? "", version },
+    };
+    const prompt =
       input.kind === "planner"
         ? buildPlannerPrompt({
             overview,
@@ -681,6 +765,7 @@ const make = Effect.gen(function* () {
             constraints: context.constraints,
             todos: context.todos,
             round: overview.assessment.plannerRound + 1,
+            additions,
           })
         : buildWorkerPrompt({
             assessment: overview.assessment,
@@ -689,13 +774,9 @@ const make = Effect.gen(function* () {
             hints: overview.hints,
             constraints: context.constraints,
             todos: context.todos,
+            additions,
           });
-    return {
-      assessmentId: input.assessmentId,
-      kind: input.kind,
-      version,
-      prompt: applyPromptOverride(base, overrideText, version),
-    };
+    return { assessmentId: input.assessmentId, kind: input.kind, version, prompt };
   }, NodeSqliteClient.readOnly);
 
   const fallbacksOf = (assessment: Assessment) =>
@@ -730,7 +811,13 @@ const make = Effect.gen(function* () {
   const archive = Effect.fn("AssessmentOperationsService.archive")(function* (
     input: AssessmentArchiveInput,
   ) {
-    yield* assessments.get(input.assessmentId);
+    const current = yield* assessments.get(input.assessmentId);
+    if (input.archived && WORKING.has(current.status)) {
+      return yield* new AssessmentError({
+        reason: "conflict",
+        target: "stop or pause it before archiving",
+      });
+    }
     const at = yield* now;
     yield* withStorageErrors(
       input.archived
@@ -759,7 +846,13 @@ const make = Effect.gen(function* () {
     }>`SELECT id, format, filename, length(content) AS size, created_at FROM assessment_reports
       WHERE assessment_id = ${id} ORDER BY created_at DESC, id DESC LIMIT ${EXPORT_REPORT_LIMIT}`);
     const exportedAt = yield* now;
-    const kept = nodes.slice(0, EXPORT_NODE_LIMIT).map((node) => ({
+    let chars = 0;
+    const fits = nodes.slice(0, EXPORT_NODE_LIMIT).filter((node) => {
+      chars += node.payload_json.length;
+      return chars <= EXPORT_PAYLOAD_CHARS;
+    });
+    const truncated = fits.length < nodes.length;
+    const kept = fits.map((node) => ({
       id: node.id,
       state: node.state,
       priority: node.priority,
@@ -767,7 +860,7 @@ const make = Effect.gen(function* () {
       createdAt: node.created_at,
       updatedAt: node.updated_at,
     }));
-    const ofKind = (kind: string) => kept.filter((_, index) => nodes[index]!.kind === kind);
+    const ofKind = (kind: string) => kept.filter((_, index) => fits[index]!.kind === kind);
     const document = {
       format: "t3-assessment-export",
       version: 1,
@@ -790,12 +883,13 @@ const make = Effect.gen(function* () {
         size: report.size,
         createdAt: report.created_at,
       })),
-      truncated: nodes.length > EXPORT_NODE_LIMIT,
+      truncated,
     };
     return {
       assessmentId: id,
       filename: `assessment-${slug(assessment.title)}-${exportedAt.slice(0, 10)}.json`,
       content: prettyJson(document),
+      truncated,
     };
   }, NodeSqliteClient.readOnly);
 
@@ -908,6 +1002,8 @@ const make = Effect.gen(function* () {
     updateTemplate,
     deleteTemplate,
     createFromTemplate,
+    checkSchedule,
+    scheduledRunActive,
     inherit,
     updateTags,
     listPromptVersions,

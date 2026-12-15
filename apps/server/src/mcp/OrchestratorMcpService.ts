@@ -330,6 +330,7 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
     projectId: task.projectId,
     boundThreadId: task.threadId,
     freshSession: scheduledTaskThreadMode(task) === "fresh_session",
+    ...(task.assessment === undefined ? {} : { assessment: task.assessment }),
     schedule: task.schedule,
     nextRunAt: task.nextRunAt,
     lastRunStatus: task.lastRunStatus,
@@ -2606,10 +2607,15 @@ const make = Effect.gen(function* () {
       const projectId = yield* resolveProjectTarget(parent, input.projectId);
       yield* assertLiveCallerForOtherProject(scope, parent, projectId);
       const project = yield* requireProject(projectId);
-      // A workflow run is always a new thread, so its schedule never binds by default.
+      if (input.assessment !== undefined) {
+        yield* resolveRuntimeMode(limits.runtimeMode, "full-access");
+        yield* resolveInteractionMode(limits.interactionMode, "default");
+      }
+      // These runs always start their own threads, so their schedules never bind by default.
       const bindToCurrentThread =
         input.bindToCurrentThread ??
         (input.securityWorkflow === undefined &&
+          input.assessment === undefined &&
           parent !== undefined &&
           parent.thread.projectId === projectId);
       if (bindToCurrentThread && (parent === undefined || parent.thread.projectId !== projectId)) {
@@ -2641,6 +2647,7 @@ const make = Effect.gen(function* () {
         ...(input.securityWorkflow === undefined
           ? {}
           : { securityWorkflow: input.securityWorkflow }),
+        ...(input.assessment === undefined ? {} : { assessment: input.assessment }),
         enabled: input.enabled ?? true,
         schedule: input.schedule,
         projectId,
@@ -2708,6 +2715,10 @@ const make = Effect.gen(function* () {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
         const existing = yield* loadScheduledTask(input.scheduledTaskId, limits);
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
+        if (input.assessment !== undefined) {
+          yield* resolveRuntimeMode(limits.runtimeMode, "full-access");
+          yield* resolveInteractionMode(limits.interactionMode, "default");
+        }
         if (
           input.bindToCurrentThread === true &&
           (parent === undefined || parent.thread.projectId !== existing.projectId)
@@ -2733,7 +2744,9 @@ const make = Effect.gen(function* () {
         }
         const threadId =
           input.bindToCurrentThread === undefined
-            ? existing.threadId
+            ? input.assessment === undefined
+              ? existing.threadId
+              : null
             : input.bindToCurrentThread && parent !== undefined
               ? parent.thread.id
               : null;
@@ -2747,6 +2760,7 @@ const make = Effect.gen(function* () {
           requireExisting: true,
           title: firstLineTitle(input.title) ?? existing.title,
           prompt: input.prompt ?? existing.prompt,
+          ...(input.assessment === undefined ? {} : { assessment: input.assessment }),
           enabled: input.enabled ?? existing.enabled,
           schedule: input.schedule ?? existing.schedule,
           projectId: existing.projectId,

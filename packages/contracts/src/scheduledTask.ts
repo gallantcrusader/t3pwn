@@ -1,3 +1,4 @@
+import { ScheduledAssessment } from "./assessmentOperations.ts";
 import { SecurityWorkflowSelection } from "./securityWorkflow.ts";
 import * as Schema from "effect/Schema";
 
@@ -257,6 +258,8 @@ export const ScheduledTask = Schema.Struct({
   title: TrimmedNonEmptyString,
   prompt: TrimmedNonEmptyString,
   securityWorkflow: Schema.optional(SecurityWorkflowSelection),
+  /** Each run starts an assessment instead of a thread; `prompt` is its goal. */
+  assessment: Schema.optional(ScheduledAssessment),
   enabled: Schema.Boolean,
   schedule: ScheduledTaskSchedule,
   projectId: ProjectId,
@@ -301,6 +304,8 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   title: TrimmedNonEmptyString,
   prompt: TrimmedNonEmptyString,
   securityWorkflow: Schema.optional(SecurityWorkflowSelection),
+  /** Omitted: keep the stored assessment. Null: turn the task back into an ordinary prompt. */
+  assessment: Schema.optional(Schema.NullOr(ScheduledAssessment)),
   enabled: Schema.Boolean,
   schedule: ScheduledTaskUpsertSchedule,
   projectId: ProjectId,

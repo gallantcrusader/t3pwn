@@ -295,6 +295,10 @@ describe("AssessmentEngine", () => {
       const id = yield* seed;
       const engine = yield* AssessmentEngine;
       yield* addIntentsOnFirstRound(retries, id, ["flaky intent"]);
+      const fallback = { ...modelSelection, model: "claude-sonnet-5-5" };
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE assessments SET worker_fallback_json = ${JSON.stringify([fallback])}
+        WHERE id = ${id}`;
       yield* drain(engine.start({ assessmentId: id, modelSelection, workerSlots: 1 }));
 
       for (const attempt of [1, 2]) {
@@ -323,6 +327,8 @@ describe("AssessmentEngine", () => {
         retries.state.workerLaunches[0]!.threadId,
         retries.state.workerLaunches[0]!.threadId,
       ]);
+      expect(retries.state.workerLaunches[0]!.modelSelection).toEqual(modelSelection);
+      expect(workerSends.map((send) => send.modelSelection)).toEqual([fallback, fallback]);
       const types = yield* activityTypes(id);
       expect(types.filter((type) => type === "worker_retry")).toHaveLength(2);
       expect(retries.state.plannerRounds).toBe(2);

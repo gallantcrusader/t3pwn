@@ -1,3 +1,4 @@
+import { ScheduledAssessment } from "./assessmentOperations.ts";
 import { SecurityWorkflowSelection } from "./securityWorkflow.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -857,6 +858,12 @@ export const OrchestratorMcpScheduleTaskInput = Schema.Struct({
         "Each run starts this template (`list_security_workflows`) in a new thread; `prompt` is replaced.",
     }),
   ),
+  assessment: Schema.optional(
+    ScheduledAssessment.annotate({
+      description:
+        "Each run starts an assessment from this template (`list_assessment_templates`); `prompt` is its goal. Targets must be in the engagement scope.",
+    }),
+  ),
   schedule: OrchestratorMcpSchedule,
   title: Schema.optional(OrchestratorMcpTitle),
   enabled: Schema.optional(Schema.Boolean.annotate({ description: "Default true." })),
@@ -894,6 +901,7 @@ export const OrchestratorMcpScheduledTask = Schema.Struct({
   projectId: ProjectId,
   boundThreadId: Schema.NullOr(ThreadId),
   freshSession: Schema.Boolean,
+  assessment: Schema.optional(ScheduledAssessment),
   schedule: ScheduledTaskSchedule,
   nextRunAt: Schema.NullOr(IsoDateTime),
   lastRunStatus: ScheduledTaskRunStatus,
@@ -933,6 +941,7 @@ export const OrchestratorMcpUpdateScheduledTaskInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   scheduledTaskId: ScheduledTaskId,
   prompt: Schema.optional(OrchestratorMcpPrompt),
+  assessment: Schema.optional(ScheduledAssessment),
   title: Schema.optional(OrchestratorMcpTitle),
   schedule: Schema.optional(OrchestratorMcpSchedule),
   enabled: Schema.optional(Schema.Boolean),

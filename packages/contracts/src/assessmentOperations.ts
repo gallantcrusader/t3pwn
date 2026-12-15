@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
@@ -40,6 +41,8 @@ export const AssessmentTemplate = Schema.Struct({
   goalTemplate: Schema.String,
   defaultWorkerSlots: WorkerSlots,
   defaultTags: AssessmentTags,
+  /** Counts from 1; every edit adds one. */
+  revision: PositiveInt.pipe(Schema.withDecodingDefault(Effect.succeed(1))),
   builtin: Schema.Boolean,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -136,6 +139,23 @@ export type AssessmentTemplateUpdateInput = typeof AssessmentTemplateUpdateInput
 
 // Creating from a template or an earlier assessment
 
+/**
+ * Each target is an engagement scope rule or falls inside one; anything else is refused and
+ * nothing is created.
+ */
+const ScopedTargets = Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(2_048))).check(
+  Schema.isMaxLength(100),
+);
+
+/** What a scheduled task needs to start an assessment; the task's prompt is the goal. */
+export const ScheduledAssessment = Schema.Struct({
+  templateId: AssessmentTemplateId,
+  /** The template revision the goal was written from. */
+  revision: PositiveInt,
+  targets: ScopedTargets.check(Schema.isMinLength(1)),
+});
+export type ScheduledAssessment = typeof ScheduledAssessment.Type;
+
 export const AssessmentCreateFromTemplateInput = Schema.Struct({
   templateId: AssessmentTemplateId,
   projectId: ProjectId,
@@ -146,6 +166,7 @@ export const AssessmentCreateFromTemplateInput = Schema.Struct({
   workerSlots: Schema.optional(WorkerSlots),
   /** Added to the template's default tags. */
   tags: Schema.optional(AssessmentTags),
+  targets: Schema.optional(ScopedTargets),
   modelSelection: Schema.optional(ModelSelection),
   deadlineAt: Schema.optional(IsoDateTime),
 });
@@ -267,6 +288,8 @@ export const AssessmentExportResult = Schema.Struct({
   filename: TrimmedNonEmptyString,
   /** JSON document. */
   content: Schema.String,
+  /** True when the assessment held more than one export carries. */
+  truncated: Schema.optionalKey(Schema.Boolean),
 });
 export type AssessmentExportResult = typeof AssessmentExportResult.Type;
 

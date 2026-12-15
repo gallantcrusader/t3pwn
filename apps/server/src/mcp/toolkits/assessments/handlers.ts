@@ -8,6 +8,7 @@ import { type AssessmentThreadRole, assessmentRoleFor } from "@t3tools/shared/as
 import * as Effect from "effect/Effect";
 import * as AssessmentEngine from "../../../assessments/AssessmentEngine.ts";
 import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "../../../assessments/AssessmentOperationsService.ts";
 import * as Assessments from "../../../assessments/AssessmentService.ts";
 import { governed } from "../../../policy/toolPolicyGate.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -93,12 +94,38 @@ const governedWrites = <P, A, E, R>(
 
 export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
   create_assessment: McpToolAccess.writes(
-    (input) =>
+    ({ environmentId: _environmentId, templateId, targets, ...input }) =>
       Effect.gen(function* () {
         const { projectId, service } = yield* target(input.projectId);
-        return yield* service.create({ ...input, projectId });
+        if (templateId !== undefined) {
+          const operations = yield* AssessmentOperations.AssessmentOperationsService;
+          return yield* operations.createFromTemplate({
+            ...input,
+            projectId,
+            templateId,
+            targets,
+            description: input.description ?? "",
+          });
+        }
+        const { goal } = input;
+        if (goal === undefined || targets !== undefined)
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              goal === undefined
+                ? "Give a goal, or a templateId to use its goal."
+                : "targets needs a templateId. Without one, use assessment_target_add.",
+          });
+        return yield* service.create({ ...input, goal, projectId });
       }),
     { linkedCallers: "allowed" },
+  ),
+  list_assessment_templates: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const { projectId } = yield* target(input.projectId);
+      const operations = yield* AssessmentOperations.AssessmentOperationsService;
+      return yield* operations.listTemplates({ projectId });
+    }),
   ),
   list_assessments: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
@@ -234,6 +261,13 @@ export const layer = McpToolAccess.toLayer(AssessmentsToolkit, {
     "control_assessment",
     (input) => input.id,
     CONTROL,
-    (input, { service }) => service.control(input),
+    ({ id, action }) =>
+      Effect.gen(function* () {
+        if (action === "archive" || action === "unarchive") {
+          const operations = yield* AssessmentOperations.AssessmentOperationsService;
+          return yield* operations.archive({ assessmentId: id, archived: action === "archive" });
+        }
+        return yield* (yield* AssessmentEngine.AssessmentEngine).control({ id, action });
+      }),
   ),
 });

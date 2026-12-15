@@ -1,4 +1,8 @@
-import { SecurityWorkflowSelection } from "@t3tools/contracts";
+import {
+  AssessmentError,
+  ScheduledAssessment,
+  SecurityWorkflowSelection,
+} from "@t3tools/contracts";
 import { renderSecurityWorkflow } from "@t3tools/shared/securityWorkflows";
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
 import {
@@ -31,6 +35,8 @@ import {
   scheduledTaskThreadMode,
   managedRuntimeModeDenial,
 } from "@t3tools/contracts";
+import { AssessmentEngine } from "../assessments/AssessmentEngine.ts";
+import { AssessmentOperationsService } from "../assessments/AssessmentOperationsService.ts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -100,6 +106,7 @@ const directRunFireKey = (taskId: ScheduledTaskId, startedAt: DateTime.DateTime,
   `${taskId}:${DateTime.toEpochMillis(startedAt)}:${trigger}`;
 const isScheduledTaskError = Schema.is(ScheduledTaskError);
 const isOrchestratorDispatchError = Schema.is(OrchestratorDispatchError);
+const isAssessmentError = Schema.is(AssessmentError);
 const isThreadLaunchError = Schema.is(ThreadLaunchService.ThreadLaunchError);
 const PROMPT_TOO_LONG = "The filled-in prompt is too long.";
 const WEBHOOK_DELIVERY_RETENTION = 50;
@@ -241,6 +248,7 @@ interface ScheduledTaskRow {
   readonly title: string;
   readonly prompt: string;
   readonly security_workflow_json: string | null;
+  readonly assessment_json: string | null;
   readonly enabled: number;
   readonly schedule_json: string;
   readonly project_id: string;
@@ -406,6 +414,7 @@ function dispatchErrorMessage(cause: Cause.Cause<unknown>): string {
   }
   // A launch's string causes are its own short reasons, such as "Project no longer exists.";
   // its message only names the command id and step.
+  if (isAssessmentError(failure)) return failure.message;
   if (isThreadLaunchError(failure) && typeof failure.cause === "string") {
     return failure.cause;
   }
@@ -434,6 +443,8 @@ const decodeSecurityWorkflowJson = Schema.decodeEffect(
   Schema.fromJsonString(SecurityWorkflowSelection),
 );
 
+const decodeAssessmentJson = Schema.decodeEffect(Schema.fromJsonString(ScheduledAssessment));
+
 const decodeRow = Effect.fnUntraced(
   function* (row: ScheduledTaskRow, origin: WebhookOrigin | null = null) {
     const schedule = yield* decodeScheduleJson(row.schedule_json);
@@ -449,6 +460,9 @@ const decodeRow = Effect.fnUntraced(
         : {
             securityWorkflow: yield* decodeSecurityWorkflowJson(row.security_workflow_json),
           }),
+      ...(row.assessment_json == null
+        ? {}
+        : { assessment: yield* decodeAssessmentJson(row.assessment_json) }),
       enabled: row.enabled === 1,
       schedule,
       projectId: row.project_id,
@@ -524,6 +538,8 @@ export const layer = Layer.effect(
     const mac = yield* Mac.Mac;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const securityWorkflows = yield* SecurityWorkflows.SecurityWorkflowService;
+    const assessmentOperations = yield* AssessmentOperationsService;
+    const assessmentEngine = yield* AssessmentEngine;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -589,6 +605,7 @@ export const layer = Layer.effect(
         title,
         prompt,
         security_workflow_json,
+        assessment_json,
         enabled,
         schedule_json,
         project_id,
@@ -632,6 +649,7 @@ export const layer = Layer.effect(
         title,
         prompt,
         security_workflow_json,
+        assessment_json,
         enabled,
         schedule_json,
         project_id,
@@ -713,6 +731,7 @@ export const layer = Layer.effect(
           title,
           prompt,
           security_workflow_json,
+          assessment_json,
           enabled,
           schedule_json,
           project_id,
@@ -739,6 +758,7 @@ export const layer = Layer.effect(
           ${task.title},
           ${task.prompt},
           ${task.securityWorkflow === undefined ? null : JSON.stringify(task.securityWorkflow)},
+          ${task.assessment === undefined ? null : JSON.stringify(task.assessment)},
           ${task.enabled ? 1 : 0},
           ${JSON.stringify(task.schedule)},
           ${task.projectId},
@@ -766,6 +786,7 @@ export const layer = Layer.effect(
           title = excluded.title,
           prompt = excluded.prompt,
           security_workflow_json = excluded.security_workflow_json,
+          assessment_json = excluded.assessment_json,
           enabled = excluded.enabled,
           schedule_json = excluded.schedule_json,
           project_id = excluded.project_id,
@@ -879,6 +900,55 @@ export const layer = Layer.effect(
         Effect.map((rows) => rows.length > 0),
         Effect.mapError((cause) =>
           taskError("Could not record schedule task run.", { taskId: input.id, cause }),
+        ),
+      );
+
+    /** Scope is checked again here, so a schedule cannot outlive a narrowed engagement. */
+    const launchAssessment = Effect.fn("ScheduledTaskService.launchAssessment")(function* (
+      task: ScheduledTask,
+      assessment: ScheduledAssessment,
+      startedAt: DateTime.DateTime,
+    ) {
+      const created = yield* assessmentOperations.createFromTemplate({
+        templateId: assessment.templateId,
+        projectId: task.projectId,
+        title: `${task.title} · ${DateTime.formatIsoDate(startedAt)}`,
+        description: "",
+        goal: task.prompt,
+        targets: assessment.targets,
+        modelSelection: task.modelSelection,
+        scheduledTaskId: task.id,
+      });
+      yield* assessmentEngine
+        .start({ assessmentId: created.id, modelSelection: task.modelSelection })
+        .pipe(
+          Effect.onError(() => assessmentEngine.delete({ id: created.id }).pipe(Effect.ignore)),
+        );
+    });
+
+    const requireScheduledAssessment = (
+      id: ScheduledTaskId,
+      projectId: ProjectId,
+      assessment: ScheduledAssessment,
+      stored: ScheduledAssessment | undefined,
+    ) =>
+      assessmentOperations
+        .checkSchedule({ projectId, assessment, stored })
+        .pipe(Effect.mapError((cause) => taskError(cause.message, { taskId: id, cause })));
+
+    /** The assessment itself is followed on its own page, so a spent one-time task can go. */
+    const removeSpentAssessmentTask = (id: ScheduledTaskId, startedAtIso: string) =>
+      sql`
+        DELETE FROM scheduled_tasks
+        WHERE task_id = ${id} AND last_run_at = ${startedAtIso}
+          AND last_run_status = 'succeeded' AND next_run_at IS NULL
+          AND json_extract(schedule_json, '$.type') = 'once'
+          AND julianday(last_run_at) >= julianday(json_extract(schedule_json, '$.runAt'))
+        RETURNING task_id
+      `.pipe(
+        Effect.flatMap((rows) => (rows.length > 0 ? notifyChanged : Effect.void)),
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not remove a finished one-time task", { taskId: id, cause }),
         ),
       );
 
@@ -1174,6 +1244,25 @@ export const layer = Layer.effect(
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }
+        const assessment = active.assessment;
+        if (
+          trigger === "scheduled" &&
+          active.schedule.type !== "once" &&
+          assessment !== undefined
+        ) {
+          const stillRunning = yield* assessmentOperations
+            .scheduledRunActive(active.id)
+            .pipe(Effect.orElseSucceed(() => false));
+          if (stillRunning) {
+            yield* rescheduleMissedRun(
+              active,
+              startedAt,
+              "previous assessment still running",
+              "The previous assessment is still running, so this run was skipped.",
+            );
+            return { task: active, threadId: null, dispatchFailed: false };
+          }
+        }
         // Reject queued deliveries after pause, same-id recreation or trigger changes.
         if (webhook !== undefined) {
           const reason =
@@ -1261,43 +1350,47 @@ export const layer = Layer.effect(
           return yield* securityWorkflows.start({ ...launchInput, ...securityWorkflow });
         });
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
-        const result =
-          active.threadId === null
+        const result: Exit.Exit<ThreadId | null, unknown> =
+          assessment !== undefined
             ? yield* Effect.exit(
-                resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
-                  Effect.flatMap((workspaceStrategy) =>
-                    launchScheduled({
-                      commandId,
-                      projectId: active.projectId,
-                      title: active.title,
-                      titleRenamed: true,
-                      modelSelection: active.modelSelection,
-                      runtimeMode: active.runtimeMode,
-                      interactionMode: active.interactionMode,
-                      workspaceStrategy,
-                      initialMessage: {
-                        messageId,
-                        scheduledTaskId: active.id,
-                        text: prompt,
-                        attachments: [],
-                      },
-                      createdBy: active.createdBy,
-                      creationSource: active.creationSource,
-                    }),
-                  ),
-                  Effect.map((launched) => launched.threadId),
-                  Effect.tap((threadId) =>
-                    threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
-                  ),
-                ),
+                launchAssessment(active, assessment, startedAt).pipe(Effect.as(null)),
               )
-            : yield* Effect.exit(
-                // The stored selection only seeds fresh threads. A bound run
-                // follows the thread's current provider, so it passes none.
-                sendBound(ThreadId.make(active.threadId), active.projectId, 2).pipe(
-                  Effect.as(ThreadId.make(active.threadId)),
-                ),
-              );
+            : active.threadId === null
+              ? yield* Effect.exit(
+                  resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
+                    Effect.flatMap((workspaceStrategy) =>
+                      launchScheduled({
+                        commandId,
+                        projectId: active.projectId,
+                        title: active.title,
+                        titleRenamed: true,
+                        modelSelection: active.modelSelection,
+                        runtimeMode: active.runtimeMode,
+                        interactionMode: active.interactionMode,
+                        workspaceStrategy,
+                        initialMessage: {
+                          messageId,
+                          scheduledTaskId: active.id,
+                          text: prompt,
+                          attachments: [],
+                        },
+                        createdBy: active.createdBy,
+                        creationSource: active.creationSource,
+                      }),
+                    ),
+                    Effect.map((launched) => launched.threadId),
+                    Effect.tap((threadId) =>
+                      threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
+                    ),
+                  ),
+                )
+              : yield* Effect.exit(
+                  // The stored selection only seeds fresh threads. A bound run
+                  // follows the thread's current provider, so it passes none.
+                  sendBound(ThreadId.make(active.threadId), active.projectId, 2).pipe(
+                    Effect.as(ThreadId.make(active.threadId)),
+                  ),
+                );
 
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
@@ -1368,6 +1461,9 @@ export const layer = Layer.effect(
         if (written) yield* notifyChanged;
         if (written && threadId !== null) {
           yield* watchRunOutcome(active.id, startedAtIso, threadId, messageId);
+        }
+        if (written && runSucceeded && assessment !== undefined) {
+          yield* removeSpentAssessmentTask(active.id, startedAtIso);
         }
         // The stored row can belong to a replacement, so report this dispatch separately.
         return { task: recorded, threadId, dispatchFailed: !runSucceeded };
@@ -1547,6 +1643,10 @@ export const layer = Layer.effect(
                         `scheduled-task:${directRunFireKey(task.id, startedAt.value, trigger)}`,
                     ),
                   )}
+                  UNION ALL
+                  SELECT 1 FROM assessments
+                  WHERE scheduled_task_id = ${task.id} AND deleted_at IS NULL
+                    AND status <> 'created' AND created_at >= ${iso(startedAt.value)}
                 `.pipe(
                   NodeSqliteClient.readOnly,
                   Effect.map((rows) => rows.length === 0),
@@ -1699,7 +1799,39 @@ export const layer = Layer.effect(
       // keep their run history, and so real load failures propagate instead
       // of silently resetting an existing row.
       const existingTask = yield* findTask(id);
-      const threadMode = resolveThreadMode(input, existingTask);
+      // Omitted keeps the stored choice, so clients that predate this can still edit the task.
+      const assessment =
+        input.assessment === undefined
+          ? input.securityWorkflow === undefined
+            ? existingTask?.assessment
+            : undefined
+          : (input.assessment ?? undefined);
+      if (assessment !== undefined) {
+        if (input.securityWorkflow !== undefined) {
+          return yield* taskError("A task runs an assessment or a security workflow, not both.", {
+            taskId: id,
+          });
+        }
+        // A webhook's text would become the goal, so only a time-based schedule may start one.
+        if (input.schedule.type === "webhook" || (input.threadId ?? null) !== null) {
+          return yield* taskError(
+            "A scheduled assessment needs new_thread mode and a time-based schedule.",
+            { taskId: id },
+          );
+        }
+        if (input.enabled) {
+          yield* requireScheduledAssessment(
+            id,
+            input.projectId,
+            assessment,
+            existingTask?.assessment,
+          );
+        }
+      }
+      // Assessment threads always run with full access, whatever the client sent.
+      const runtimeMode = assessment === undefined ? input.runtimeMode : "full-access";
+      const threadMode =
+        assessment === undefined ? resolveThreadMode(input, existingTask) : "new_thread";
       const keptThreadId =
         input.threadId ?? (input.unbindThread === true ? null : (existingTask?.threadId ?? null));
       // A bound thread belongs to its project, so moving the task leaves it for a new one.
@@ -1718,7 +1850,7 @@ export const layer = Layer.effect(
       // the save consumes a webhook secret.
       const modeDenial =
         input.enabled && threadId === null
-          ? managedRuntimeModeDenial(managedPolicy.summary, input.runtimeMode)
+          ? managedRuntimeModeDenial(managedPolicy.summary, runtimeMode)
           : undefined;
       if (modeDenial !== undefined) return yield* taskError(modeDenial, { taskId: id });
       // Keep the existing next_run_at when the schedule itself is untouched:
@@ -1804,8 +1936,10 @@ export const layer = Layer.effect(
       // A settings edit carries no selection: an unchanged prompt keeps the template, a rewritten
       // one turns the task into an ordinary prompt.
       const securityWorkflow =
-        input.securityWorkflow ??
-        (input.prompt === existingTask?.prompt ? existingTask.securityWorkflow : undefined);
+        assessment !== undefined
+          ? undefined
+          : (input.securityWorkflow ??
+            (input.prompt === existingTask?.prompt ? existingTask.securityWorkflow : undefined));
       const workflow =
         securityWorkflow === undefined ? undefined : renderSecurityWorkflow(securityWorkflow);
       if (workflow !== undefined && "problem" in workflow) {
@@ -1826,6 +1960,7 @@ export const layer = Layer.effect(
         title: input.title,
         prompt: workflow?.prompt ?? input.prompt,
         ...(securityWorkflow === undefined ? {} : { securityWorkflow }),
+        ...(assessment === undefined ? {} : { assessment }),
         enabled: input.enabled,
         schedule,
         projectId: input.projectId,
@@ -1833,8 +1968,8 @@ export const layer = Layer.effect(
         threadMode,
         workspaceStrategy,
         modelSelection: input.modelSelection,
-        runtimeMode: input.runtimeMode,
-        interactionMode: input.interactionMode,
+        runtimeMode,
+        interactionMode: assessment === undefined ? input.interactionMode : "default",
         createdBy: existingTask?.createdBy ?? input.createdBy ?? "user",
         creationSource: input.creationSource ?? "web",
         createdAt: existingTask?.createdAt ?? iso(now),
@@ -1876,6 +2011,14 @@ export const layer = Layer.effect(
           : undefined;
       if (modeDenial !== undefined) {
         return yield* taskError(modeDenial, { taskId: input.id });
+      }
+      if (input.enabled && existing.assessment !== undefined) {
+        yield* requireScheduledAssessment(
+          input.id,
+          existing.projectId,
+          existing.assessment,
+          existing.assessment,
+        );
       }
       const now = yield* localNow;
       yield* requireFutureOnce(

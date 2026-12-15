@@ -197,14 +197,7 @@ import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts"
 import * as Findings from "./findings/FindingsService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
-import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
-import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as SqlClient from "effect/sql/SqlClient";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
-import * as AssessmentOperations from "./assessments/AssessmentOperationsService.ts";
-import * as ScopeService from "./security/ScopeService.ts";
-import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
 import * as Notification from "./notifications/NotificationService.ts";
@@ -925,32 +918,9 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   ),
 );
 
-const layerAssessmentPlanning = Layer.unwrap(
-  Effect.gen(function* () {
-    const assessments = yield* Assessments.AssessmentService;
-    const graph = yield* AssessmentGraph.AssessmentGraphService;
-    const launch = yield* ThreadLaunch.ThreadLaunchService;
-    const management = yield* ThreadManagement.ThreadManagementService;
-    const sql = yield* SqlClient.SqlClient;
-    const random = yield* SecureRandom.SecureRandom;
-    return AssessmentPlanning.layer.pipe(
-      Layer.provide(Layer.succeed(Assessments.AssessmentService, assessments)),
-      Layer.provide(Layer.succeed(AssessmentGraph.AssessmentGraphService, graph)),
-      Layer.provide(Layer.succeed(ThreadLaunch.ThreadLaunchService, launch)),
-      Layer.provide(Layer.succeed(ThreadManagement.ThreadManagementService, management)),
-      Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-      Layer.provide(Layer.succeed(SecureRandom.SecureRandom, random)),
-    );
-  }),
-);
-
-const layerAssessmentEngine = AssessmentEngine.layer.pipe(
-  Layer.provideMerge(layerAssessmentPlanning),
-);
-
 const layerFindingRetest = FindingRetest.layer.pipe(
   Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
-  Layer.provideMerge(layerAssessmentEngine),
+  Layer.provideMerge(RuntimeLayer.layerAssessmentEngine),
 );
 
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
@@ -960,7 +930,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       AssessmentGraph.layer,
-      AssessmentOperations.layer.pipe(Layer.provide(ScopeService.layer)),
+      RuntimeLayer.layerAssessmentOperations,
       ToolPolicy.layer,
       Notification.layerLive.pipe(Layer.provide(ServerSecretStore.layer)),
       FindingReport.layer.pipe(
@@ -1134,8 +1104,7 @@ const layerMakeRoutes = layerMakeRoutesBase.pipe(
   Layer.provide(layerCommandReadiness),
   Layer.provide(ServerHttp.layerBrowserApiCors),
   Layer.provide(ServerHttp.layerHttpCompression),
-  Layer.provideMerge(layerAssessmentPlanning),
-  Layer.provideMerge(layerAssessmentEngine),
+  Layer.provideMerge(RuntimeLayer.layerAssessmentEngine),
   Layer.provideMerge(layerFindingRetest),
   (layer) =>
     Layer.merge(
@@ -1147,7 +1116,10 @@ const layerMakeRoutes = layerMakeRoutesBase.pipe(
           const retests = yield* FindingRetest.FindingRetestService;
           yield* retests.recover();
         }),
-      ).pipe(Layer.provideMerge(layerAssessmentEngine), Layer.provideMerge(layerFindingRetest)),
+      ).pipe(
+        Layer.provideMerge(RuntimeLayer.layerAssessmentEngine),
+        Layer.provideMerge(layerFindingRetest),
+      ),
     ),
 );
 

@@ -1,3 +1,9 @@
+import * as AssessmentsTestkit from "../assessments/Assessments.testkit.ts";
+import { AssessmentEngine } from "../assessments/AssessmentEngine.ts";
+import * as AssessmentOperations from "../assessments/AssessmentOperationsService.ts";
+import * as Assessments from "../assessments/AssessmentService.ts";
+import * as ScopeService from "../security/ScopeService.ts";
+import { checkScope } from "../security/scopeMatching.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
@@ -5,9 +11,11 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
   MessageId,
+  ProjectId,
   RunId,
   ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -114,6 +122,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
             archivedAt: null,
           } as never),
       }),
+      AssessmentsTestkit.layerUnused,
       Layer.mock(SecretRequests.SecretRequests)({}),
     );
     yield* Effect.gen(function* () {
@@ -248,6 +257,7 @@ it.effect(
           isScratchProject: () => Effect.succeed(false),
         }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        AssessmentsTestkit.layerUnused,
         Layer.mock(SecretRequests.SecretRequests)({}),
       );
       yield* Effect.gen(function* () {
@@ -313,6 +323,7 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
         isScratchProject: () => Effect.succeed(false),
       }),
       Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      AssessmentsTestkit.layerUnused,
       Layer.mock(SecretRequests.SecretRequests)({}),
     );
     const withServer = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -463,6 +474,7 @@ it.effect(
               archivedAt: null,
             } as never),
         }),
+        AssessmentsTestkit.layerUnused,
         Layer.mock(SecretRequests.SecretRequests)({}),
       );
       yield* Effect.gen(function* () {
@@ -490,4 +502,150 @@ it.effect(
         expect(yield* Ref.get(sends)).toBe(0);
       }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect("a recurring assessment starts through the engine and never leaves the scope", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-07-01T09:00:00.000Z"));
+    const sql = yield* SqlClient.SqlClient;
+    const projectId = ProjectId.make("project-recurring");
+    yield* sql`INSERT INTO projection_projects
+        (project_id, title, workspace_root, scripts_json, created_at, updated_at)
+      VALUES (${projectId}, 'Acme', '/acme', '[]', '2026-01-01', '2026-01-01')`;
+    const allowedTargets = yield* Ref.make<ReadonlyArray<string>>(["example.com", "10.0.0.0/24"]);
+    const started = yield* Ref.make<ReadonlyArray<string>>([]);
+    const layerAssessments = Layer.merge(
+      AssessmentOperations.layer,
+      Layer.effect(
+        AssessmentEngine,
+        Effect.gen(function* () {
+          const assessments = yield* Assessments.AssessmentService;
+          return yield* Layer.build(
+            Layer.mock(AssessmentEngine)({
+              start: ({ assessmentId }) =>
+                sql`UPDATE assessments SET status = 'running' WHERE id = ${assessmentId}`.pipe(
+                  Effect.orDie,
+                  Effect.andThen(Ref.update(started, (ids) => [...ids, assessmentId])),
+                  Effect.andThen(assessments.get(assessmentId)),
+                ),
+            }),
+          ).pipe(Effect.map((context) => Context.get(context, AssessmentEngine)));
+        }),
+      ),
+    ).pipe(
+      Layer.provideMerge(Assessments.layer),
+      Layer.provide(
+        Layer.mock(ScopeService.ScopeService)({
+          get: () =>
+            Effect.map(Ref.get(allowedTargets), (targets) => ({ allowedTargets: targets })),
+          check: (_id, target) =>
+            Effect.map(Ref.get(allowedTargets), (targets) =>
+              checkScope({ allowedTargets: targets }, target),
+            ),
+        }),
+      ),
+      Layer.provideMerge(NodeCrypto.layer),
+    );
+    const layerDependencies = Layer.mergeAll(
+      layerAssessments,
+      Scheduler.layer,
+      ManagedPolicy.layerTest(),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        isNonGitProject: () => Effect.succeed(false),
+      }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        isScratchProject: () => Effect.succeed(false),
+      }),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+    );
+
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const assessments = yield* Assessments.AssessmentService;
+      const input = (overrides: Record<string, unknown>) =>
+        decodeUpsertInput({
+          title: "Weekly API check",
+          prompt: "Assess the billing API.",
+          enabled: true,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId,
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+          runtimeMode: "approval-required",
+          interactionMode: "plan",
+          assessment: {
+            templateId: "builtin-api-service",
+            revision: 1,
+            targets: ["example.com"],
+          },
+          ...overrides,
+        });
+      const outside = { templateId: "builtin-api-service", revision: 1, targets: ["evil.test"] };
+      for (const overrides of [
+        { assessment: outside },
+        { schedule: { type: "webhook" } },
+        { threadId: "thread-bound" },
+      ]) {
+        const saved = yield* Effect.result(service.upsert(yield* input(overrides)));
+        expect(saved._tag).toBe("Failure");
+      }
+      expect((yield* service.list()).tasks).toEqual([]);
+
+      const { task } = yield* service.upsert(yield* input({}));
+      expect(task).toMatchObject({
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        threadMode: "new_thread",
+        assessment: { targets: ["example.com"] },
+      });
+      const list = assessments.list({ projectId });
+      const stored = Effect.map(service.list(), ({ tasks }) => tasks[0]!);
+
+      yield* TestClock.adjust("66 seconds");
+      const [first] = (yield* list).assessments;
+      expect(first).toMatchObject({
+        title: "Weekly API check · 2026-07-01",
+        goal: "Assess the billing API.",
+        category: "api",
+        status: "running",
+      });
+      expect((yield* assessments.listTargets(first!.id)).map((target) => target.value)).toEqual([
+        "example.com",
+      ]);
+      expect(yield* Ref.get(started)).toEqual([first!.id]);
+      expect(yield* stored).toMatchObject({ lastRunStatus: "succeeded", runCount: 1 });
+
+      // Runs never pile up behind one that is still working.
+      yield* TestClock.adjust("66 seconds");
+      expect((yield* list).total).toBe(1);
+      expect((yield* stored).lastRunError).toContain("still running");
+
+      // An edit from a client that predates assessments keeps the choice.
+      const { assessment: _assessment, ...older } = yield* input({ id: task.id, title: "Renamed" });
+      expect((yield* service.upsert(older)).task.assessment).toEqual(task.assessment);
+
+      // Narrowing the engagement stops the next run, and the schedule cannot be turned back on.
+      yield* sql`UPDATE assessments SET status = 'done' WHERE id = ${first!.id}`;
+      yield* Ref.set(allowedTargets, ["10.0.0.0/24"]);
+      yield* TestClock.adjust("66 seconds");
+      expect((yield* list).total).toBe(1);
+      expect(yield* stored).toMatchObject({
+        lastRunStatus: "failed",
+        lastRunError: "The target example.com is outside the engagement scope.",
+      });
+      yield* service.setEnabled({ id: task.id, enabled: false });
+      expect((yield* Effect.result(service.setEnabled({ id: task.id, enabled: true })))._tag).toBe(
+        "Failure",
+      );
+
+      const ordinary = yield* service.upsert(
+        yield* input({ id: task.id, enabled: false, assessment: null }),
+      );
+      expect(ordinary.task.assessment).toBeUndefined();
+      yield* service.delete({ id: task.id });
+      expect((yield* service.list()).tasks).toEqual([]);
+    }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provideMerge(layerDependencies))));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

@@ -1,3 +1,4 @@
+import * as AssessmentsTestkit from "../assessments/Assessments.testkit.ts";
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";
 import {
   findingTag,
@@ -596,6 +597,7 @@ it.effect(
           harness.layer,
           NodeCrypto.layer,
           Scheduler.layer,
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           ManagedPolicy.layerTest(),
         ),
@@ -680,6 +682,7 @@ it.effect.each(
           harness.layer,
           NodeCrypto.layer,
           Scheduler.layer,
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           ManagedPolicy.layerTest(),
           Layer.mock(RemoteDelegation.RemoteDelegation)({}),
@@ -788,6 +791,7 @@ it.effect("runs a thread-bound automation on the provider the thread uses now", 
         harness.layer,
         NodeCrypto.layer,
         Scheduler.layer,
+        AssessmentsTestkit.layerUnused,
         Layer.mock(SecretRequests.SecretRequests)({}),
         ManagedPolicy.layerTest(),
       ),
@@ -1326,6 +1330,7 @@ function scratchHarness({ scratch = true }: { readonly scratch?: boolean } = {})
         harness.layer,
         NodeCrypto.layer,
         Scheduler.layer,
+        AssessmentsTestkit.layerUnused,
         Layer.mock(SecretRequests.SecretRequests)({}),
         ManagedPolicy.layerTest(),
       ),

@@ -65,6 +65,12 @@ import * as ThreadImportService from "./ThreadImportService.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadForkService from "./ThreadForkService.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
+import * as AssessmentEngine from "../assessments/AssessmentEngine.ts";
+import * as AssessmentGraph from "../assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "../assessments/AssessmentOperationsService.ts";
+import * as AssessmentPlanning from "../assessments/AssessmentPlanningService.ts";
+import * as Assessments from "../assessments/AssessmentService.ts";
+import * as ScopeService from "../security/ScopeService.ts";
 import * as LearningService from "../learning/LearningService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -345,9 +351,26 @@ const layerSecretRequestsProvided = SecretRequests.layer.pipe(
 const layerFeedbackStoreProvided = FeedbackStore.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
 );
+/** One engine serves scheduled tasks, WebSocket and MCP: it tracks running assessments in memory. */
+export const layerAssessmentEngine = AssessmentEngine.layer.pipe(
+  Layer.provideMerge(AssessmentPlanning.layer),
+  Layer.provide(
+    Layer.mergeAll(
+      Assessments.layer,
+      AssessmentGraph.layer,
+      layerThreadLaunchProvided,
+      layerThreadManagementProvided,
+    ),
+  ),
+);
+export const layerAssessmentOperations = AssessmentOperations.layer.pipe(
+  Layer.provide(Layer.merge(Assessments.layer, ScopeService.layer)),
+);
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
+      layerAssessmentEngine,
+      layerAssessmentOperations,
       layerThreadLaunchProvided,
       layerThreadManagementProvided,
       layerManagedProjectFoldersProvided,

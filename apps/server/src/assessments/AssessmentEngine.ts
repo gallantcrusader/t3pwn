@@ -1,5 +1,6 @@
 import {
   AssessmentError,
+  AssessmentFallbackModels,
   CommandId,
   MessageId,
   RunId,
@@ -81,6 +82,10 @@ const withStorageErrors = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, AssessmentError, R> => Effect.mapError(effect, storageError);
 
+const decodeFallbacksJson = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(AssessmentFallbackModels),
+);
+
 const errorText = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
@@ -94,6 +99,8 @@ interface EngineRow {
   readonly deadline_at: string | null;
   readonly planner_model_json: string | null;
   readonly worker_model_json: string | null;
+  readonly planner_fallback_json: string;
+  readonly worker_fallback_json: string;
   readonly planner_thread_id: string | null;
   readonly engine_status: AssessmentEngineState;
   readonly heartbeat_at: string | null;
@@ -153,8 +160,8 @@ const make = Effect.gen(function* () {
 
   const loadRow = (id: AssessmentId) =>
     withStorageErrors(sql<EngineRow>`SELECT id, project_id, status, paused, stop_requested,
-        worker_slots, deadline_at, planner_model_json, worker_model_json, planner_thread_id,
-        engine_status, heartbeat_at
+        worker_slots, deadline_at, planner_model_json, worker_model_json, planner_fallback_json,
+        worker_fallback_json, planner_thread_id, engine_status, heartbeat_at
       FROM assessments WHERE id = ${id} AND deleted_at IS NULL`).pipe(
       Effect.map((rows) => rows[0]),
     );
@@ -183,10 +190,21 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const modelOf = (json: string | null): Effect.Effect<ModelSelection | null> =>
-    json === null
-      ? Effect.succeed(null)
-      : decodeModelSelectionJson(json).pipe(Effect.orElseSucceed(() => null));
+  /** The model to use, then its fallbacks in order. Empty when no model was chosen. */
+  const modelChain = Effect.fnUntraced(function* (
+    primaryJson: string | null,
+    fallbackJson: string,
+  ): Effect.fn.Return<ReadonlyArray<ModelSelection>> {
+    if (primaryJson === null) return [];
+    const primary = yield* decodeModelSelectionJson(primaryJson).pipe(
+      Effect.orElseSucceed(() => null),
+    );
+    if (primary === null) return [];
+    const fallbacks = yield* decodeFallbacksJson(fallbackJson).pipe(
+      Effect.orElseSucceed((): ReadonlyArray<ModelSelection> => []),
+    );
+    return [primary, ...fallbacks];
+  });
 
   const record = (
     id: AssessmentId,
@@ -345,7 +363,12 @@ const make = Effect.gen(function* () {
       yield* transition("block", `worker run ${status}`);
       return yield* wake(id);
     }
-    if (run.attempt >= MAX_WORKER_ATTEMPTS) {
+    const current = yield* loadRow(id);
+    const chain =
+      current === undefined
+        ? []
+        : yield* modelChain(current.worker_model_json, current.worker_fallback_json);
+    if (run.attempt >= Math.max(MAX_WORKER_ATTEMPTS, chain.length)) {
       yield* transition("block", `worker failed ${run.attempt} times: ${error ?? "run failed"}`);
       return yield* wake(id);
     }
@@ -428,36 +451,45 @@ const make = Effect.gen(function* () {
       .filter((slot) => !busySlots.has(slot))
       .slice(0, Math.min(capacity, openCount));
     if (freeSlots.length === 0) return waitFor(ENGINE_HEARTBEAT_MS);
-    const model = yield* modelOf(row.worker_model_json);
-    if (model === null) {
+    const chain = yield* modelChain(row.worker_model_json, row.worker_fallback_json);
+    if (chain.length === 0) {
       yield* record(id, "engine_blocked", { reason: "no worker model" });
       return EXIT;
     }
-    const intents = yield* withStorageErrors(sql<{ readonly id: string }>`SELECT id
+    const intents = yield* withStorageErrors(sql<{
+      readonly id: string;
+      readonly failed: number;
+    }>`SELECT id, (SELECT COUNT(*) FROM assessment_runs
+          WHERE intent_id = assessment_nodes.id AND status = 'failed') AS failed
         FROM assessment_nodes
         WHERE assessment_id = ${id} AND kind = 'intent' AND state = 'open'
         ORDER BY priority DESC, created_at, id LIMIT ${freeSlots.length}`);
     let dispatched = 0;
     for (const [index, intent] of intents.entries()) {
-      // Pause waits for a dispatch to finish, so no launched thread goes unrecorded.
-      const outcome = yield* Effect.uninterruptible(
-        planning.dispatchIntent({
-          assessmentId: id,
-          intentId: intent.id,
-          modelSelection: model,
-          workerSlot: freeSlots[index]!,
-        }),
-      ).pipe(
-        Effect.as("dispatched" as const),
-        Effect.catchIf(
-          (error) => error.reason === "conflict",
-          () => Effect.succeed("skipped" as const),
-        ),
-        Effect.catchIf(
-          (error) => error.reason === "launch-failed",
-          () => Effect.succeed("failed" as const),
-        ),
-      );
+      let outcome: "dispatched" | "skipped" | "failed" = "failed";
+      // Each failed attempt moves one model down the chain, and the last one keeps retrying.
+      for (const model of chain.slice(Math.min(intent.failed, chain.length - 1))) {
+        // Pause waits for a dispatch to finish, so no launched thread goes unrecorded.
+        outcome = yield* Effect.uninterruptible(
+          planning.dispatchIntent({
+            assessmentId: id,
+            intentId: intent.id,
+            modelSelection: model,
+            workerSlot: freeSlots[index]!,
+          }),
+        ).pipe(
+          Effect.as("dispatched" as const),
+          Effect.catchIf(
+            (error) => error.reason === "conflict",
+            () => Effect.succeed("skipped" as const),
+          ),
+          Effect.catchIf(
+            (error) => error.reason === "launch-failed",
+            () => Effect.succeed("failed" as const),
+          ),
+        );
+        if (outcome !== "failed") break;
+      }
       if (outcome === "failed") {
         yield* ensureWatchers(id, row.project_id);
         return waitFor(ENGINE_HEARTBEAT_MS, true);
@@ -469,19 +501,38 @@ const make = Effect.gen(function* () {
   });
 
   const plan = Effect.fn("AssessmentEngine.plan")(function* (id: AssessmentId, row: EngineRow) {
-    const model = yield* modelOf(row.planner_model_json);
-    if (model === null) {
+    const chain = yield* modelChain(row.planner_model_json, row.planner_fallback_json);
+    if (chain.length === 0) {
       yield* record(id, "engine_blocked", { reason: "no planner model" });
       return EXIT;
     }
     yield* setEngineState(id, "planning");
-    const round = yield* planning.planNextRound({ assessmentId: id, modelSelection: model }).pipe(
-      Effect.map((result) => ({ completed: result.completed, error: null as string | null })),
-      Effect.catch((error) => Effect.succeed({ completed: false, error: error.message })),
-    );
-    const after = yield* counts(id);
-    if (after.open_intents + after.running_intents > 0) return CONTINUE;
-    if (after.goals > 0 && after.active_goals === 0) return CONTINUE;
+    let round: { completed: boolean; error: string | null } = { completed: false, error: null };
+    for (const [index, model] of chain.entries()) {
+      const result = yield* planning
+        .planNextRound({ assessmentId: id, modelSelection: model })
+        .pipe(
+          Effect.map((planned) => ({
+            completed: planned.completed,
+            error: null as string | null,
+            modelFailed: planned.runStatus === "failed",
+          })),
+          Effect.catch((error) =>
+            Effect.succeed({
+              completed: false,
+              error: error.message,
+              modelFailed: error.reason === "launch-failed",
+            }),
+          ),
+        );
+      round = result;
+      const after = yield* counts(id);
+      if (after.open_intents + after.running_intents > 0) return CONTINUE;
+      if (after.goals > 0 && after.active_goals === 0) return CONTINUE;
+      const next = chain[index + 1];
+      if (!result.modelFailed || next === undefined) break;
+      yield* record(id, "planner_fallback", { from: model.model, to: next.model });
+    }
     yield* record(id, "planner_idle", {
       completed: round.completed,
       retryInMs: PLANNER_IDLE_MS,
@@ -562,7 +613,7 @@ const make = Effect.gen(function* () {
         deadline_at = COALESCE(${input.deadlineAt ?? null}, deadline_at),
         status = CASE WHEN status = 'running' THEN 'running' ELSE 'queued' END,
         paused = 0, stop_requested = 0, engine_status = 'queued', completed_at = NULL,
-        settled_reason = NULL, updated_at = ${now}
+        settled_reason = NULL, archived_at = NULL, updated_at = ${now}
       WHERE id = ${id} AND deleted_at IS NULL`);
     yield* record(id, "engine_started", {
       model: input.modelSelection.model,
@@ -577,7 +628,8 @@ const make = Effect.gen(function* () {
     const id = input.id;
     yield* assessments.control(input);
     if (input.action === "resume") {
-      yield* withStorageErrors(sql`UPDATE assessments SET stop_requested = 0 WHERE id = ${id}`);
+      yield* withStorageErrors(sql`UPDATE assessments SET stop_requested = 0, archived_at = NULL
+        WHERE id = ${id}`);
       yield* record(id, "engine_resumed");
       const row = yield* requireRow(id);
       if (row.planner_model_json !== null) yield* ensureEngine(id);

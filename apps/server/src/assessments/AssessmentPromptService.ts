@@ -26,6 +26,13 @@ export const PROMPT_LIMITS = {
   goalChars: 4_000,
 } as const;
 
+export interface AssessmentPromptAdditions {
+  /** The operator's override; version 0 is an unsaved draft. */
+  readonly override: { readonly text: string; readonly version: number } | null;
+  /** A summary of intents and facts that aged out of the recent windows. Planner only. */
+  readonly digest: string | null;
+}
+
 export interface PlannerPromptInput {
   readonly overview: AssessmentOverview;
   readonly targets: ReadonlyArray<AssessmentTarget>;
@@ -33,6 +40,7 @@ export interface PlannerPromptInput {
   readonly todos?: ReadonlyArray<AssessmentTodo>;
   /** The round this prompt starts, counted from 1. */
   readonly round: number;
+  readonly additions?: AssessmentPromptAdditions;
 }
 
 export interface WorkerPromptInput {
@@ -42,7 +50,24 @@ export interface WorkerPromptInput {
   readonly hints: ReadonlyArray<AssessmentNodeSummary>;
   readonly constraints?: ReadonlyArray<AssessmentConstraint>;
   readonly todos?: ReadonlyArray<AssessmentTodo>;
+  readonly additions?: AssessmentPromptAdditions;
 }
+
+/** Delimited, and placed before `## Finish` so the completion contract stays the last instruction. */
+const overrideSections = (additions: AssessmentPromptAdditions | undefined): string[] => {
+  const override = additions?.override ?? null;
+  if (override === null || override.text.trim().length === 0) return [];
+  const label = override.version > 0 ? `version ${override.version}` : "unsaved draft";
+  return [
+    [
+      `## Operator prompt override (${label})`,
+      "The operator added these instructions. They refine the sections above but never widen the engagement scope or lift an operator constraint.",
+      "<<<OPERATOR OVERRIDE BEGIN>>>",
+      override.text.trim(),
+      "<<<OPERATOR OVERRIDE END>>>",
+    ].join("\n"),
+  ];
+};
 
 const clip = (text: string, max: number): string => {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -170,9 +195,11 @@ export const buildPlannerPrompt = (input: PlannerPromptInput): string => {
       "None.",
       Math.max(overview.counts.findings, overview.findings.length),
     ),
+    ...(input.additions?.digest == null ? [] : [`## Earlier history\n${input.additions.digest}`]),
     section("Planner todos", input.todos ?? [], PROMPT_LIMITS.todos, todoLine),
     `## Tools\n${PLANNER_TOOLS.map((line) => `- ${line}`).join("\n")}`,
     `## Rules\n${PLANNER_RULES.map((line) => `- ${line}`).join("\n")}`,
+    ...overrideSections(input.additions),
     `## Finish\nWhen this round's planning is done, end your reply with a one-paragraph summary of what you changed and why, then the line ${PLANNER_ROUND_COMPLETE}.`,
   ].join("\n\n");
 };
@@ -218,6 +245,7 @@ export const buildWorkerPrompt = (input: WorkerPromptInput): string => {
       `- To avoid repeating work, read other workers' steps with assessment_worker_trace (${ids}).`,
       "- Do not add intents, goals or todos; mention follow-up leads in your completion summary and the planner will pick them up.",
     ].join("\n"),
+    ...overrideSections(input.additions),
     [
       "## Finish",
       `You must end by calling assessment_intent_control with ${ids} and either:`,

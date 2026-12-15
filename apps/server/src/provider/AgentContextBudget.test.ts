@@ -54,7 +54,7 @@ import * as Findings from "../findings/FindingsService.ts";
 import * as TargetAssets from "../assets/TargetAssetService.ts";
 import * as Assessments from "../assessments/AssessmentService.ts";
 import * as AssessmentGraph from "../assessments/AssessmentGraphService.ts";
-import * as AssessmentEngine from "../assessments/AssessmentEngine.ts";
+import * as AssessmentsTestkit from "../assessments/Assessments.testkit.ts";
 import * as ToolPolicy from "../policy/ToolPolicyService.ts";
 import * as Notification from "../notifications/NotificationService.ts";
 import * as FindingReport from "../findings/FindingReportService.ts";
@@ -83,7 +83,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(TargetAssets.TargetAssetService)({}),
   Layer.mock(Assessments.AssessmentService)({}),
   Layer.mock(AssessmentGraph.AssessmentGraphService)({}),
-  Layer.mock(AssessmentEngine.AssessmentEngine)({}),
+  AssessmentsTestkit.layerUnused,
   Layer.mock(ToolPolicy.ToolPolicyService)({}),
   Layer.mock(Notification.NotificationService)({}),
   Layer.mock(FindingReport.FindingReportService)({}),

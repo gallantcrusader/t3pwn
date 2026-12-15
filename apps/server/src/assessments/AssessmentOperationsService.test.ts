@@ -5,6 +5,7 @@ import {
   AssessmentTemplateId,
   ProjectId,
   ProviderInstanceId,
+  ScheduledTaskId,
   type EngagementScope,
   type ModelSelection,
 } from "@t3tools/contracts";
@@ -14,6 +15,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ScopeService from "../security/ScopeService.ts";
+import { checkScope } from "../security/scopeMatching.ts";
 import {
   AssessmentOperationsService,
   buildDigestParagraph,
@@ -40,7 +42,7 @@ const engagementScope: EngagementScope = {
 
 const scopeLayer = Layer.mock(ScopeService.ScopeService)({
   get: (id) => Effect.succeed(id === projectId ? engagementScope : null),
-  check: () => Effect.succeed({ allowed: true, configured: true, reason: "test" }),
+  check: (_id, target) => Effect.succeed(checkScope(engagementScope, target)),
 });
 
 const services = operationsLayer.pipe(
@@ -98,9 +100,14 @@ describe("AssessmentOperationsService", () => {
         goalTemplate: "Test the mobile banking app.",
         defaultTags: ["mobile", "pci"],
       });
-      expect(created).toMatchObject({ builtin: false, defaultWorkerSlots: 3, projectId });
+      expect(created).toMatchObject({
+        builtin: false,
+        defaultWorkerSlots: 3,
+        projectId,
+        revision: 1,
+      });
       const updated = yield* ops.updateTemplate({ id: created.id, defaultWorkerSlots: 5 });
-      expect(updated).toMatchObject({ defaultWorkerSlots: 5, name: "Mobile banking" });
+      expect(updated).toMatchObject({ defaultWorkerSlots: 5, name: "Mobile banking", revision: 2 });
 
       expect((yield* ops.listTemplates({ projectId })).templates).toHaveLength(5);
       expect((yield* ops.listTemplates({ projectId: otherProjectId })).templates).toHaveLength(4);
@@ -156,6 +163,64 @@ describe("AssessmentOperationsService", () => {
 
       const plain = yield* assessments.create({ projectId, title: "Plain", goal: "" });
       expect(plain).toMatchObject({ category: "other", tags: [], archivedAt: null });
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("keeps template and schedule targets inside the engagement scope", () =>
+    Effect.gen(function* () {
+      yield* seed;
+      const ops = yield* AssessmentOperationsService;
+      const assessments = yield* AssessmentService;
+      const sql = yield* SqlClient.SqlClient;
+      const templateId = AssessmentTemplateId.make("builtin-api-service");
+      const scheduledTaskId = ScheduledTaskId.make("task-weekly");
+      const create = (targets: ReadonlyArray<string>) =>
+        ops.createFromTemplate({
+          templateId,
+          projectId,
+          title: "Scoped",
+          description: "",
+          targets,
+          scheduledTaskId,
+        });
+
+      const refused = yield* create(["api.example.com", "outside.test"]).pipe(Effect.flip);
+      expect(refused).toMatchObject({ reason: "out-of-scope", target: "outside.test" });
+      expect((yield* assessments.list({ projectId })).total).toBe(0);
+
+      const created = yield* create(["*.corp.example", "v2.corp.example"]);
+      expect(
+        (yield* assessments.listTargets(created.id))
+          .map((target) => [target.kind, target.value])
+          .sort(),
+      ).toEqual([
+        ["root_domain", "*.corp.example"],
+        ["subdomain", "v2.corp.example"],
+      ]);
+
+      expect(yield* ops.scheduledRunActive(scheduledTaskId)).toBe(false);
+      yield* sql`UPDATE assessments SET status = 'running' WHERE id = ${created.id}`;
+      expect(yield* ops.scheduledRunActive(scheduledTaskId)).toBe(true);
+
+      const schedule = { templateId, revision: 1, targets: ["api.example.com"] };
+      yield* ops.checkSchedule({ projectId, assessment: schedule, stored: undefined });
+      const stale = { ...schedule, revision: 2 };
+      expect(
+        yield* ops
+          .checkSchedule({ projectId, assessment: stale, stored: undefined })
+          .pipe(Effect.flip),
+      ).toMatchObject({ reason: "conflict" });
+      // An edit that leaves the choice alone survives a template change.
+      yield* ops.checkSchedule({ projectId, assessment: stale, stored: stale });
+      expect(
+        yield* ops
+          .checkSchedule({
+            projectId,
+            assessment: { ...schedule, targets: ["outside.test"] },
+            stored: undefined,
+          })
+          .pipe(Effect.flip),
+      ).toMatchObject({ reason: "out-of-scope" });
     }).pipe(Effect.provide(services)),
   );
 
@@ -364,8 +429,17 @@ describe("AssessmentOperationsService", () => {
         (id, project_id, assessment_id, format, filename, content, created_at)
         VALUES ('report-1', ${projectId}, ${assessment.id}, 'markdown', 'report.md', '# hi', ${at(4)})`;
 
+      yield* sql`UPDATE assessments SET status = 'running' WHERE id = ${assessment.id}`;
+      expect(
+        (yield* ops.archive({ assessmentId: assessment.id, archived: true }).pipe(Effect.flip))
+          .reason,
+      ).toBe("conflict");
+      yield* sql`UPDATE assessments SET status = 'paused' WHERE id = ${assessment.id}`;
+
       const archived = yield* ops.archive({ assessmentId: assessment.id, archived: true });
       expect(archived.archivedAt).not.toBeNull();
+      expect((yield* assessments.list({ projectId, archived: false })).total).toBe(0);
+      expect((yield* assessments.list({ projectId, archived: true })).total).toBe(1);
       const exported = yield* ops.exportAssessment(assessment.id);
       expect(exported.filename).toMatch(/^assessment-export-me-\d{4}-\d{2}-\d{2}\.json$/);
       const document = JSON.parse(exported.content);
@@ -462,7 +536,7 @@ describe("AssessmentOperationsService", () => {
       expect(synced.configured).toBe(true);
       expect(synced.added.map((target) => [target.kind, target.value, target.source])).toEqual([
         ["subdomain", "api.example.com", "auto"],
-        ["root_domain", "corp.example", "auto"],
+        ["root_domain", "*.corp.example", "auto"],
         ["cidr", "10.0.0.0/24", "auto"],
         ["ip", "192.0.2.7", "auto"],
         ["asset", "https://app.example.com/v1", "auto"],

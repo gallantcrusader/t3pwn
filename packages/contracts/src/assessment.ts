@@ -136,6 +136,8 @@ export type AssessmentTrafficCaptureInput = typeof AssessmentTrafficCaptureInput
 export const AssessmentListInput = Schema.Struct({
   projectId: ProjectId,
   status: Schema.optional(AssessmentStatus),
+  /** True lists only archived assessments, false only the others. Omitted lists both. */
+  archived: Schema.optional(Schema.Boolean),
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
   offset: Schema.optional(NonNegativeInt),
 });
@@ -284,7 +286,7 @@ export class AssessmentError extends Schema.TaggedError<AssessmentError>()("Asse
       case "not-found":
         return "The assessment was not found.";
       case "invalid":
-        return "The assessment is not valid.";
+        return `The assessment is not valid${this.target === undefined ? "" : `: ${this.target}`}.`;
       case "out-of-scope":
         return `The target ${this.target ?? ""} is outside the engagement scope.`;
       case "conflict":
@@ -558,6 +560,8 @@ export const AssessmentPlanResult = Schema.Struct({
   threadId: TrimmedNonEmptyString,
   runId: Schema.NullOr(Schema.String),
   completed: Schema.Boolean,
+  /** The planner run's final status, or null while it still runs or could not be read. */
+  runStatus: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type AssessmentPlanResult = typeof AssessmentPlanResult.Type;
 

@@ -1,3 +1,4 @@
+import * as AssessmentsTestkit from "../assessments/Assessments.testkit.ts";
 import type { SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -348,6 +349,7 @@ it.effect.each(deliveries)(
                     isScratchProject: () => Effect.succeed(false),
                   }),
                 ),
+                Layer.provide(AssessmentsTestkit.layerUnused),
                 Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
                 Layer.provide(
                   CommandReceiptStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),

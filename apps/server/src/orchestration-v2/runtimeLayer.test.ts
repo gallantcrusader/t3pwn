@@ -1,3 +1,4 @@
+import * as AssessmentsTestkit from "../assessments/Assessments.testkit.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
@@ -413,6 +414,7 @@ const layerScheduledTasksTest = ScheduledTaskService.layer.pipe(
           ),
         ),
       ).pipe(Layer.provide(ProjectionStore.layer)),
+      AssessmentsTestkit.layerUnused,
       Layer.mock(SecretRequests.SecretRequests)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         namedProjectsRoot: "/projects",

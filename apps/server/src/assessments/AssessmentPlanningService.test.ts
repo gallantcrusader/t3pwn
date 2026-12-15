@@ -258,6 +258,10 @@ describe("AssessmentPlanningService.dispatchIntent", () => {
         summaries: ["Test /api/users for IDOR"],
         priority: 8,
       });
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO assessment_prompt_versions
+          (assessment_id, kind, version, override_text, created_at)
+        VALUES (${id}, 'worker', 1, 'Use curl only.', '2026-01-01T00:00:00.000Z')`;
       const result = yield* planning.dispatchIntent({
         assessmentId: id,
         intentId: intent!.id,
@@ -274,8 +278,8 @@ describe("AssessmentPlanningService.dispatchIntent", () => {
       });
       expect(launched.initialMessage?.text).toContain(`intentId "${intent!.id}"`);
       expect(launched.initialMessage?.text).toContain("Test /api/users for IDOR");
+      expect(launched.initialMessage?.text).toContain("Use curl only.");
 
-      const sql = yield* SqlClient.SqlClient;
       const rows = yield* sql<{ state: string; thread_id: string; run_id: string }>`
         SELECT state, thread_id, run_id FROM assessment_nodes WHERE id = ${intent!.id}`;
       expect(rows[0]).toEqual({

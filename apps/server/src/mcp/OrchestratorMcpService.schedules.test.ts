@@ -1,10 +1,17 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  AssessmentTemplateId,
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { AssessmentEngine } from "../assessments/AssessmentEngine.ts";
+import { AssessmentOperationsService } from "../assessments/AssessmentOperationsService.ts";
 import * as ProviderAdapters from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Launch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
@@ -39,6 +46,8 @@ const dependencies = Layer.mergeAll(
   Layer.mock(Launch.ThreadLaunchService)({}),
   Layer.mock(Git.GitVcsDriver)({}),
   Layer.mock(Secrets.SecretRequests)({}),
+  Layer.mock(AssessmentEngine)({}),
+  Layer.mock(AssessmentOperationsService)({ checkSchedule: () => Effect.void }),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),
   Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
 );
@@ -87,5 +96,31 @@ it.effect("an MCP edit cannot recreate a concurrently deleted schedule", () =>
     );
     expect((yield* schedules.list()).tasks).toEqual([]);
     expect(result._tag).toBe("Failure");
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("an MCP client schedules an assessment only when it may run with full access", () =>
+  Effect.gen(function* () {
+    const { schedules, id } = yield* fixture;
+    const assessment = {
+      templateId: AssessmentTemplateId.make("builtin-api-service"),
+      revision: 1,
+      targets: ["example.com"],
+    };
+    const update = (scope: McpInvocationScope) =>
+      Mcp.OrchestratorMcpService.pipe(
+        Effect.flatMap((mcp) =>
+          mcp.updateScheduledTask(scope, { scheduledTaskId: id, assessment }),
+        ),
+        Effect.provide(Mcp.layer),
+        Effect.result,
+      );
+    const limited = yield* update({
+      ...client,
+      client: { sessionId: "client", label: "Test", access: "auto-accept-edits" },
+    });
+    expect(limited._tag).toBe("Failure");
+    expect((yield* schedules.list()).tasks[0]?.assessment).toBeUndefined();
+    expect(yield* update(client)).toMatchObject({ success: { assessment } });
   }).pipe(Effect.provide(layer)),
 );

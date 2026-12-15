@@ -131,13 +131,14 @@ const make = Effect.gen(function* () {
     yield* requireActive(assessment);
     const id = assessment.id;
     const round = assessment.plannerRound + 1;
-    const [overview, targets, constraints, todos] = yield* Effect.all([
+    const [overview, targets, constraints, todos, additions] = yield* Effect.all([
       assessments.overview(id),
       assessments.listTargets(id),
       graph.listConstraints(id),
       graph.todos(id),
+      assessments.promptAdditions(id, "planner"),
     ]);
-    const prompt = buildPlannerPrompt({ overview, targets, constraints, todos, round });
+    const prompt = buildPlannerPrompt({ overview, targets, constraints, todos, round, additions });
 
     // Claiming the round first means two concurrent calls cannot both start a planner thread.
     const claimed = yield* withStorageErrors(sql<{
@@ -276,7 +277,14 @@ const make = Effect.gen(function* () {
         ...(waited.error === null ? {} : { error: waited.error }),
       },
     });
-    return { assessmentId: id, round, threadId, runId: waited.runId, completed };
+    return {
+      assessmentId: id,
+      round,
+      threadId,
+      runId: waited.runId,
+      completed,
+      runStatus: waited.timedOut ? null : waited.status,
+    };
   });
 
   const dispatchIntent = Effect.fn("AssessmentPlanningService.dispatchIntent")(function* (
@@ -303,11 +311,12 @@ const make = Effect.gen(function* () {
         target: `intent ${input.intentId} is ${row.state}`,
       });
     }
-    const [overview, targets, constraints, todos] = yield* Effect.all([
+    const [overview, targets, constraints, todos, additions] = yield* Effect.all([
       assessments.overview(id),
       assessments.listTargets(id),
       graph.listConstraints(id),
       graph.todos(id),
+      assessments.promptAdditions(id, "worker"),
     ]);
     const intent = summarizeIntentRow(row);
     const prompt = buildWorkerPrompt({
@@ -317,6 +326,7 @@ const make = Effect.gen(function* () {
       hints: overview.hints,
       constraints,
       todos,
+      additions,
     });
     const slot = input.workerSlot;
     const slotRows =

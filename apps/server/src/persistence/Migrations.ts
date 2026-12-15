@@ -161,6 +161,7 @@ import Migration0147 from "./Migrations/147_ToolPolicy.ts";
 import Migration0148 from "./Migrations/148_Notifications.ts";
 import Migration0149 from "./Migrations/149_FindingDelivery.ts";
 import Migration0150 from "./Migrations/150_AssessmentOperations.ts";
+import Migration0151 from "./Migrations/151_ScheduledAssessments.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -314,6 +315,7 @@ const migrationEntries = [
   [148, "Notifications", Migration0148],
   [149, "FindingDelivery", Migration0149],
   [150, "AssessmentOperations", Migration0150],
+  [151, "ScheduledAssessments", Migration0151],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -407,6 +409,7 @@ const FORK_MIGRATION_NAMES = [
   "TargetAssets",
   "Assessments",
   "FindingAssets",
+  "ScheduledAssessments",
 ];
 
 const reconcileForkMigrations = Effect.fn("reconcileForkMigrations")(function* () {

@@ -1,3 +1,4 @@
+import * as AssessmentsTestkit from "../assessments/Assessments.testkit.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as NodeUtil from "node:util";
 
@@ -217,6 +218,7 @@ it.effect(
                   isScratchProject: () => Effect.succeed(false),
                 }),
                 Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+                AssessmentsTestkit.layerUnused,
                 Layer.mock(SecretRequests.SecretRequests)({}),
                 NodeCrypto.layer,
                 Scheduler.layer,
@@ -317,6 +319,7 @@ const restartAfterInterruptedOnceRun = (accepted: boolean) =>
                 isScratchProject: () => Effect.succeed(false),
               }),
               Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+              AssessmentsTestkit.layerUnused,
               Layer.mock(SecretRequests.SecretRequests)({}),
               NodeCrypto.layer,
               Scheduler.layer,
@@ -416,6 +419,7 @@ const restartAfterInterruptedFixedTimeRun = (options: {
                 isScratchProject: () => Effect.succeed(false),
               }),
               Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+              AssessmentsTestkit.layerUnused,
               Layer.mock(SecretRequests.SecretRequests)({}),
               NodeCrypto.layer,
               Scheduler.layer,
@@ -495,6 +499,7 @@ it.effect("thread cleanup notifies subscribers and a finishing run cannot recrea
               ),
             getThreadShell: () => Effect.succeed(threadShell(ProjectId.make("project:test"))),
           }),
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
             namedProjectsRoot: "/projects",
@@ -596,6 +601,7 @@ it.effect.each([
                 } as never),
               ),
           }),
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
             namedProjectsRoot: "/projects",
@@ -667,6 +673,7 @@ it.effect("a one-time task is removed once its turn completes", () =>
                 Effect.as({ threadId: input.threadId, run, timedOut: false } as never),
               ),
           }),
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
             namedProjectsRoot: "/projects",
@@ -744,6 +751,7 @@ it.effect("a fresh-session task launches one thread, then starts each later run 
                 },
               ]).pipe(Effect.as({} as never)),
           }),
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
             namedProjectsRoot: "/projects",
@@ -829,6 +837,7 @@ it.effect("a launch that fails because the project is gone records that reason",
               ),
           }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
             namedProjectsRoot: "/projects",
@@ -877,6 +886,7 @@ it.effect("refuses saving an enabled task above the policy ceiling", () =>
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             getThreadShell: () => Effect.succeed(threadShell(ProjectId.make("project:test"))),
           }),
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
             namedProjectsRoot: "/projects",
@@ -957,6 +967,7 @@ it.effect("checks a task's destination thread only when the destination changes"
             getThreadShell: (threadId) =>
               Ref.get(shells).pipe(Effect.map((all) => all.get(threadId) ?? null)),
           }),
+          AssessmentsTestkit.layerUnused,
           Layer.mock(SecretRequests.SecretRequests)({
             consume: () => Ref.update(consumed, (count) => count + 1).pipe(Effect.as("secret")),
           }),

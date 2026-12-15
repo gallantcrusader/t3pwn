@@ -1,6 +1,13 @@
 import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  type AssessmentId,
+  AssessmentTemplateId,
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import {
   assessmentControlTag,
   assessmentPlannerTag,
@@ -14,9 +21,11 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as AssessmentEngine from "../../../assessments/AssessmentEngine.ts";
 import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "../../../assessments/AssessmentOperationsService.ts";
 import * as Assessments from "../../../assessments/AssessmentService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import { runMigrations } from "../../../persistence/Migrations.ts";
+import * as ScopeService from "../../../security/ScopeService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as Testkit from "../../McpToolAccess.testkit.ts";
@@ -38,7 +47,14 @@ it("decodes the graph tools' inputs and rejects malformed ones", () => {
   expect(() => activity({ assessmentId: "a", limit: 101 })).toThrow();
 });
 
-const servicesLayer = Layer.merge(Assessments.layer, AssessmentGraph.layer).pipe(
+const servicesLayer = AssessmentOperations.layer.pipe(
+  Layer.provideMerge(Layer.merge(Assessments.layer, AssessmentGraph.layer)),
+  Layer.provide(
+    Layer.mock(ScopeService.ScopeService)({
+      get: () => Effect.succeed({ allowedTargets: ["example.com"] }),
+      check: () => Effect.succeed({ allowed: false, configured: true, reason: "test" }),
+    }),
+  ),
   Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
   Layer.provide(NodeCrypto.layer),
 );
@@ -53,9 +69,14 @@ const harness = Effect.fn(function* (tagsByThread: ReadonlyMap<ThreadId, Readonl
     yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
       VALUES (${project}, 'Assess', '/acme', '[]', '2026-01-01', '2026-01-01')`;
   }
-  const engineCalls: Array<{ readonly op: string; readonly intentId: string }> = [];
+  const assessments = yield* Assessments.AssessmentService;
+  const engineCalls: Array<{ readonly op: string; readonly intentId?: string }> = [];
   const engine = Layer.mock(AssessmentEngine.AssessmentEngine)({
     markGoalMet: graph.markGoalMet,
+    control: (input) =>
+      Effect.sync(() => void engineCalls.push({ op: input.action })).pipe(
+        Effect.andThen(assessments.control(input)),
+      ),
     killWork: (input) => Effect.sync(() => void engineCalls.push({ op: "kill", ...input })),
     steerWork: (input) => Effect.sync(() => void engineCalls.push({ op: "steer", ...input })),
   });
@@ -162,6 +183,38 @@ it.effect("drives hints, intent states, todos and activity for this project's as
     expect(yield* call("assessment_activity_list", { assessmentId: other.id })).toMatchObject({
       code: "invalid_request",
     });
+  }).pipe(Effect.provide(servicesLayer)),
+);
+
+it.effect("starts from a template inside the scope, and controls through the engine", () =>
+  Effect.gen(function* () {
+    const { call, engineCalls } = yield* harness(new Map());
+    expect(yield* call("list_assessment_templates", {})).toMatchObject({
+      templates: expect.arrayContaining([
+        expect.objectContaining({ id: "builtin-api-service", revision: 1 }),
+      ]),
+    });
+    const templateId = AssessmentTemplateId.make("builtin-api-service");
+    const title = "Payments API";
+    expect(yield* call("create_assessment", { title })).toMatchObject({ code: "invalid_request" });
+    expect(
+      yield* call("create_assessment", { title, templateId, targets: ["outside.test"] }),
+    ).toMatchObject({ _tag: "AssessmentError", reason: "out-of-scope" });
+    const created = yield* call("create_assessment", {
+      title,
+      templateId,
+      targets: ["example.com"],
+    });
+    expect(created).toMatchObject({ category: "api", title });
+    const id = (created as { readonly id: AssessmentId }).id;
+    yield* call("control_assessment", { id, action: "pause" });
+    expect(yield* call("control_assessment", { id, action: "archive" })).toMatchObject({
+      archivedAt: expect.any(String),
+    });
+    expect(yield* call("control_assessment", { id, action: "unarchive" })).toMatchObject({
+      archivedAt: null,
+    });
+    expect(engineCalls).toEqual([{ op: "pause" }]);
   }).pipe(Effect.provide(servicesLayer)),
 );
 

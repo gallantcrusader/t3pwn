@@ -19,11 +19,14 @@ import {
   AssessmentTarget,
   AssessmentTargetAddInput,
   AssessmentCreateInput,
+  AssessmentCreateFromTemplateInput,
+  AssessmentTemplateListResult,
   AssessmentError,
   AssessmentFactInput,
   AssessmentGoalInput,
   AssessmentIntentInput,
   AssessmentKey,
+  AssessmentTemplateId,
   AssessmentListInput,
   AssessmentListResult,
   AssessmentNodeSummary,
@@ -37,6 +40,7 @@ import * as Struct from "effect/Struct";
 import { Tool, Toolkit } from "effect/ai";
 import * as AssessmentEngine from "../../../assessments/AssessmentEngine.ts";
 import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
+import * as AssessmentOperations from "../../../assessments/AssessmentOperationsService.ts";
 import * as Assessments from "../../../assessments/AssessmentService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -49,6 +53,7 @@ const shared = {
     Assessments.AssessmentService,
     AssessmentGraph.AssessmentGraphService,
     AssessmentEngine.AssessmentEngine,
+    AssessmentOperations.AssessmentOperationsService,
     McpInvocationContext.McpInvocationContext,
   ],
 };
@@ -61,15 +66,31 @@ export const AssessmentsToolkit = Toolkit.make(
   Tool.make("create_assessment", {
     ...shared,
     description:
-      "Create an assessment for a project: the persistent goal and graph that organize a pentest across many threads. Omit projectId to use this thread's project. Add goals, intents and facts after creating it.",
+      "Create an assessment for a project: the persistent goal and graph that organize a pentest across many threads. Omit projectId to use this thread's project. Pass templateId (`list_assessment_templates`) to start from a template: its goal is used unless you give one. Add goals, intents and facts after creating it.",
     parameters: Schema.Struct({
-      ...Struct.omit(AssessmentCreateInput.fields, ["projectId"]),
+      ...Struct.omit(AssessmentCreateInput.fields, ["projectId", "goal"]),
+      goal: Schema.optional(
+        AssessmentCreateInput.fields.goal.annotate({ description: "Required without templateId." }),
+      ),
+      templateId: Schema.optional(AssessmentTemplateId),
+      targets: AssessmentCreateFromTemplateInput.fields.targets.annotate({
+        description: "With templateId only. Each must be in the engagement scope.",
+      }),
       ...target,
     }),
     success: Assessment,
   })
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Readonly, false),
+  Tool.make("list_assessment_templates", {
+    ...shared,
+    description:
+      "List the assessment templates a project can use, with each one's revision, goal text and default tags. Omit projectId to use this thread's project.",
+    parameters: Schema.Struct(target),
+    success: AssessmentTemplateListResult,
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Readonly, true),
   Tool.make("list_assessments", {
     ...shared,
     description:
@@ -226,8 +247,16 @@ export const AssessmentsToolkit = Toolkit.make(
     .annotate(Tool.Readonly, true),
   Tool.make("control_assessment", {
     ...shared,
-    description: "Pause, resume or stop an assessment.",
-    parameters: Schema.Struct(AssessmentControlInput.fields),
+    description:
+      "Pause, resume or stop an assessment, or archive and unarchive one. A running assessment must be stopped before it is archived.",
+    parameters: Schema.Struct({
+      id: AssessmentControlInput.fields.id,
+      action: Schema.Literals([
+        ...AssessmentControlInput.fields.action.literals,
+        "archive",
+        "unarchive",
+      ]),
+    }),
     success: Assessment,
   })
     .annotate(Tool.Destructive, false)

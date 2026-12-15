@@ -20,6 +20,7 @@ import {
   TargetAssetId,
   type AssessmentEngineState,
   type AssessmentNodeKind,
+  type AssessmentPromptKind,
   type AssessmentStatus,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -32,6 +33,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Option from "effect/Option";
 import * as ScopeService from "../security/ScopeService.ts";
+import type { AssessmentPromptAdditions } from "./AssessmentPromptService.ts";
 
 export class AssessmentService extends Context.Service<
   AssessmentService,
@@ -49,6 +51,11 @@ export class AssessmentService extends Context.Service<
       input: AssessmentTargetAddInput,
     ) => Effect.Effect<AssessmentTarget[], AssessmentError>;
     readonly listTargets: (id: AssessmentId) => Effect.Effect<AssessmentTarget[], AssessmentError>;
+    /** What the operator and the digest add to the engine's next prompt of this kind. */
+    readonly promptAdditions: (
+      id: AssessmentId,
+      kind: AssessmentPromptKind,
+    ) => Effect.Effect<AssessmentPromptAdditions, AssessmentError>;
     readonly overview: (id: AssessmentId) => Effect.Effect<AssessmentOverview, AssessmentError>;
     readonly coverage: (id: AssessmentId) => Effect.Effect<AssessmentCoverage, AssessmentError>;
     readonly addGoals: (
@@ -239,7 +246,13 @@ const make = Effect.gen(function* () {
     const limit = input.limit ?? 50;
     const offset = input.offset ?? 0;
     const status = input.status ?? null;
-    const where = status === null ? "deleted_at IS NULL" : "deleted_at IS NULL AND status = ?";
+    const where = [
+      "deleted_at IS NULL",
+      ...(status === null ? [] : ["status = ?"]),
+      ...(input.archived === undefined
+        ? []
+        : [`archived_at IS ${input.archived ? "NOT NULL" : "NULL"}`]),
+    ].join(" AND ");
     const params = status === null ? [] : [status];
     const totalRows = yield* withStorageErrors(
       sql.unsafe<{ readonly total: number }>(
@@ -297,6 +310,35 @@ const make = Effect.gen(function* () {
         createdAt: row.created_at,
       }).pipe(Effect.mapError(storageError)),
     );
+  }, NodeSqliteClient.readOnly);
+
+  const promptAdditions = Effect.fn("AssessmentService.promptAdditions")(function* (
+    id: AssessmentId,
+    kind: AssessmentPromptKind,
+  ) {
+    const overrides = yield* withStorageErrors(
+      sql<{ readonly version: number; readonly override_text: string }>`
+        SELECT version, override_text FROM assessment_prompt_versions
+        WHERE assessment_id = ${id} AND kind = ${kind} ORDER BY version DESC LIMIT 1`,
+    );
+    const digests =
+      kind === "worker"
+        ? []
+        : yield* withStorageErrors(sql<{ readonly payload_json: string }>`
+            SELECT payload_json FROM assessment_nodes
+            WHERE assessment_id = ${id} AND kind = 'digest' AND state = 'active'
+            ORDER BY updated_at DESC, id LIMIT 1`);
+    const digest =
+      digests[0] === undefined
+        ? undefined
+        : parseJson<Record<string, unknown>>(digests[0].payload_json, {}).summary;
+    return {
+      override:
+        overrides[0] === undefined
+          ? null
+          : { text: overrides[0].override_text, version: overrides[0].version },
+      digest: typeof digest === "string" ? digest : null,
+    };
   }, NodeSqliteClient.readOnly);
 
   const setTrafficCapture = Effect.fn("AssessmentService.setTrafficCapture")(function* (
@@ -624,6 +666,7 @@ const make = Effect.gen(function* () {
     setTrafficCapture,
     addTargets,
     listTargets,
+    promptAdditions,
     overview,
     coverage,
     addGoals,
