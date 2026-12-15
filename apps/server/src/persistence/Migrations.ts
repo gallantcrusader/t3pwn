@@ -409,6 +409,12 @@ const FORK_MIGRATION_NAMES = [
   "TargetAssets",
   "Assessments",
   "FindingAssets",
+  "TrafficEvidence",
+  "AssessmentEngine",
+  "ToolPolicy",
+  "Notifications",
+  "FindingDelivery",
+  "AssessmentOperations",
   "ScheduledAssessments",
 ];
 
