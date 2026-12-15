@@ -276,6 +276,10 @@
       "types": "./src/state/targetAssets.ts",
       "default": "./src/state/targetAssets.ts"
     },
+    "./state/assessmentOperations": {
+      "types": "./src/state/assessmentOperations.ts",
+      "default": "./src/state/assessmentOperations.ts"
+    },
     "./state/assessments": {
       "types": "./src/state/assessments.ts",
       "default": "./src/state/assessments.ts"

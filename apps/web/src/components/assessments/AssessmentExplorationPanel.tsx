@@ -1,15 +1,9 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import {
-  type AssessmentIntentAction,
-  type AssessmentOverview,
-  type ModelSelection,
-} from "@t3tools/contracts";
+import { type AssessmentIntentAction, type AssessmentOverview } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
-import { useEnvironmentProviders } from "../../state/environments";
-import { useEnvironmentSettings } from "../../hooks/useSettings";
 import {
   assessmentControl,
   assessmentDispatchIntent,
@@ -24,29 +18,10 @@ import {
 } from "../../state/assessments";
 import { findingReportGenerate } from "../../state/findingDelivery";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { downloadText, useModelSelection } from "./assessmentFields";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-
-function useModelSelection(project: EnvironmentProject) {
-  const providers = useEnvironmentProviders().get(project.environmentId) ?? [];
-  const settings = useEnvironmentSettings(project.environmentId);
-  const models = providers
-    .filter((provider) => provider.availability !== "unavailable")
-    .flatMap((provider) =>
-      provider.models.map((model) => ({
-        value: `${provider.instanceId}/${model.slug}`,
-        label: `${provider.displayName ?? provider.driver} · ${model.name}`,
-        selection: { instanceId: provider.instanceId, model: model.slug } as ModelSelection,
-      })),
-    );
-  const defaultSelection = project.defaultModelSelection ?? settings.defaultModelSelection;
-  const [modelKey, setModelKey] = useState(
-    defaultSelection ? `${defaultSelection.instanceId}/${defaultSelection.model}` : "",
-  );
-  const chosen = models.find((model) => model.value === modelKey) ?? models[0];
-  return { models, modelKey, setModelKey, chosen };
-}
 
 export function AssessmentExplorationPanel({
   project,
@@ -60,7 +35,7 @@ export function AssessmentExplorationPanel({
   const gt = useGT();
   const assessmentId = overview.assessment.id;
   const environmentId = project.environmentId;
-  const { models, modelKey, setModelKey, chosen } = useModelSelection(project);
+  const { models, setModelKey, chosen } = useModelSelection(project);
   const [pending, setPending] = useState(false);
   const [hint, setHint] = useState("");
   const graphAtom = assessmentsGraph({
@@ -121,13 +96,7 @@ export function AssessmentExplorationPanel({
     });
     setPending(false);
     if (outcome._tag === "Success") {
-      const blob = new Blob([outcome.value.content], { type: "text/markdown" });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = outcome.value.filename;
-      anchor.click();
-      URL.revokeObjectURL(url);
+      downloadText(outcome.value.filename, outcome.value.content, "text/markdown");
     }
   };
   const control = async (action: "pause" | "resume" | "stop") => {
@@ -208,7 +177,7 @@ export function AssessmentExplorationPanel({
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           <Select
-            value={modelKey}
+            value={chosen?.value ?? ""}
             onValueChange={(value) => {
               if (value !== null) setModelKey(value);
             }}

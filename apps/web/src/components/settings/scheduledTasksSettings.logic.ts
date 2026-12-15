@@ -16,6 +16,7 @@ import {
   type ScheduledTaskUpsertSchedule,
   scheduledTaskThreadMode,
   type ModelSelection,
+  type ScheduledAssessment,
   type RuntimeMode,
   type ProviderInteractionMode,
   type ServerSettings,
@@ -155,6 +156,8 @@ export interface DraftState {
   readonly startFromOrigin: boolean;
   readonly existingWorktreePath: string;
   readonly modelSelection: ModelSelection | null;
+  /** Set when each run starts an assessment; the prompt is then its goal. */
+  readonly assessment: ScheduledAssessment | null;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
   readonly signatureEnabled: boolean;
@@ -359,6 +362,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
         ? task.workspaceStrategy.worktreePath
         : "",
     modelSelection: task.modelSelection,
+    assessment: task.assessment ?? null,
     runtimeMode: task.runtimeMode,
     interactionMode: task.interactionMode,
     ...(schedule.type === "webhook" && schedule.signature !== null
@@ -411,7 +415,14 @@ export function unbindDraftFromThread(draft: DraftState): DraftState {
 
 export function changeDraftProject(draft: DraftState, projectId: string): DraftState {
   if (projectId === draft.projectId) return draft;
-  return { ...unbindDraftFromThread(draft), projectId, baseRef: "", existingWorktreePath: "" };
+  return {
+    ...unbindDraftFromThread(draft),
+    projectId,
+    baseRef: "",
+    existingWorktreePath: "",
+    // Targets come from one project's scope, so they are picked again.
+    assessment: draft.assessment && { ...draft.assessment, targets: [] },
+  };
 }
 
 /** Threads a task can move to. The current one is left out; the picker always shows it. */
