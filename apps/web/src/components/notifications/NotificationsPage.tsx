@@ -3,6 +3,7 @@ import type {
   EnvironmentId,
   NotificationChannelId,
   NotificationDeliveryId,
+  NotificationChannelConfig,
   ProjectId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
@@ -22,6 +23,7 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 
 export function NotificationsPage() {
@@ -78,18 +80,39 @@ function Notifications({
   const resend = useAtomCommand(notificationDeliveryResend);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  const [kind, setKind] = useState<"webhook" | "telegram" | "dingtalk" | "feishu" | "wecom">(
+    "webhook",
+  );
+  const [chatId, setChatId] = useState("");
+  const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
+  const kinds = ["webhook", "telegram", "dingtalk", "feishu", "wecom"] as const;
   const addChannel = async () => {
-    if (name.trim().length === 0 || url.trim().length === 0 || pending) return;
+    if (
+      name.trim().length === 0 ||
+      pending ||
+      (kind === "telegram" ? chatId.trim().length === 0 : url.trim().length === 0)
+    )
+      return;
     setPending(true);
+    const config: NotificationChannelConfig =
+      kind === "telegram"
+        ? {
+            kind: "telegram",
+            chatId: chatId.trim(),
+            ...(token.trim().length === 0 ? {} : { secret: token.trim() }),
+          }
+        : { kind, url: url.trim() };
     const outcome = await upsert({
       environmentId,
-      input: { name: name.trim(), config: { kind: "webhook", url: url.trim() }, filters: {} },
+      input: { name: name.trim(), config, filters: {} },
     });
     setPending(false);
     if (outcome._tag === "Success") {
       setName("");
       setUrl("");
+      setChatId("");
+      setToken("");
       refreshChannels();
     }
   };
@@ -123,26 +146,75 @@ function Notifications({
         </h1>
         <section className="rounded-lg border p-3">
           <h2 className="font-medium">
-            <T>Webhook channels</T>
+            <T>Notification channels</T>
           </h2>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <Input
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder={gt`Name`}
-              className="w-48"
+              className="w-40"
             />
-            <Input
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder={gt`https://example.com/hook`}
-              className="min-w-64 flex-1"
-            />
+            <Select
+              value={kind}
+              onValueChange={(value) => {
+                if (
+                  value === "webhook" ||
+                  value === "telegram" ||
+                  value === "dingtalk" ||
+                  value === "feishu" ||
+                  value === "wecom"
+                )
+                  setKind(value);
+              }}
+              items={kinds.map((entry) => ({ value: entry, label: entry }))}
+            >
+              <SelectTrigger aria-label={gt`Channel kind`} className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup>
+                {kinds.map((entry) => (
+                  <SelectItem key={entry} value={entry}>
+                    {entry}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+            {kind === "telegram" ? (
+              <>
+                <Input
+                  value={chatId}
+                  onChange={(event) => setChatId(event.target.value)}
+                  placeholder={gt`Chat ID`}
+                  className="w-40"
+                />
+                <Input
+                  type="password"
+                  value={token}
+                  onChange={(event) => setToken(event.target.value)}
+                  placeholder={gt`Bot token`}
+                  className="min-w-48 flex-1"
+                />
+              </>
+            ) : (
+              <Input
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                placeholder={gt`https://example.com/hook`}
+                className="min-w-64 flex-1"
+              />
+            )}
             <Button
               size="compact"
-              disabled={pending || name.trim().length === 0 || url.trim().length === 0}
+              disabled={
+                pending ||
+                name.trim().length === 0 ||
+                (kind === "telegram" ? chatId.trim().length === 0 : url.trim().length === 0)
+              }
               onClick={() => void addChannel()}
-            >{gt`Add channel`}</Button>
+            >
+              {gt`Add channel`}
+            </Button>
           </div>
           {channels === null ? null : channels.channels.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">

@@ -107,14 +107,34 @@ const StoredWebhookConfig = Schema.Struct({
   ratePerMinute: Schema.optional(Schema.Int),
   hasSecret: Schema.optional(Schema.Boolean),
 });
-type StoredWebhookConfig = typeof StoredWebhookConfig.Type;
-const decodeStoredConfig = Schema.decodeUnknownOption(Schema.fromJsonString(StoredWebhookConfig));
+const StoredBotConfig = Schema.Struct({
+  kind: Schema.Literals(["dingtalk", "feishu", "wecom"]),
+  url: Schema.String,
+  ratePerMinute: Schema.optional(Schema.Int),
+  hasSecret: Schema.optional(Schema.Boolean),
+});
+const StoredTelegramConfig = Schema.Struct({
+  kind: Schema.Literal("telegram"),
+  chatId: Schema.String,
+  baseUrl: Schema.optional(Schema.String),
+  ratePerMinute: Schema.optional(Schema.Int),
+  hasSecret: Schema.optional(Schema.Boolean),
+});
+const StoredChannelConfig = Schema.Union([
+  StoredWebhookConfig,
+  StoredBotConfig,
+  StoredTelegramConfig,
+]);
+type StoredChannelConfig = typeof StoredChannelConfig.Type;
+const decodeStoredConfig = Schema.decodeUnknownOption(Schema.fromJsonString(StoredChannelConfig));
+const destinationOf = (config: StoredChannelConfig): string =>
+  config.kind === "telegram" ? `${config.chatId}|${config.baseUrl ?? ""}` : config.url;
 const decodeFiltersJson = Schema.decodeUnknownOption(Schema.fromJsonString(NotificationFilters));
 const decodeSnapshotJson = Schema.decodeUnknownOption(
   Schema.fromJsonString(NotificationEventSnapshot),
 );
 const decodeUpsert = Schema.decodeUnknownEffect(NotificationChannelUpsertInput);
-const encodeStoredConfig = Schema.encodeEffect(Schema.fromJsonString(StoredWebhookConfig));
+const encodeStoredConfig = Schema.encodeEffect(Schema.fromJsonString(StoredChannelConfig));
 const encodeFilters = Schema.encodeEffect(Schema.fromJsonString(NotificationFilters));
 const encodeDeliveryBody = Schema.encodeEffect(
   Schema.fromJsonString(
@@ -337,7 +357,7 @@ const make = Effect.gen(function* () {
   const deliver = Effect.fn("NotificationService.deliver")(function* (claim: {
     readonly id: NotificationDeliveryId;
     readonly channel: ChannelRow;
-    readonly config: StoredWebhookConfig;
+    readonly config: StoredChannelConfig;
     readonly eventId: NotificationEventId;
   }) {
     const rows = yield* sql<EventRow>`SELECT id, project_id AS "projectId",
@@ -358,43 +378,68 @@ const make = Effect.gen(function* () {
   });
 
   const post = (
-    config: StoredWebhookConfig,
+    config: StoredChannelConfig,
     body: string,
     eventType: string,
     deliveryId: string,
     secret: Option.Option<string> | null,
   ): Effect.Effect<SendOutcome & { readonly httpStatus?: number }> => {
+    const secretValue = secret !== null && Option.isSome(secret) ? secret.value : null;
+    if (config.kind === "telegram" && (secretValue === null || secretValue === "")) {
+      return Effect.succeed({
+        _tag: "failed",
+        error: "The Telegram bot token is missing; enter it again.",
+      });
+    }
     const headers: Record<string, string> = {
       "user-agent": "T3Code-Notifications/1",
       "x-t3-event": eventType,
       "x-t3-delivery": deliveryId,
     };
-    const secretValue = secret !== null && Option.isSome(secret) ? secret.value : null;
-    if (secretValue !== null) {
-      headers["x-t3-signature"] =
-        `sha256=${NodeCrypto.createHmac("sha256", secretValue).update(body).digest("hex")}`;
+    let url: string;
+    let payload: string;
+    if (config.kind === "webhook") {
+      url = config.url;
+      payload = body;
+      if (secretValue !== null) {
+        headers["x-t3-signature"] =
+          `sha256=${NodeCrypto.createHmac("sha256", secretValue).update(body).digest("hex")}`;
+      }
+    } else if (config.kind === "telegram") {
+      url = `${(config.baseUrl ?? "https://api.telegram.org").replace(/\/$/, "")}/bot${secretValue ?? ""}/sendMessage`;
+      payload = JSON.stringify({ chat_id: config.chatId, text: body });
+      headers["content-type"] = "application/json";
+    } else {
+      url = config.url;
+      payload =
+        config.kind === "feishu"
+          ? JSON.stringify({ msg_type: "text", content: { text: body } })
+          : JSON.stringify({ msgtype: "text", text: { content: body } });
+      headers["content-type"] = "application/json";
     }
-    const redact = (message: string) =>
-      redactError(message, secretValue === null ? [config.url] : [config.url, secretValue]);
-    return transport
-      .post({ url: config.url, body, headers, allowLocal: config.allowLocal === true })
-      .pipe(
-        Effect.map(({ status }): SendOutcome & { readonly httpStatus: number } => {
-          if (status >= 200 && status < 300) return { _tag: "sent", httpStatus: status };
-          const error = `The receiver answered HTTP ${status}.`;
-          // Redirects and client errors will not change on a retry; throttling and outages may.
-          return status === 408 || status === 429 || status >= 500
-            ? { _tag: "retry", error, httpStatus: status }
-            : { _tag: "failed", error, httpStatus: status };
-        }),
-        Effect.catch((error) =>
-          Effect.succeed<SendOutcome>(
-            error.kind === "rejected"
-              ? { _tag: "failed", error: redact(error.message) }
-              : { _tag: "retry", error: redact(error.message) },
-          ),
+    const redactTargets =
+      config.kind === "telegram"
+        ? [url, ...(secretValue === null ? [] : [secretValue])]
+        : [url, ...(secretValue === null ? [] : [secretValue])];
+    const redact = (message: string) => redactError(message, redactTargets);
+    const allowLocal = config.kind === "webhook" && config.allowLocal === true;
+    return transport.post({ url, body: payload, headers, allowLocal }).pipe(
+      Effect.map(({ status }): SendOutcome & { readonly httpStatus: number } => {
+        if (status >= 200 && status < 300) return { _tag: "sent", httpStatus: status };
+        const error = `The receiver answered HTTP ${status}.`;
+        // Redirects and client errors will not change on a retry; throttling and outages may.
+        return status === 408 || status === 429 || status >= 500
+          ? { _tag: "retry", error, httpStatus: status }
+          : { _tag: "failed", error, httpStatus: status };
+      }),
+      Effect.catch((error) =>
+        Effect.succeed<SendOutcome>(
+          error.kind === "rejected"
+            ? { _tag: "failed", error: redact(error.message) }
+            : { _tag: "retry", error: redact(error.message) },
         ),
-      );
+      ),
+    );
   };
 
   const settle = Effect.fn("NotificationService.settle")(function* (
@@ -572,7 +617,7 @@ const make = Effect.gen(function* () {
       return yield* new NotificationError({ reason: "not-found" });
     const existing =
       existingRow === undefined
-        ? Option.none<StoredWebhookConfig>()
+        ? Option.none<StoredChannelConfig>()
         : decodeStoredConfig(existingRow.configJson);
     const projectId =
       input.projectId === undefined ? (existingRow?.projectId ?? null) : input.projectId;
@@ -583,7 +628,7 @@ const make = Effect.gen(function* () {
       if (
         Option.isNone(existing) ||
         existing.value.hasSecret !== true ||
-        existing.value.url !== config.url
+        destinationOf(existing.value) !== destinationOf(config)
       )
         return yield* new NotificationError({ reason: "credentials-required" });
       secretChange = "keep";
@@ -594,7 +639,7 @@ const make = Effect.gen(function* () {
     }
     const { iso } = yield* now;
     const id = input.id ?? NotificationChannelId.make(yield* random.uuidV4());
-    const stored: StoredWebhookConfig = {
+    const stored: StoredChannelConfig = {
       ...config,
       ...(secretChange === "clear" ? {} : { hasSecret: true }),
     };

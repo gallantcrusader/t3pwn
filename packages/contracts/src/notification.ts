@@ -69,7 +69,27 @@ export const NotificationWebhookConfig = Schema.Struct({
   ratePerMinute: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 600 }))),
 });
 export type NotificationWebhookConfig = typeof NotificationWebhookConfig.Type;
-export const NotificationChannelConfig = Schema.Union([NotificationWebhookConfig]);
+export const NotificationBotConfig = Schema.Struct({
+  kind: Schema.Literals(["dingtalk", "feishu", "wecom"]),
+  url: WebhookUrl,
+  secret: Schema.optional(Schema.String.check(Schema.isMaxLength(512))),
+  ratePerMinute: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 600 }))),
+});
+export type NotificationBotConfig = typeof NotificationBotConfig.Type;
+export const NotificationTelegramConfig = Schema.Struct({
+  kind: Schema.Literal("telegram"),
+  chatId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  /** Bot token; reads back masked. */
+  secret: Schema.optional(Schema.String.check(Schema.isMaxLength(512))),
+  baseUrl: Schema.optional(WebhookUrl),
+  ratePerMinute: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 600 }))),
+});
+export type NotificationTelegramConfig = typeof NotificationTelegramConfig.Type;
+export const NotificationChannelConfig = Schema.Union([
+  NotificationWebhookConfig,
+  NotificationBotConfig,
+  NotificationTelegramConfig,
+]);
 export type NotificationChannelConfig = typeof NotificationChannelConfig.Type;
 
 /** `merged` and `unmerged` stand for a report folded into, or split from, a primary. */

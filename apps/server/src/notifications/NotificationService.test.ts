@@ -265,6 +265,45 @@ describe("NotificationService", () => {
     }).pipe(Effect.provide(harness.layer));
   });
 
+  it.effect("sends Telegram and chat-bot channels with their own payloads", () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const { service, events, sql } = yield* setup;
+      const telegram = yield* service.upsertChannel({
+        name: "tg",
+        config: { kind: "telegram", chatId: "42", secret: "bot-token" },
+      });
+      expect(telegram.config).toMatchObject({
+        kind: "telegram",
+        secret: NOTIFICATION_MASKED_SECRET,
+      });
+      yield* service.upsertChannel({
+        name: "ding",
+        config: { kind: "dingtalk", url: "https://oapi.dingtalk.com/robot/send" },
+      });
+      yield* events.recordFindingCreated(finding());
+      yield* service.fanOutPending;
+      expect(yield* service.dispatchDue).toEqual({ sent: 2, retried: 0, failed: 0, skipped: 0 });
+      const byBody = harness.requests.map((request) => ({
+        url: request.url,
+        body: JSON.parse(request.body),
+      }));
+      expect(byBody.find((request) => request.url.includes("telegram"))).toMatchObject({
+        url: "https://api.telegram.org/botbot-token/sendMessage",
+        body: { chat_id: "42" },
+      });
+      expect(byBody.find((request) => request.body.msgtype === "text")).toMatchObject({
+        body: { msgtype: "text", text: { content: expect.any(String) } },
+      });
+      expect(
+        harness.requests.find((request) => request.url.includes("telegram"))?.headers[
+          "x-t3-signature"
+        ],
+      ).toBeUndefined();
+      expect(yield* deliveries(sql)).toHaveLength(2);
+    }).pipe(Effect.provide(harness.layer));
+  });
+
   it.effect("retries outages with backoff until the attempt limit, then fails", () => {
     const harness = makeHarness();
     harness.respondWith(() => Effect.succeed({ status: 503 }));

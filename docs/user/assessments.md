@@ -87,4 +87,5 @@ tools are hidden from workers, worker-only tools from planners, and thread-spawn
 Invocation still enforces the role.
 
 Notification channels receive events for findings, finished assessments, pending tool approvals,
-completed retests and blocked intents. Add a webhook channel under **Notifications** to receive them.
+completed retests and blocked intents. Add a webhook, Telegram, DingTalk, Feishu or WeCom channel
+under **Notifications** to receive them.
