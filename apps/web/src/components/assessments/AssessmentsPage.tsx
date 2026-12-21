@@ -21,6 +21,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { AssessmentExplorationPanel } from "./AssessmentExplorationPanel";
 import { AssessmentActions, AssessmentOperationsPanel } from "./AssessmentOperationsPanel";
 import { AssessmentSchedules } from "./AssessmentSchedules";
+import { AssessmentTriggers } from "./AssessmentTriggers";
 import { ManageTemplatesDialog, StartFromTemplateDialog } from "./AssessmentTemplateDialogs";
 import { confirmDestructive } from "./assessmentFields";
 import { Badge } from "../ui/badge";
@@ -166,6 +167,7 @@ function AssessmentsList({
           {archived ? null : (
             <>
               <AssessmentSchedules project={project} onRan={refresh} />
+              <AssessmentTriggers project={project} />
               <div className="grid gap-2 rounded-lg border p-3">
                 <Input
                   value={title}

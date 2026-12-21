@@ -212,6 +212,7 @@ import * as ScopeService from "./security/ScopeService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentUsage from "./assessments/AssessmentUsageService.ts";
+import * as EventTrigger from "./assessments/EventTriggerService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
@@ -987,6 +988,11 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   ),
 );
 
+const layerEventTrigger = EventTrigger.layer.pipe(
+  Layer.provide(RuntimeLayer.layerAssessmentOperations),
+  Layer.provideMerge(RuntimeLayer.layerAssessmentEngine),
+);
+
 const layerFindingRetest = FindingRetest.layer.pipe(
   Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
   Layer.provide(NotificationEvents.layer),
@@ -1190,6 +1196,8 @@ const layerMakeRoutes = layerMakeRoutesBase.pipe(
         yield* engine.recover();
         const retests = yield* FindingRetest.FindingRetestService;
         yield* retests.recover();
+        const triggers = yield* EventTrigger.EventTriggerService;
+        yield* triggers.start();
       }),
     ),
   ),
@@ -1557,6 +1565,7 @@ const layerMakeServer = Layer.unwrap(
     const layerServerApplicationWithPlatform = layerServerApplication.pipe(
       Layer.provide(CloudLink.layer.pipe(Layer.provideMerge(ConnectReachability.layer))),
       Layer.provide(layerFindingRetest),
+      Layer.provide(layerEventTrigger),
       Layer.provideMerge(layerRuntimeServices),
       // Serve and session recovery can shut down together while the HTTP listener still owns its port.
       Layer.merge(layerTailscaleServe),

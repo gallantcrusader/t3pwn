@@ -91,3 +91,8 @@ Invocation still enforces the role.
 Notification channels receive events for findings, finished assessments, pending tool approvals,
 completed retests and blocked intents. Add a webhook, Telegram, DingTalk, Feishu or WeCom channel
 under **Notifications** to receive them.
+
+On the Assessments page, **Event triggers** start an assessment from a template when a matching
+notification event arrives. Set the event type, template, model and optional minimum finding
+severity. An event about an assessment the same trigger started is skipped to avoid loops, and
+**Check now** runs matching events immediately.

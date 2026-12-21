@@ -176,6 +176,15 @@ import {
 } from "./assessment.ts";
 import { AssessmentUsage, AssessmentUsageError, AssessmentUsageInput } from "./assessmentUsage.ts";
 import {
+  EventTrigger,
+  EventTriggerError,
+  EventTriggerKey,
+  EventTriggerListInput,
+  EventTriggerListResult,
+  EventTriggerTickResult,
+  EventTriggerUpsertInput,
+} from "./eventTrigger.ts";
+import {
   AssessmentArchiveInput,
   AssessmentCreateFromTemplateInput,
   AssessmentDigestListInput,
@@ -958,6 +967,10 @@ export const WS_METHODS = {
   assessmentsEngineStatus: "assessments.engineStatus",
   assessmentsDelete: "assessments.delete",
   assessmentsUsageGet: "assessments.usage.get",
+  assessmentsTriggersList: "assessments.triggers.list",
+  assessmentsTriggersUpsert: "assessments.triggers.upsert",
+  assessmentsTriggersDelete: "assessments.triggers.delete",
+  assessmentsTriggersRunDue: "assessments.triggers.runDue",
   assessmentsOperationsTemplatesList: "assessments.operations.templatesList",
   assessmentsOperationsTemplatesGet: "assessments.operations.templatesGet",
   assessmentsOperationsTemplatesCreate: "assessments.operations.templatesCreate",
@@ -3147,6 +3160,31 @@ const WsAssessmentsUsageGetRpc = Rpc.make(WS_METHODS.assessmentsUsageGet, {
   success: AssessmentUsage,
   error: Schema.Union([AssessmentUsageError, AssessmentError, EnvironmentAuthorizationError]),
 });
+const eventTriggerRpcError = Schema.Union([
+  EventTriggerError,
+  AssessmentError,
+  EnvironmentAuthorizationError,
+]);
+const WsAssessmentsTriggersListRpc = Rpc.make(WS_METHODS.assessmentsTriggersList, {
+  payload: EventTriggerListInput,
+  success: EventTriggerListResult,
+  error: eventTriggerRpcError,
+});
+const WsAssessmentsTriggersUpsertRpc = Rpc.make(WS_METHODS.assessmentsTriggersUpsert, {
+  payload: EventTriggerUpsertInput,
+  success: EventTrigger,
+  error: eventTriggerRpcError,
+});
+const WsAssessmentsTriggersDeleteRpc = Rpc.make(WS_METHODS.assessmentsTriggersDelete, {
+  payload: EventTriggerKey,
+  success: Schema.Void,
+  error: eventTriggerRpcError,
+});
+const WsAssessmentsTriggersRunDueRpc = Rpc.make(WS_METHODS.assessmentsTriggersRunDue, {
+  payload: Schema.Struct({}),
+  success: EventTriggerTickResult,
+  error: eventTriggerRpcError,
+});
 const WsAssessmentsOperationsTemplatesListRpc = Rpc.make(
   WS_METHODS.assessmentsOperationsTemplatesList,
   {
@@ -3840,6 +3878,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssessmentsEngineStatusRpc,
   WsAssessmentsDeleteRpc,
   WsAssessmentsUsageGetRpc,
+  WsAssessmentsTriggersListRpc,
+  WsAssessmentsTriggersUpsertRpc,
+  WsAssessmentsTriggersDeleteRpc,
+  WsAssessmentsTriggersRunDueRpc,
   WsAssessmentsOperationsTemplatesListRpc,
   WsAssessmentsOperationsTemplatesGetRpc,
   WsAssessmentsOperationsTemplatesCreateRpc,

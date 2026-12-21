@@ -529,6 +529,7 @@ const migrationEntries = [
   [190, "AssessmentOperations", () => import("./Migrations/190_AssessmentOperations.ts")],
   [191, "ScheduledAssessments", () => import("./Migrations/191_ScheduledAssessments.ts")],
   [192, "NotificationEventTypes", () => import("./Migrations/192_NotificationEventTypes.ts")],
+  [193, "EventTriggers", () => import("./Migrations/193_EventTriggers.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -616,7 +617,7 @@ type MigrationRow = { readonly id: number; readonly name: string };
 // upstream head. Ignore only displaced fork rows during read-only preflight and replay
 // them at their new ids after upstream has filled the gap.
 const forkNames = new Set<string>(
-  migrationManifest.filter(([id]) => id >= 174 && id <= 192).map(([, name]) => name),
+  migrationManifest.filter(([id]) => id >= 174 && id <= 193).map(([, name]) => name),
 );
 const isDisplacedForkRow = ({ id, name }: MigrationRow) =>
   forkNames.has(name) && manifestNames.get(id) !== name;

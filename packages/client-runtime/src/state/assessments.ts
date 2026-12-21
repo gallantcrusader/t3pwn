@@ -73,6 +73,24 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       idleTtlMs: 30_000,
     }),
+    triggers: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:triggers",
+      tag: WS_METHODS.assessmentsTriggersList,
+      staleTimeMs: 0,
+      idleTtlMs: 30_000,
+    }),
+    triggerUpsert: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:trigger-upsert",
+      tag: WS_METHODS.assessmentsTriggersUpsert,
+    }),
+    triggerDelete: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:trigger-delete",
+      tag: WS_METHODS.assessmentsTriggersDelete,
+    }),
+    triggerRunDue: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:assessments:triggers-run-due",
+      tag: WS_METHODS.assessmentsTriggersRunDue,
+    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:assessments:create",
       tag: WS_METHODS.assessmentsCreate,

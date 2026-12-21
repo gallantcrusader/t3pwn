@@ -88,6 +88,7 @@ export * from "./readAloud.ts";
 export * from "./targetAsset.ts";
 export * from "./assessment.ts";
 export * from "./assessmentUsage.ts";
+export * from "./eventTrigger.ts";
 export * from "./assessmentOperations.ts";
 export * from "./traffic.ts";
 export * from "./toolPolicy.ts";
