@@ -23,10 +23,12 @@ import {
   type AssessmentNodeKind,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NotificationEvents from "../notifications/NotificationEvents.ts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -181,6 +183,7 @@ const toNodeSummary = (
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const notificationEvents = yield* Effect.serviceOption(NotificationEvents.NotificationEvents);
   const random = yield* SecureRandom.SecureRandom;
 
   const requireAssessment = Effect.fn("AssessmentGraphService.requireAssessment")(function* (
@@ -393,6 +396,27 @@ const make = Effect.gen(function* () {
             },
           });
           const intent = yield* decodeSummary(toNodeSummary(row));
+          if (input.action === "block") {
+            const events = Option.getOrUndefined(notificationEvents);
+            if (events !== undefined) {
+              const assessments = yield* sql<{
+                readonly projectId: string;
+                readonly title: string;
+              }>`SELECT project_id AS "projectId", title FROM assessments WHERE id = ${input.assessmentId}`;
+              const assessment = assessments[0];
+              if (assessment !== undefined) {
+                yield* events
+                  .recordAssessmentBlocked({
+                    projectId: assessment.projectId as never,
+                    assessmentId: input.assessmentId,
+                    title: assessment.title,
+                    intentId: input.intentId,
+                    reason: input.reason ?? input.summary ?? intent.summary,
+                  })
+                  .pipe(Effect.ignore);
+              }
+            }
+          }
           return { intent, activityId: entry.id };
         }),
       ),

@@ -6,6 +6,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import {
+  AssessmentId,
   FindingId,
   NOTIFICATION_MASKED_SECRET,
   ProjectId,
@@ -187,6 +188,54 @@ describe("NotificationService", () => {
       expect((yield* deliveries(sql)).map((row) => row.channel)).toEqual(["j-fixed"]);
     }).pipe(Effect.provide(harness.layer));
   });
+  it.effect("records approval, retest and blocked assessment events", () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const { service, events, sql } = yield* setup;
+      yield* sql`INSERT INTO assessments (id, project_id, title, created_at, updated_at)
+        VALUES ('assessment', ${projectId}, 'Lab', '2026-01-01', '2026-01-01')`;
+      yield* service.upsertChannel(webhook("all"));
+      yield* events.recordApprovalPending({
+        projectId,
+        assessmentId: null,
+        approvalId: "approval-1",
+        toolName: "Bash",
+      });
+      yield* events.recordRetestCompleted({
+        finding: finding(),
+        assessmentId: null,
+        retestId: "retest-1",
+        verdict: "fixed",
+      });
+      yield* events.recordAssessmentBlocked({
+        projectId,
+        assessmentId: AssessmentId.make("assessment"),
+        title: "Lab",
+        intentId: "intent-1",
+        reason: "needs credentials",
+      });
+      expect(yield* service.fanOutPending).toBe(3);
+      const eventsList = (yield* service.listEvents({ projectId })).events;
+      expect(eventsList.map((event) => event.type).toSorted()).toEqual([
+        "approval.pending",
+        "assessment.blocked",
+        "retest.completed",
+      ]);
+      expect(eventsList.find((event) => event.type === "retest.completed")?.snapshot).toMatchObject(
+        {
+          verdict: "fixed",
+          retestId: "retest-1",
+        },
+      );
+      expect(eventsList.find((event) => event.type === "approval.pending")?.snapshot).toMatchObject(
+        {
+          toolName: "Bash",
+          approvalId: "approval-1",
+        },
+      );
+    }).pipe(Effect.provide(harness.layer));
+  });
+
   it.effect("sends a signed webhook once and records it as sent", () => {
     const harness = makeHarness();
     return Effect.gen(function* () {

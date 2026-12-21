@@ -32,6 +32,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -40,6 +41,7 @@ import * as AssessmentGraph from "../assessments/AssessmentGraphService.ts";
 import * as Assessments from "../assessments/AssessmentService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as NotificationEvents from "../notifications/NotificationEvents.ts";
 import * as Findings from "./FindingsService.ts";
 
 export class FindingRetestService extends Context.Service<
@@ -156,6 +158,7 @@ const make = Effect.gen(function* () {
   const engine = yield* AssessmentEngine.AssessmentEngine;
   const launcher = yield* ThreadLaunch.ThreadLaunchService;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  const notificationEvents = yield* Effect.serviceOption(NotificationEvents.NotificationEvents);
   // Closes with the layer's scope, interrupting every watcher.
   const watchers = yield* FiberMap.make<string>();
 
@@ -395,13 +398,30 @@ const make = Effect.gen(function* () {
         // Only the write that set the verdict acts on it, after a run that already completed.
         if (updated[0]?.status === "completed" && input.verdict === "fixed")
           yield* markFixed(current.projectId, current.findingId);
-        if (updated.length > 0)
+        if (updated.length > 0) {
           yield* recordActivity(
             current.assessmentId,
             "finding_retest_verdict",
             { findingId: current.findingId, retestId: current.id, verdict: input.verdict },
             { threadId: current.threadId, runId: current.runId },
           );
+          const events = Option.getOrUndefined(notificationEvents);
+          if (events !== undefined) {
+            const finding = yield* findings.get({
+              projectId: ProjectId.make(current.projectId),
+              id: FindingId.make(current.findingId),
+            });
+            yield* events
+              .recordRetestCompleted({
+                finding,
+                assessmentId:
+                  current.assessmentId === null ? null : (current.assessmentId as never),
+                retestId: current.id,
+                verdict: input.verdict,
+              })
+              .pipe(Effect.ignore);
+          }
+        }
       }
       const retest = yield* readRetest(input.projectId, input.findingId, input.retestId);
       if (retest.verdict !== input.verdict)

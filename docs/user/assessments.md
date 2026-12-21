@@ -85,3 +85,6 @@ Agents can list templates with `list_assessment_templates`, create an assessment
 Planner and worker threads are offered only the assessment tools their role can call; planning
 tools are hidden from workers, worker-only tools from planners, and thread-spawning tools from both.
 Invocation still enforces the role.
+
+Notification channels receive events for findings, finished assessments, pending tool approvals,
+completed retests and blocked intents. Add a webhook channel under **Notifications** to receive them.

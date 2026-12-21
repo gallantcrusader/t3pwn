@@ -44,6 +44,7 @@ import type * as Scope from "effect/Scope";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as NotificationEvents from "../notifications/NotificationEvents.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import {
@@ -278,6 +279,7 @@ const make = Effect.fn("ToolPolicyService.make")(function* (options?: ToolPolicy
   const random = yield* SecureRandom.SecureRandom;
   const judgeTextGeneration = yield* Effect.serviceOption(TextGeneration.TextGeneration);
   const judgeSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  const notificationEvents = yield* Effect.serviceOption(NotificationEvents.NotificationEvents);
   const defaultTimeout = options?.approvalTimeout ?? DEFAULT_APPROVAL_TIMEOUT;
   const changes = yield* PubSub.unbounded<ToolApprovalEntry>();
   // Waiters live only in this process; one registers before its row exists, so a decision can
@@ -486,7 +488,20 @@ const make = Effect.fn("ToolPolicyService.make")(function* (options?: ToolPolicy
             ${boundedJson(input.toolInput)}, 'ask', 'pending', ${input.ruleId}, ${now},
             ${input.note})
           RETURNING *`);
-      if (rows[0] !== undefined) yield* publish(toApproval(rows[0]));
+      if (rows[0] !== undefined) {
+        yield* publish(toApproval(rows[0]));
+        const events = Option.getOrUndefined(notificationEvents);
+        if (events !== undefined && context.projectId !== null) {
+          yield* events
+            .recordApprovalPending({
+              projectId: context.projectId,
+              assessmentId: context.assessmentId,
+              approvalId: id,
+              toolName: input.toolName,
+            })
+            .pipe(Effect.ignore);
+        }
+      }
       const decided = yield* Deferred.await(waiter).pipe(Effect.timeoutOption(timeout));
       if (Option.isNone(decided)) {
         const timedOut = yield* settle(id, "timeout", "timeout", undefined);

@@ -216,6 +216,7 @@ import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
 import * as Notification from "./notifications/NotificationService.ts";
+import * as NotificationEvents from "./notifications/NotificationEvents.ts";
 import * as FindingReport from "./findings/FindingReportService.ts";
 import * as FindingRetest from "./findings/FindingRetestService.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
@@ -988,6 +989,7 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
 
 const layerFindingRetest = FindingRetest.layer.pipe(
   Layer.provide(Findings.layer.pipe(Layer.provide(SecurityWorkflows.layer))),
+  Layer.provide(NotificationEvents.layer),
   Layer.provideMerge(RuntimeLayer.layerAssessmentEngine),
 );
 
@@ -998,10 +1000,11 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(Assessments.layer),
   Layer.provideMerge(
     Layer.mergeAll(
-      AssessmentGraph.layer,
+      AssessmentGraph.layer.pipe(Layer.provide(NotificationEvents.layer)),
       RuntimeLayer.layerAssessmentOperations,
       AssessmentUsage.layer,
-      ToolPolicy.layer,
+      ToolPolicy.layer.pipe(Layer.provide(NotificationEvents.layer)),
+      NotificationEvents.layer,
       Notification.layerLive.pipe(Layer.provide(ServerSecretStore.layer)),
       FindingReport.layer.pipe(
         Layer.provide(Assessments.layer),

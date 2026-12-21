@@ -35,6 +35,9 @@ export const NotificationEventType = Schema.Literals([
   "finding.created",
   "finding.status_changed",
   "assessment.finished",
+  "approval.pending",
+  "retest.completed",
+  "assessment.blocked",
 ]);
 export type NotificationEventType = typeof NotificationEventType.Type;
 export const NotificationDeliveryStatus = Schema.Literals([
@@ -149,6 +152,15 @@ export const NotificationEventSnapshot = Schema.Struct({
   assetIds: Schema.Array(TargetAssetId),
   /** Set on `assessment.finished` events; `title` is then the assessment's title. */
   assessmentStatus: Schema.optional(AssessmentStatus),
+  /** Set on `approval.pending` events. */
+  approvalId: Schema.optional(Schema.NullOr(Schema.String)),
+  toolName: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Set on `retest.completed` events. */
+  retestId: Schema.optional(Schema.NullOr(Schema.String)),
+  verdict: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Set on `assessment.blocked` events. */
+  intentId: Schema.optional(Schema.NullOr(Schema.String)),
+  blockedReason: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type NotificationEventSnapshot = typeof NotificationEventSnapshot.Type;
 export const NotificationEventSummary = Schema.Struct({
