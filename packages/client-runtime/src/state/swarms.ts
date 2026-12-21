@@ -9,7 +9,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import type { Atom } from "effect/reactivity";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { errorDisplayMessage } from "../errors/translatable.ts";
 import {
@@ -28,13 +28,13 @@ export interface SwarmForumState {
 
 type SwarmForumResult = SwarmForumState | "deleted";
 
-export function swarmDeleteFailureMessage(error: unknown, resolve: M = mFallback) {
+export function swarmDeleteFailureMessage(error: unknown, resolve: M = mSource) {
   return isSwarmError(error) && error.reason === "running"
     ? resolve(msg("Stop the swarm before deleting it."))
     : errorDisplayMessage(error, resolve);
 }
 
-export function swarmPostFailureMessage(error: unknown, resolve: M = mFallback) {
+export function swarmPostFailureMessage(error: unknown, resolve: M = mSource) {
   return isSwarmError(error) && error.reason === "resume-first"
     ? resolve(msg("This swarm is stopped. Resume the swarm first."))
     : errorDisplayMessage(error, resolve);

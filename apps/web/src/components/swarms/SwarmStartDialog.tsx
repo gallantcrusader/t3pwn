@@ -24,7 +24,8 @@ import { swarmsStart } from "../../state/swarms";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
-import { scheduledTaskDefaultModel } from "../settings/scheduledTasksSettings.logic";
+import { useManagedPolicy } from "~/state/managedPolicy";
+import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import {
@@ -71,7 +72,8 @@ function StartForm({
   const providers = useEnvironmentProviders().get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
   const settings = useEnvironmentSettings(environmentId);
   const entries = providerInstanceEntriesFor(providers, settings, project.id);
-  const fallback = scheduledTaskDefaultModel(settings, project, entries);
+  const managedPolicy = useManagedPolicy(environmentId);
+  const fallback = scheduledTaskDefaultModel({ settings, providers, managedPolicy }, project);
   const [goal, setGoal] = useState("");
   // null follows the project's default model, so a default that loads late still applies.
   const [chosen, setChosen] = useState<ReadonlyArray<ModelSelection | null>>([null, null, null]);

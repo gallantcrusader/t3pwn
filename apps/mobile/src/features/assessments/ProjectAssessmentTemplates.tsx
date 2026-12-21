@@ -13,7 +13,7 @@ import { useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { SettingsSection } from "../settings/components/SettingsSection";
-import { scheduledTaskDefaultModel } from "../settings/scheduledTaskDraft";
+import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import { ScopeTargetRows, useScopeTargets } from "./ScopeTargetRows";
 import { useReportedCommand } from "./useReportedCommand";
 

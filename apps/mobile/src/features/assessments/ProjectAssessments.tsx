@@ -11,7 +11,7 @@ import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { assessmentOperationsEnvironment, assessmentsEnvironment } from "../../state/assessments";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { SettingsSection } from "../settings/components/SettingsSection";
-import { scheduledTaskDefaultModel } from "../settings/scheduledTaskDraft";
+import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import { ProjectAssessmentSchedules } from "./ProjectAssessmentSchedules";
 import { ProjectAssessmentTemplates } from "./ProjectAssessmentTemplates";
 import { useReportedCommand } from "./useReportedCommand";

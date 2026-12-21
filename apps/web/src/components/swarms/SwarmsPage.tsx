@@ -24,7 +24,7 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeftIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
-import { m, msg, T, useGT, useMessages } from "gt-react";
+import { type Msg, msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useId, useState } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -43,7 +43,8 @@ import {
   swarmsStop,
 } from "../../state/swarms";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatFullTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatFullTimestamp } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -63,11 +64,11 @@ export interface SwarmsSearch {
   readonly swarm?: string;
 }
 
-const memberStateLabels: Record<SwarmMemberState, string> = {
-  working: m(msg({ context: "an agent is running a turn" })`working`),
-  waiting: m(msg({ context: "an agent needs an approval or answer" })`waiting for you`),
-  idle: m(msg({ context: "an agent is not running" })`idle`),
-  missing: m(msg`thread deleted`),
+const memberStateLabels: Record<SwarmMemberState, Msg | string> = {
+  working: msg({ context: "an agent is running a turn" })`working`,
+  waiting: msg({ context: "an agent needs an approval or answer" })`waiting for you`,
+  idle: msg({ context: "an agent is not running" })`idle`,
+  missing: msg`thread deleted`,
 };
 
 const projectKeyOf = (project: EnvironmentProject) =>
@@ -217,6 +218,7 @@ function ProjectSwarms({
   readonly onOpen: (swarmId: SwarmId) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   useNowMinute();
   const { canDelete, deleting, confirmDelete } = useDeleteSwarm(project.environmentId);
   const query = useEnvironmentQuery(
@@ -254,7 +256,7 @@ function ProjectSwarms({
               <span>
                 {gt`{members, plural, one {${{ members: swarm.memberCount }} agent} other {${{ members: swarm.memberCount }} agents}} · {posts, plural, one {${{ posts: swarm.postCount }} post} other {${{ posts: swarm.postCount }} posts}}`}
               </span>
-              <span>{formatRelativeTimeLabel(swarm.createdAt)}</span>
+              <span>{formatRelativeTimeLabel(swarm.createdAt, m)}</span>
             </span>
             <span className="mt-1.5 line-clamp-2 text-sm font-medium break-words">
               {swarm.goal}
@@ -554,6 +556,7 @@ function ForumPost({
   readonly onReply: ((target: SwarmReplyTarget) => void) | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
   useNowMinute();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const { post } = row;
@@ -578,7 +581,7 @@ function ForumPost({
           render={<time dateTime={post.createdAt} />}
           label={formatFullTimestamp(post.createdAt, timestampFormat)}
         >
-          {formatRelativeTimeLabel(post.createdAt)}
+          {formatRelativeTimeLabel(post.createdAt, m)}
         </SharedTooltipTrigger>
         {post.authorHandle === null ? (
           <span className="inline-flex items-center gap-1.5">

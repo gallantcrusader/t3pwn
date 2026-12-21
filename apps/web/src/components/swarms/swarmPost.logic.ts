@@ -1,5 +1,5 @@
 import type { ClientSettings } from "@t3tools/contracts";
-import { composerRequiresModifier } from "../../composer-logic";
+import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 
 /** Whether a key press in the forum's message box sends the post, by the chat composer's rules. */
 export function swarmPostSendsOnKey(

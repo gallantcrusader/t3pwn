@@ -33,7 +33,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { findingRetestStart, findingRetests } from "../../state/findingDelivery";
 import { securityWorkflowsEnvironment } from "../../state/securityWorkflows";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { openSecurityWorkflowDialog } from "../securityWorkflows/dialogStore";
 import { findingTrafficBind, findingTrafficRemove, trafficList } from "../../state/traffic";
 import { Button } from "../ui/button";
@@ -202,9 +202,7 @@ export function FindingDetail({
                       {snapshot.respHead}
                     </pre>
                     <p className="text-xs text-muted-foreground">
-                      {gt`${snapshot.reqLen} B up / ${snapshot.respLen} B down · captured ${formatRelativeTimeLabel(
-                        snapshot.createdAt,
-                      )}`}
+                      {gt`${snapshot.reqLen} B up / ${snapshot.respLen} B down · captured ${formatRelativeTimeLabel(snapshot.createdAt, m)}`}
                     </p>
                   </>
                 )}
@@ -383,7 +381,7 @@ export function FindingDetail({
                           <span className="text-xs text-muted-foreground">
                             {[
                               run.status === "unavailable" ? null : m(runStatusLabels[run.status]),
-                              formatRelativeTimeLabel(run.startedAt),
+                              formatRelativeTimeLabel(run.startedAt, m),
                             ]
                               .filter(Boolean)
                               .join(" · ")}
@@ -414,7 +412,7 @@ export function FindingDetail({
                         <div className="flex flex-wrap items-center gap-x-2">
                           {threadLabel(duplicate.threadId, duplicate.threadTitle)}
                           <span className="text-xs text-muted-foreground">
-                            {duplicate.severity} · {formatRelativeTimeLabel(duplicate.createdAt)}
+                            {duplicate.severity} · {formatRelativeTimeLabel(duplicate.createdAt, m)}
                           </span>
                           <Button
                             variant="ghost"
@@ -584,6 +582,7 @@ function TrafficEvidenceSection({
   readonly onChanged: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [chooserOpen, setChooserOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<TrafficExchangeId | null>(null);
@@ -676,9 +675,7 @@ function TrafficEvidenceSection({
                 </a>
               </div>
               <p className="text-xs text-muted-foreground">
-                {gt`${binding.snapshot.reqLen} B up / ${binding.snapshot.respLen} B down · captured ${formatRelativeTimeLabel(
-                  binding.snapshot.createdAt,
-                )}`}
+                {gt`${binding.snapshot.reqLen} B up / ${binding.snapshot.respLen} B down · captured ${formatRelativeTimeLabel(binding.snapshot.createdAt, m)}`}
               </p>
               <pre className="mt-1 max-h-40 overflow-auto rounded bg-muted/40 p-2 text-xs">
                 {binding.snapshot.reqHead}

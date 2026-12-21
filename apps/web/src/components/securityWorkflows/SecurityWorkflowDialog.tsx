@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
-import { T, Var, useGT } from "gt-react";
+import { T, Var, useGT, useMessages } from "gt-react";
 import {
   CommandId,
   type EnvironmentId,
@@ -32,7 +32,7 @@ import {
   DialogDescription,
   DialogPanel,
 } from "../ui/dialog";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { useSecurityWorkflowDialog } from "./dialogStore";
 
 function Picker({
@@ -83,6 +83,7 @@ function WorkflowForm({
   readonly close: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const environmentId = project.environmentId;
   const query = useEnvironmentQuery(
     securityWorkflowsEnvironment.templates({ environmentId, input: {} }),
@@ -280,7 +281,7 @@ function WorkflowForm({
                 });
               }}
             >
-              {run.title} · {formatRelativeTimeLabel(run.createdAt)}
+              {run.title} · {formatRelativeTimeLabel(run.createdAt, m)}
             </Button>
           </div>
         ))}
