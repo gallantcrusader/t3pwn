@@ -28,6 +28,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.learningSettingsSet]: AuthOrchestrationOperateScope,
   [WS_METHODS.securitySkillsSet]: AuthOrchestrationOperateScope,
   [WS_METHODS.securityWorkflowsStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assetsEnrich]: AuthOrchestrationOperateScope,
   [WS_METHODS.policyRulesCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.policyRulesUpdate]: AuthOrchestrationOperateScope,
   [WS_METHODS.policyRulesDelete]: AuthOrchestrationOperateScope,

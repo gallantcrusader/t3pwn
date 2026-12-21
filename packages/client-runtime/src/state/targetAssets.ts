@@ -29,5 +29,9 @@ export function createTargetAssetsEnvironmentAtoms<R, E>(
       label: "environment-command:target-assets:upsert",
       tag: WS_METHODS.assetsUpsert,
     }),
+    enrich: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:target-assets:enrich",
+      tag: WS_METHODS.assetsEnrich,
+    }),
   };
 }

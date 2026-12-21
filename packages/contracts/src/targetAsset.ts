@@ -195,3 +195,19 @@ export const TargetAssetCounts = Schema.Struct({
   ),
 });
 export type TargetAssetCounts = typeof TargetAssetCounts.Type;
+
+/** Fills missing DNS and HTTP metadata for existing project/assessment assets without adding scope. */
+export const AssetEnrichInput = Schema.Struct({
+  projectId: ProjectId,
+  assessmentId: Schema.optional(TrimmedNonEmptyString),
+  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 }))),
+});
+export type AssetEnrichInput = typeof AssetEnrichInput.Type;
+
+export const AssetEnrichResult = Schema.Struct({
+  checked: NonNegativeInt,
+  updated: NonNegativeInt,
+  skippedOutOfScope: NonNegativeInt,
+  failed: NonNegativeInt,
+});
+export type AssetEnrichResult = typeof AssetEnrichResult.Type;

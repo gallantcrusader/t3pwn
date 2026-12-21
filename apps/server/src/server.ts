@@ -207,6 +207,8 @@ import * as ReplayMarkers from "./auth/replayMarkers.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts";
 import * as Findings from "./findings/FindingsService.ts";
+import * as AssetEnrichment from "./assets/AssetEnrichmentService.ts";
+import * as ScopeService from "./security/ScopeService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentUsage from "./assessments/AssessmentUsageService.ts";
@@ -992,6 +994,7 @@ const layerFindingRetest = FindingRetest.layer.pipe(
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(layerPersistence),
   Layer.provideMerge(TargetAssets.layer),
+  Layer.provideMerge(AssetEnrichment.layer.pipe(Layer.provide(ScopeService.layer))),
   Layer.provideMerge(Assessments.layer),
   Layer.provideMerge(
     Layer.mergeAll(

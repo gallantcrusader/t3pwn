@@ -6,3 +6,4 @@ const atoms = createTargetAssetsEnvironmentAtoms(connectionAtomRuntime);
 export const targetAssetsList = atoms.list;
 export const targetAssetsCounts = atoms.counts;
 export const targetAssetsCompanies = atoms.companies;
+export const targetAssetsEnrich = atoms.enrich;

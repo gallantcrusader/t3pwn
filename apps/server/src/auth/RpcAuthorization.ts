@@ -161,6 +161,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.assetsCompanies]: AuthOrchestrationReadScope,
   [WS_METHODS.assetsCounts]: AuthOrchestrationReadScope,
   [WS_METHODS.assetsUpsert]: AuthOrchestrationOperateScope,
+  [WS_METHODS.assetsEnrich]: AuthOrchestrationOperateScope,
   [WS_METHODS.assessmentsList]: AuthOrchestrationReadScope,
   [WS_METHODS.assessmentsGet]: AuthOrchestrationReadScope,
   [WS_METHODS.assessmentsOverview]: AuthOrchestrationReadScope,

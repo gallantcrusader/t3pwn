@@ -134,6 +134,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverReportClientActivity]: "server",
   [WS_METHODS.assetsList]: "assets",
   [WS_METHODS.assetsUpsert]: "assets",
+  [WS_METHODS.assetsEnrich]: "assets",
   [WS_METHODS.assetsCompanies]: "assets",
   [WS_METHODS.assetsCounts]: "assets",
   [WS_METHODS.assessmentsCreate]: "assessments",

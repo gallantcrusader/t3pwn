@@ -10,8 +10,10 @@ import { useEnvironments } from "../../state/environments";
 import {
   targetAssetsCompanies,
   targetAssetsCounts,
+  targetAssetsEnrich,
   targetAssetsList,
 } from "../../state/targetAssets";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -86,6 +88,8 @@ function AssetsList({
   const [query, setQuery] = useState("");
   const [type, setType] = useState<TargetAssetType | null>(null);
   const [companyId, setCompanyId] = useState<TargetCompanyId | null>(null);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichNote, setEnrichNote] = useState<string | null>(null);
 
   const listAtom = targetAssetsList({
     environmentId: project.environmentId,
@@ -106,10 +110,25 @@ function AssetsList({
     input: {},
   });
   const refresh = useAtomRefresh(listAtom);
+  const refreshCounts = useAtomRefresh(countsAtom);
+  const enrich = useAtomCommand(targetAssetsEnrich);
   const result = useAtomValue(listAtom);
   const counts = AsyncResult.getOrElse(useAtomValue(countsAtom), () => null);
   const companies = AsyncResult.getOrElse(useAtomValue(companiesAtom), () => []);
   const data = AsyncResult.getOrElse(result, () => null);
+  const runEnrich = async () => {
+    setEnriching(true);
+    const outcome = await enrich({
+      environmentId: project.environmentId,
+      input: { projectId: project.id },
+    });
+    setEnriching(false);
+    if (outcome._tag === "Success") {
+      setEnrichNote(gt`Checked ${outcome.value.checked} assets, updated ${outcome.value.updated}.`);
+      refresh();
+      refreshCounts();
+    }
+  };
 
   return (
     <WorkspacePageContainer width="expanded">
@@ -146,7 +165,16 @@ function AssetsList({
           <Button type="button" variant="outline" onClick={refresh} disabled={result.waiting}>
             <T>Refresh</T>
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void runEnrich()}
+            disabled={enriching}
+          >
+            {enriching ? gt`Enriching…` : gt`Enrich assets`}
+          </Button>
         </div>
+        {enrichNote === null ? null : <p className="text-xs text-muted-foreground">{enrichNote}</p>}
 
         <div className="flex flex-wrap items-center gap-2">
           <Button

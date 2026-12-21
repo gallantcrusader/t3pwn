@@ -5,6 +5,7 @@ import * as Findings from "./findings/FindingsService.ts";
 import * as TrafficProxy from "./traffic/TrafficProxy.ts";
 import * as TrafficEvidence from "./traffic/TrafficEvidenceService.ts";
 import * as TrafficStore from "./traffic/TrafficStore.ts";
+import * as AssetEnrichment from "./assets/AssetEnrichmentService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
@@ -3448,6 +3449,7 @@ const layerWsRpc = (
         );
         const findings = yield* Findings.FindingsService;
         const targetAssets = yield* TargetAssets.TargetAssetService;
+        const assetEnrichment = yield* AssetEnrichment.AssetEnrichmentService;
         const assessments = yield* Assessments.AssessmentService;
         const assessmentGraph = yield* AssessmentGraph.AssessmentGraphService;
         const assessmentOperations = yield* AssessmentOperations.AssessmentOperationsService;
@@ -3746,6 +3748,7 @@ const layerWsRpc = (
               })
               .pipe(Effect.map((result) => ({ threadId: result.threadId }))),
           [WS_METHODS.assetsList]: (input) => targetAssets.list(input),
+          [WS_METHODS.assetsEnrich]: (input) => assetEnrichment.enrich(input),
           [WS_METHODS.assetsUpsert]: (input) => targetAssets.upsert(input),
           [WS_METHODS.assetsCompanies]: () => targetAssets.listCompanies(),
           [WS_METHODS.assetsCounts]: (input) => targetAssets.counts(input),

@@ -274,6 +274,8 @@ import {
   TrafficStats,
 } from "./traffic.ts";
 import {
+  AssetEnrichInput,
+  AssetEnrichResult,
   TargetAsset,
   TargetAssetCounts,
   TargetAssetCountsInput,
@@ -933,6 +935,7 @@ export const WS_METHODS = {
 
   assetsList: "assets.list",
   assetsUpsert: "assets.upsert",
+  assetsEnrich: "assets.enrich",
   assetsCompanies: "assets.companies",
   assetsCounts: "assets.counts",
   assessmentsCreate: "assessments.create",
@@ -3029,6 +3032,11 @@ const WsAssetsUpsertRpc = Rpc.make(WS_METHODS.assetsUpsert, {
   success: Schema.Array(TargetAsset),
   error: targetAssetRpcError,
 });
+const WsAssetsEnrichRpc = Rpc.make(WS_METHODS.assetsEnrich, {
+  payload: AssetEnrichInput,
+  success: AssetEnrichResult,
+  error: targetAssetRpcError,
+});
 const WsAssetsCompaniesRpc = Rpc.make(WS_METHODS.assetsCompanies, {
   payload: Schema.Struct({}),
   success: Schema.Array(TargetCompany),
@@ -3809,6 +3817,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerSignalProcessRpc,
   WsAssetsListRpc,
   WsAssetsUpsertRpc,
+  WsAssetsEnrichRpc,
   WsAssetsCompaniesRpc,
   WsAssetsCountsRpc,
   WsAssessmentsCreateRpc,

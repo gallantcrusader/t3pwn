@@ -58,6 +58,9 @@ Open an assessment to change these on web or desktop:
 - **Add targets from scope** adds scope targets the assessment doesn't have yet.
 - **Assessment usage** shows input and output tokens for the planner and workers, with turns whose
   provider did not report usage. It refreshes when you reopen the assessment.
+- **Enrich assets** on the Assets page resolves DNS for linked domains and probes in-scope HTTP URLs,
+  filling missing IP, URL, status, content length and page title fields. It never adds targets or
+  widens the engagement scope.
 
 ## Export and archive
 
