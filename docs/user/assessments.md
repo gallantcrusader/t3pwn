@@ -78,3 +78,7 @@ brings it back.
 Agents can list templates with `list_assessment_templates`, create an assessment from one with
 `create_assessment`, and archive or restore one with `control_assessment`. `schedule_task` with an
 `assessment` repeats one. The same scope checks apply.
+
+Planner and worker threads are offered only the assessment tools their role can call; planning
+tools are hidden from workers, worker-only tools from planners, and thread-spawning tools from both.
+Invocation still enforces the role.

@@ -66,6 +66,11 @@ import {
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import { parseAssessmentThreadTag } from "@t3tools/shared/assessmentTags";
+import {
+  assessmentToolAllowedForRole,
+  isAssessmentToolName,
+} from "./toolkits/assessments/toolRoles.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as ToolFailures from "./ToolFailures.ts";
@@ -2005,11 +2010,41 @@ const layerDeferredListing = McpServer.visibility(
   { global: true },
 );
 
+/**
+ * Assessment planner and worker threads see only the assessment tools their role can call.
+ * Other callers keep the full list, and invocation handlers still enforce the role.
+ */
+const layerAssessmentRoleListing = McpServer.visibility(
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    return Effect.fnUntraced(function* ({ method, target }: McpServer.MiddlewareOptions) {
+      if (method !== "tools/list" || !isAssessmentToolName(target)) return true;
+      const scope = Option.getOrUndefined(
+        yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+      );
+      const thread = scope?.thread;
+      if (thread === undefined) return true;
+      const shell = yield* threads
+        .getThreadShell(thread.threadId)
+        .pipe(Effect.orElseSucceed(() => null));
+      const tags = shell?.tags ?? [];
+      const role = tags
+        .map(parseAssessmentThreadTag)
+        .find((parsed) => parsed !== null && parsed !== undefined);
+      return role === null || role === undefined
+        ? true
+        : assessmentToolAllowedForRole(role.role, target);
+    });
+  }),
+  { global: true },
+);
+
 /** Outside layerTools: the clients its budget measures never list `tool_search` or `tool_call`. */
 export const layerToolSearch = Layer.mergeAll(
   servedToolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
   Layer.effectDiscard(registerToolCall()),
   layerDeferredListing,
+  layerAssessmentRoleListing,
 ).pipe(Layer.provide(layerToolExposure));
 
 /**
