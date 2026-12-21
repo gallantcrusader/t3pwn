@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- the scope service is doubled with a fixed engagement scope; the assessment services and SQLite are real.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {

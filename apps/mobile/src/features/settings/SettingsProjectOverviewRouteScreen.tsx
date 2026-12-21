@@ -46,6 +46,7 @@ import { ProjectLearningSection } from "./components/ProjectLearningSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { ProjectFindings } from "../findings/ProjectFindings";
 import { ProjectAssessments } from "../assessments/ProjectAssessments";
+import { PendingApprovals } from "../approvals/ProjectApprovals";
 import { ProjectSwarms } from "../swarms/ProjectSwarms";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -464,6 +465,7 @@ function ProjectOverviewContent(props: {
           );
         })}
       </SettingsSection>
+      {props.members[0] === undefined ? null : <PendingApprovals project={props.members[0]} />}
       {props.members.map((project) => (
         <Fragment key={`${project.environmentId}:${project.id}`}>
           <ProjectFindings project={project} />

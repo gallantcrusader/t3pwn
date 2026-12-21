@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - blobs are read from disk by the main-thread store.
+// oxlint-disable effecttsgo/node-builtin-import -- blobs are read from disk by the main-thread store.
 import * as NodeFS from "node:fs";
 
 import {

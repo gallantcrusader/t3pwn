@@ -11238,6 +11238,7 @@
   "25d449961765212f": "Kunde inte läsa aviseringsbehörigheter.",
   "e2609c7786505d7f": "Kunde inte begära aviseringsbehörigheter.",
   "6a23e2b2e563f467": "Agentaviseringar",
+  "8fcf5af51bd8eade": "Tool approvals",
   "8483b7ab8af1d10a": "Alternativ för arkiverade trådar",
   "28c0be74dd5fad3b": "Uppdatera arkiverade trådar",
   "ef5fd3138f95f318": "Kunde inte läsa in alla arkiv",
@@ -13265,6 +13266,9 @@
   "16d1331d666983ae": "Du kan ändra detta för varje agent under Inställningar → Leverantörer på webben eller i skrivbordsappen.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Tillåt",
+  "5386dd6476b57090": "Could not load approvals. Refresh to try again.",
+  "21483f0aa7b1f01c": "Loading approvals…",
+  "ab52ff7d94d43163": "No tool calls are waiting for approval.",
   "25c7d7571a5d3ccf": "Tillåt inte",
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % kvar"],
   "10dd7f02db88e9bd": [

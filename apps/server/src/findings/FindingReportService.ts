@@ -1,4 +1,6 @@
 import {
+  AssessmentEvidencePackageInput,
+  AssessmentEvidencePackageResult,
   AssessmentReportId,
   AssessmentReportSummary,
   FindingDeliveryError,
@@ -25,6 +27,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Assessments from "../assessments/AssessmentService.ts";
 import * as TrafficEvidence from "../traffic/TrafficEvidenceService.ts";
+import { writeZipStore } from "../zipWriter.ts";
 
 export class FindingReportService extends Context.Service<
   FindingReportService,
@@ -40,6 +43,10 @@ export class FindingReportService extends Context.Service<
     readonly get: (
       input: AssessmentReportGetInput,
     ) => Effect.Effect<AssessmentReportResult, FindingDeliveryError>;
+    /** A ZIP with the summary report, per-finding Markdown and bound HTTP exchanges. */
+    readonly package: (
+      input: AssessmentEvidencePackageInput,
+    ) => Effect.Effect<AssessmentEvidencePackageResult, FindingDeliveryError>;
   }
 >()("t3/findings/FindingReportService") {}
 
@@ -450,6 +457,21 @@ const renderJson = (model: ReportModel): string => {
   )}\n`;
 };
 
+const renderManifest = (model: ReportModel, trafficCount: number, truncated: boolean) =>
+  `${JSON.stringify(
+    {
+      schemaVersion: 1,
+      generatedAt: model.generatedAt,
+      project: model.project,
+      assessment: model.assessment?.id ?? null,
+      findingCount: model.findings.length,
+      trafficCount,
+      truncated,
+    },
+    null,
+    2,
+  )}\n`;
+
 const isDeliveryError = Schema.is(FindingDeliveryError);
 const storageError = (cause: unknown) =>
   isDeliveryError(cause) ? cause : new FindingDeliveryError({ reason: "storage", cause });
@@ -485,7 +507,7 @@ const make = Effect.gen(function* () {
     if (input.assessmentId !== undefined) {
       const found = yield* assessments
         .get(input.assessmentId)
-        .pipe(Effect.mapError(() => new FindingDeliveryError({ reason: "not-found" })));
+        .pipe(Effect.mapError((cause) => new FindingDeliveryError({ reason: "not-found", cause })));
       if (found.projectId !== input.projectId)
         return yield* new FindingDeliveryError({ reason: "not-found" });
       const coverage = yield* assessments.coverage(found.id).pipe(Effect.mapError(storageError));
@@ -543,7 +565,7 @@ const make = Effect.gen(function* () {
       total.findings++;
       assetTotals.set(row.id, total);
     }
-    const findings = yield* Effect.forEach(
+    const collected = yield* Effect.forEach(
       rows,
       Effect.fnUntraced(function* (row) {
         const evidence = yield* decodeEvidence(row.evidenceJson).pipe(
@@ -553,24 +575,29 @@ const make = Effect.gen(function* () {
           .listForFinding({ projectId: input.projectId, id: FindingId.make(row.id) })
           .pipe(Effect.orElseSucceed((): ReadonlyArray<FindingTrafficBinding> => []));
         return {
-          id: row.id,
-          severity: row.severity,
-          status: row.status,
-          title: row.title,
-          createdAt: row.createdAt,
-          threadId: row.threadId,
-          duplicateCount: row.duplicateCount,
-          assets: assetsByFinding.get(row.id) ?? [],
-          description: clip(row.description, DESCRIPTION_LIMIT),
-          suggestedFix: clip(row.suggestedFix, FIX_LIMIT),
-          evidence: evidence.slice(0, EVIDENCE_ITEM_LIMIT).map(toEvidence),
-          evidenceOmitted: Math.max(0, evidence.length - EVIDENCE_ITEM_LIMIT),
-          traffic: bindings.slice(0, TRAFFIC_ITEM_LIMIT).map(toTraffic),
-          trafficOmitted: Math.max(0, bindings.length - TRAFFIC_ITEM_LIMIT),
-        } satisfies ReportFinding;
+          finding: {
+            id: row.id,
+            severity: row.severity,
+            status: row.status,
+            title: row.title,
+            createdAt: row.createdAt,
+            threadId: row.threadId,
+            duplicateCount: row.duplicateCount,
+            assets: assetsByFinding.get(row.id) ?? [],
+            description: clip(row.description, DESCRIPTION_LIMIT),
+            suggestedFix: clip(row.suggestedFix, FIX_LIMIT),
+            evidence: evidence.slice(0, EVIDENCE_ITEM_LIMIT).map(toEvidence),
+            evidenceOmitted: Math.max(0, evidence.length - EVIDENCE_ITEM_LIMIT),
+            traffic: bindings.slice(0, TRAFFIC_ITEM_LIMIT).map(toTraffic),
+            trafficOmitted: Math.max(0, bindings.length - TRAFFIC_ITEM_LIMIT),
+          } satisfies ReportFinding,
+          bindings,
+        };
       }),
       { concurrency: 4 },
     );
+    const findings = collected.map((entry) => entry.finding);
+    const trafficBindings = new Map(collected.map((entry) => [entry.finding.id, entry.bindings]));
     const bySeverity = Object.fromEntries(SEVERITIES.map((severity) => [severity, 0])) as Record<
       FindingSeverity,
       number
@@ -581,24 +608,27 @@ const make = Effect.gen(function* () {
       byStatus[row.status] = (byStatus[row.status] ?? 0) + row.n;
     }
     return {
-      generatedAt: DateTime.formatIso(yield* DateTime.now),
-      project: { id: input.projectId, title: project.title },
-      assessment,
-      total: counts.reduce((sum, row) => sum + row.n, 0),
-      bySeverity,
-      byStatus,
-      assets: [...assetTotals.values()].toSorted(
-        (a, b) =>
-          b.findings - a.findings || a.label.localeCompare(b.label) || a.id.localeCompare(b.id),
-      ),
-      findings,
-    } satisfies ReportModel;
+      model: {
+        generatedAt: DateTime.formatIso(yield* DateTime.now),
+        project: { id: input.projectId, title: project.title },
+        assessment,
+        total: counts.reduce((sum, row) => sum + row.n, 0),
+        bySeverity,
+        byStatus,
+        assets: [...assetTotals.values()].toSorted(
+          (a, b) =>
+            b.findings - a.findings || a.label.localeCompare(b.label) || a.id.localeCompare(b.id),
+        ),
+        findings,
+      } satisfies ReportModel,
+      trafficBindings,
+    };
   }, NodeSqliteClient.readOnly);
 
   const generate = Effect.fn("FindingReportService.generate")(function* (
     input: AssessmentReportInput,
   ) {
-    const model = yield* collect(input);
+    const { model } = yield* collect(input);
     const content =
       input.format === "markdown"
         ? renderMarkdown(model)
@@ -613,6 +643,83 @@ const make = Effect.gen(function* () {
         VALUES (${reportId}, ${input.projectId}, ${input.assessmentId ?? null}, ${input.format},
           ${filename}, ${content}, ${model.generatedAt})`;
     return { reportId, filename, format: input.format, content };
+  }, Effect.mapError(storageError));
+
+  const PACKAGE_BYTE_LIMIT = 3_000_000;
+  const trafficFile = (binding: FindingTrafficBinding): string =>
+    [
+      `${binding.role}: ${binding.snapshot.method} ${binding.snapshot.url} -> ${binding.snapshot.status}`,
+      binding.note === "" ? "" : `Note: ${binding.note}`,
+      "",
+      "--- request ---",
+      redactHead(binding.snapshot.reqHead),
+      binding.snapshot.reqBodyPreview,
+      "",
+      "--- response ---",
+      redactHead(binding.snapshot.respHead),
+      binding.snapshot.respBodyPreview,
+      "",
+    ].join("\n");
+
+  const pack = Effect.fn("FindingReportService.package")(function* (
+    input: AssessmentEvidencePackageInput,
+  ) {
+    const { model, trafficBindings } = yield* collect({
+      projectId: input.projectId,
+      ...(input.assessmentId === undefined ? {} : { assessmentId: input.assessmentId }),
+      format: "json",
+    });
+    const title = model.assessment?.title ?? model.project.title;
+    const stamp = model.generatedAt.replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const filename = `evidence-${slug(title)}-${stamp}.zip`;
+    const entries: Array<{ name: string; data: string }> = [
+      { name: "report.md", data: renderMarkdown(model) },
+      { name: "findings.json", data: renderJson(model) },
+    ];
+    let byteLength = 0;
+    let trafficCount = 0;
+    let truncated = model.total > model.findings.length;
+    for (const finding of model.findings) {
+      const bindings = trafficBindings.get(finding.id) ?? [];
+      const markdown = `# ${SEVERITY_LABEL[finding.severity]}: ${inline(finding.title)}\n\n${renderFindingMarkdown(finding, 1)}\n`;
+      const entry = {
+        name: `findings/${finding.severity}_${slug(finding.title)}_${slug(finding.id)}.md`,
+        data: markdown,
+      };
+      if (byteLength + entry.data.length > PACKAGE_BYTE_LIMIT) {
+        truncated = true;
+        break;
+      }
+      entries.push(entry);
+      byteLength += entry.data.length;
+      for (const [index, binding] of bindings.entries()) {
+        const exchange = {
+          name: `traffic/${slug(finding.id)}-${index + 1}.http`,
+          data: trafficFile(binding),
+        };
+        if (byteLength + exchange.data.length > PACKAGE_BYTE_LIMIT) {
+          truncated = true;
+          break;
+        }
+        entries.push(exchange);
+        byteLength += exchange.data.length;
+        trafficCount++;
+      }
+      if (byteLength >= PACKAGE_BYTE_LIMIT) break;
+    }
+    entries.push({
+      name: "manifest.json",
+      data: renderManifest(model, trafficCount, truncated),
+    });
+    const zip = writeZipStore(entries);
+    return {
+      filename,
+      contentBase64: Buffer.from(zip).toString("base64"),
+      byteLength: zip.length,
+      findingCount: model.findings.length,
+      trafficCount,
+      truncated,
+    };
   }, Effect.mapError(storageError));
 
   const list = Effect.fn("FindingReportService.list")(
@@ -647,7 +754,7 @@ const make = Effect.gen(function* () {
     Effect.mapError(storageError),
   );
 
-  return FindingReportService.of({ generate, list, get });
+  return FindingReportService.of({ generate, list, get, package: pack });
 });
 
 export const layer = Layer.effect(FindingReportService, make);

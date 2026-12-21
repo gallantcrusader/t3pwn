@@ -309,7 +309,7 @@ const make = Effect.gen(function* () {
     const input = {
       ...raw,
       ...(yield* decodeStart(raw).pipe(
-        Effect.mapError(() => new SwarmError({ reason: "invalid-members" })),
+        Effect.mapError((cause) => new SwarmError({ reason: "invalid-members", cause })),
       )),
       creationSource: raw.creationSource,
     };

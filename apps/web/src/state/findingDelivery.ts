@@ -5,4 +5,5 @@ const atoms = createFindingDeliveryEnvironmentAtoms(connectionAtomRuntime);
 
 export const findingRetests = atoms.retests;
 export const findingReportGenerate = atoms.generateReport;
+export const findingReportPackage = atoms.reportPackage;
 export const findingRetestStart = atoms.startRetest;

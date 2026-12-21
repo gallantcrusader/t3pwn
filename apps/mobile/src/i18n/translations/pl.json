@@ -12315,6 +12315,7 @@
   "25d449961765212f": "Nie udało się odczytać uprawnień do powiadomień.",
   "e2609c7786505d7f": "Nie udało się poprosić o uprawnienia do powiadomień.",
   "6a23e2b2e563f467": "Alerty agentów",
+  "8fcf5af51bd8eade": "Tool approvals",
   "8483b7ab8af1d10a": "Opcje zarchiwizowanego wątku",
   "28c0be74dd5fad3b": "Odśwież zarchiwizowane wątki",
   "ef5fd3138f95f318": "Nie udało się wczytać wszystkich archiwów",
@@ -14453,6 +14454,9 @@
   "16d1331d666983ae": "Możesz to zmienić dla każdego agenta w wersji webowej lub desktopowej: Ustawienia → Dostawcy.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Zezwól",
+  "5386dd6476b57090": "Could not load approvals. Refresh to try again.",
+  "21483f0aa7b1f01c": "Loading approvals…",
+  "ab52ff7d94d43163": "No tool calls are waiting for approval.",
   "25c7d7571a5d3ccf": "Nie zezwalaj",
   "ab1e5c251a7e98be": [
     "Segment ",

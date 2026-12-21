@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- thread launch and management are doubled so worker launches are observed without starting provider sessions.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {

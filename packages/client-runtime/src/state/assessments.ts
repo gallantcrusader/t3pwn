@@ -67,6 +67,12 @@ export function createAssessmentsEnvironmentAtoms<R, E>(
       staleTimeMs: 0,
       idleTtlMs: 15_000,
     }),
+    usage: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:assessments:usage",
+      tag: WS_METHODS.assessmentsUsageGet,
+      staleTimeMs: 0,
+      idleTtlMs: 30_000,
+    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:assessments:create",
       tag: WS_METHODS.assessmentsCreate,

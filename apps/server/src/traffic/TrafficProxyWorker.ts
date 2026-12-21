@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - the proxy worker is plain Node; Effect stays on the main thread.
 import * as NodeWorkerThreads from "node:worker_threads";
 
 import { loadOrCreateTrafficCa } from "./TrafficCa.ts";

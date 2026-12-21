@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - the proxy tests drive real Node sockets and servers.
+// oxlint-disable effecttsgo/node-builtin-import -- the proxy tests drive real Node sockets and servers.
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";

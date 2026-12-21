@@ -11317,6 +11317,7 @@
   "25d449961765212f": "Falha ao ler as permissões de notificação.",
   "e2609c7786505d7f": "Falha ao solicitar as permissões de notificação.",
   "6a23e2b2e563f467": "Alertas de agentes",
+  "8fcf5af51bd8eade": "Tool approvals",
   "8483b7ab8af1d10a": "Opções de threads arquivadas",
   "28c0be74dd5fad3b": "Atualizar threads arquivadas",
   "ef5fd3138f95f318": "Não foi possível carregar todos os arquivos",
@@ -13382,6 +13383,9 @@
   "16d1331d666983ae": "Você pode mudar isso para cada agente em Configurações → Provedores, na web ou no desktop.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
+  "5386dd6476b57090": "Could not load approvals. Refresh to try again.",
+  "21483f0aa7b1f01c": "Loading approvals…",
+  "ab52ff7d94d43163": "No tool calls are waiting for approval.",
   "25c7d7571a5d3ccf": "Não permitir",
   "ab1e5c251a7e98be": [
     "Segmento ",

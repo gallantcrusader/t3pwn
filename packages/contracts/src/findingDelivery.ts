@@ -149,6 +149,23 @@ export const AssessmentReportGetInput = Schema.Struct({
 });
 export type AssessmentReportGetInput = typeof AssessmentReportGetInput.Type;
 
+/** Downloads a report plus one Markdown file per finding and the full bound HTTP exchanges. */
+export const AssessmentEvidencePackageInput = Schema.Struct({
+  projectId: ProjectId,
+  assessmentId: Schema.optional(AssessmentId),
+});
+export type AssessmentEvidencePackageInput = typeof AssessmentEvidencePackageInput.Type;
+export const AssessmentEvidencePackageResult = Schema.Struct({
+  filename: Schema.String,
+  /** Base64-encoded ZIP. */
+  contentBase64: Schema.String,
+  byteLength: NonNegativeInt,
+  findingCount: NonNegativeInt,
+  trafficCount: NonNegativeInt,
+  truncated: Schema.Boolean,
+});
+export type AssessmentEvidencePackageResult = typeof AssessmentEvidencePackageResult.Type;
+
 export class FindingDeliveryError extends Schema.TaggedError<FindingDeliveryError>()(
   "FindingDeliveryError",
   {

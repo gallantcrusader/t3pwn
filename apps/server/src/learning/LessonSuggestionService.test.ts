@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- projection stores and text generation are doubled to feed fixed turns without a model call.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";

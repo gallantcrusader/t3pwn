@@ -29,6 +29,10 @@ export function createFindingDeliveryEnvironmentAtoms<R, E>(
       label: "environment-command:findings:generate-report",
       tag: WS_METHODS.findingReportGenerate,
     }),
+    reportPackage: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:findings:report-package",
+      tag: WS_METHODS.findingReportPackage,
+    }),
     startRetest: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:findings:start-retest",
       tag: WS_METHODS.findingRetestStart,

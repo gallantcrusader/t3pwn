@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - a synchronous HMAC over the body; no key lifecycle.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous HMAC over the body; no key lifecycle.
 import * as NodeCrypto from "node:crypto";
 
 import {

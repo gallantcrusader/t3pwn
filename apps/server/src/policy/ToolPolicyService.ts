@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - audit digests hash synchronously with Node's crypto.
+// oxlint-disable effecttsgo/node-builtin-import -- audit digests hash synchronously with Node's crypto.
 import * as NodeCrypto from "node:crypto";
 
 import {

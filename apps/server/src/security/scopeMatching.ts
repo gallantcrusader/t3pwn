@@ -1,5 +1,5 @@
 import * as NodeNet from "node:net";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Pure matching needs both Windows and POSIX normalization on every host.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Pure matching needs both Windows and POSIX normalization on every host.
 import * as NodePath from "node:path";
 import type { EngagementScope, ScopeCheckResult } from "@t3tools/contracts";
 

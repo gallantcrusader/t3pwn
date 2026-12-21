@@ -52,6 +52,18 @@ export const downloadText = (filename: string, content: string, type: string) =>
   URL.revokeObjectURL(url);
 };
 
+export const downloadBase64 = (filename: string, contentBase64: string, type: string) => {
+  const binary = atob(contentBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+};
+
 export const confirmDestructive = async (title: string, detail: string) => {
   const message = `${title}\n${detail}`;
   return (

@@ -45,6 +45,8 @@ tasks**, or create one there by setting **Each run** to a template.
 Open an assessment to change these on web or desktop:
 
 - **Tags and category** help you tell assessments apart.
+- **Tool policy** adds rules for this assessment only. They are checked before project and global
+  rules. Add a rule, disable or re-enable it, delete it, and see the project rules it inherits.
 - **Custom instructions** are added to the planner's or workers' prompt from the next round on.
   Preview the full prompt before you save, and load an earlier version to go back. They can't widen
   the engagement scope.
@@ -54,11 +56,18 @@ Open an assessment to change these on web or desktop:
 - **Start a follow-up** creates a new assessment with the same goals, targets, constraints and
   models, without the findings and facts.
 - **Add targets from scope** adds scope targets the assessment doesn't have yet.
+- **Assessment usage** shows input and output tokens for the planner and workers, with turns whose
+  provider did not report usage. It refreshes when you reopen the assessment.
 
 ## Export and archive
 
 **Export** downloads the assessment as a JSON file. Very large assessments are cut, and T3 Code
 says so when that happens. Treat the file as sensitive: it holds targets and findings.
+
+**Download evidence package** builds a ZIP with the findings report, one Markdown file per finding and
+the bound HTTP exchanges (credential headers redacted). Very large packages are cut, and the manifest
+records whether anything was left out. Treat the archive as sensitive: it holds targets, findings and
+captured traffic.
 
 **Archive** hides an assessment that isn't running from the list. Switch the list to **Archived** to
 find it and choose **Unarchive** to bring it back. Starting or resuming an archived assessment also

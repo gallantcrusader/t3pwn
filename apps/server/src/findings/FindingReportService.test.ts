@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- traffic evidence is doubled with fixed bindings; the report service, assessments and SQLite are real.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
@@ -245,6 +246,27 @@ describe("FindingReportService", () => {
           .generate({ projectId: otherProject, assessmentId: assessment.id, format: "json" })
           .pipe(Effect.flip)).reason,
       ).toBe("not-found");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("packages the report, one Markdown file per finding and bound traffic", () =>
+    Effect.gen(function* () {
+      const reports = yield* setup;
+      const result = yield* reports.package({ projectId });
+      const bytes = Buffer.from(result.contentBase64, "base64");
+      expect(result.filename).toMatch(/^evidence-.*\.zip$/);
+      expect(result.findingCount).toBe(3);
+      expect(result.trafficCount).toBe(1);
+      expect(result.truncated).toBe(false);
+      expect(result.byteLength).toBe(bytes.length);
+      expect(bytes.subarray(0, 4).toString("latin1")).toBe("PK\u0003\u0004");
+      const raw = bytes.toString("latin1");
+      expect(raw).toContain("report.md");
+      expect(raw).toContain("findings.json");
+      expect(raw).toContain("manifest.json");
+      expect(raw).toContain("findings/critical_admin-panel-without-auth_f-critical.md");
+      expect(raw).toContain("traffic/f-critical-1.http");
+      expect(raw).toContain("Authorization: [redacted]");
     }).pipe(Effect.provide(layer)),
   );
 });

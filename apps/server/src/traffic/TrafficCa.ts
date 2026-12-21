@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - the CA runs inside the proxy worker, which uses Node APIs only.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- the CA runs inside the proxy worker, which uses Node APIs only.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";

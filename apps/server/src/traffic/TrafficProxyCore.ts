@@ -1,5 +1,5 @@
-// @effect-diagnostics globalDate:off - timing a recorded exchange is local bookkeeping, not Effect state.
-// @effect-diagnostics nodeBuiltinImport:off - the proxy core runs inside a worker thread with Node APIs only.
+// oxlint-disable effecttsgo/global-date -- timing a recorded exchange is local bookkeeping, not Effect state.
+// oxlint-disable effecttsgo/node-builtin-import -- the proxy core runs inside a worker thread with Node APIs only.
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
 import * as NodeNet from "node:net";

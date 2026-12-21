@@ -11359,6 +11359,7 @@
   "25d449961765212f": "Benachrichtigungsberechtigungen konnten nicht gelesen werden.",
   "e2609c7786505d7f": "Benachrichtigungsberechtigungen konnten nicht angefordert werden.",
   "6a23e2b2e563f467": "Agenten-Benachrichtigungen",
+  "8fcf5af51bd8eade": "Tool approvals",
   "8483b7ab8af1d10a": "Optionen für archivierte Threads",
   "28c0be74dd5fad3b": "Archivierte Threads aktualisieren",
   "ef5fd3138f95f318": "Nicht alle Archive konnten geladen werden",
@@ -13432,6 +13433,9 @@
   "16d1331d666983ae": "Du kannst das für jeden Agenten in den Web- oder Desktop-Einstellungen unter Anbieter ändern.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Erlauben",
+  "5386dd6476b57090": "Could not load approvals. Refresh to try again.",
+  "21483f0aa7b1f01c": "Loading approvals…",
+  "ab52ff7d94d43163": "No tool calls are waiting for approval.",
   "25c7d7571a5d3ccf": "Nicht erlauben",
   "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % übrig"],
   "10dd7f02db88e9bd": [

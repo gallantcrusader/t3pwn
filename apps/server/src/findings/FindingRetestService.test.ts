@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- thread launch, the engine and evidence edges are doubled so retests are observed without provider sessions.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {

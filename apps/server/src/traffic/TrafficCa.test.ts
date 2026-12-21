@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - certificate tests use the Node APIs the CA lives on.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- certificate tests use the Node APIs the CA lives on.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

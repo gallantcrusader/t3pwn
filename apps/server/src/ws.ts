@@ -9,6 +9,7 @@ import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentOperations from "./assessments/AssessmentOperationsService.ts";
+import * as AssessmentUsage from "./assessments/AssessmentUsageService.ts";
 import * as AssessmentPlanning from "./assessments/AssessmentPlanningService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
@@ -3450,6 +3451,7 @@ const layerWsRpc = (
         const assessments = yield* Assessments.AssessmentService;
         const assessmentGraph = yield* AssessmentGraph.AssessmentGraphService;
         const assessmentOperations = yield* AssessmentOperations.AssessmentOperationsService;
+        const assessmentUsage = yield* AssessmentUsage.AssessmentUsageService;
         const assessmentPlanning = yield* AssessmentPlanning.AssessmentPlanningService;
         const assessmentEngine = yield* AssessmentEngine.AssessmentEngine;
         const policy = yield* ToolPolicy.ToolPolicyService;
@@ -3774,6 +3776,7 @@ const layerWsRpc = (
           [WS_METHODS.assessmentsEngineStart]: (input) => assessmentEngine.start(input),
           [WS_METHODS.assessmentsEngineStatus]: (input) => assessmentEngine.status(input.id),
           [WS_METHODS.assessmentsDelete]: (input) => assessmentEngine.delete(input),
+          [WS_METHODS.assessmentsUsageGet]: (input) => assessmentUsage.get(input),
           [WS_METHODS.assessmentsOperationsTemplatesList]: (input) =>
             assessmentOperations.listTemplates(input),
           [WS_METHODS.assessmentsOperationsTemplatesGet]: (input) =>
@@ -3827,6 +3830,7 @@ const layerWsRpc = (
           [WS_METHODS.findingReportGenerate]: (input) => findingReport.generate(input),
           [WS_METHODS.findingReportList]: (input) => findingReport.list(input),
           [WS_METHODS.findingReportGet]: (input) => findingReport.get(input),
+          [WS_METHODS.findingReportPackage]: (input) => findingReport.package(input),
           [WS_METHODS.findingRetestStart]: (input) => findingRetest.start(input),
           [WS_METHODS.findingRetestVerdict]: (input) => findingRetest.recordVerdict(input),
           [WS_METHODS.findingRetestCancel]: (input) => findingRetest.cancel(input),

@@ -209,6 +209,7 @@ import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts"
 import * as Findings from "./findings/FindingsService.ts";
 import * as TargetAssets from "./assets/TargetAssetService.ts";
 import * as Assessments from "./assessments/AssessmentService.ts";
+import * as AssessmentUsage from "./assessments/AssessmentUsageService.ts";
 import * as AssessmentGraph from "./assessments/AssessmentGraphService.ts";
 import * as AssessmentEngine from "./assessments/AssessmentEngine.ts";
 import * as ToolPolicy from "./policy/ToolPolicyService.ts";
@@ -996,6 +997,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
     Layer.mergeAll(
       AssessmentGraph.layer,
       RuntimeLayer.layerAssessmentOperations,
+      AssessmentUsage.layer,
       ToolPolicy.layer,
       Notification.layerLive.pipe(Layer.provide(ServerSecretStore.layer)),
       FindingReport.layer.pipe(

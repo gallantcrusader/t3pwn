@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - the proxy worker writes SQLite and blobs synchronously.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- the proxy worker writes SQLite and blobs synchronously.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

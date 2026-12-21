@@ -15,10 +15,11 @@ import {
   assessmentTodos,
   assessmentsActivity,
   assessmentsGraph,
+  assessmentUsage,
 } from "../../state/assessments";
-import { findingReportGenerate } from "../../state/findingDelivery";
+import { findingReportGenerate, findingReportPackage } from "../../state/findingDelivery";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { downloadText, useModelSelection } from "./assessmentFields";
+import { downloadBase64, downloadText, useModelSelection } from "./assessmentFields";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -59,6 +60,8 @@ export function AssessmentExplorationPanel({
   });
   const engineStatus = AsyncResult.getOrElse(useAtomValue(engineStatusAtom), () => null);
   const refreshEngineStatus = useAtomRefresh(engineStatusAtom);
+  const usageAtom = assessmentUsage({ environmentId, input: { assessmentId } });
+  const usage = AsyncResult.getOrElse(useAtomValue(usageAtom), () => null);
   const plan = useAtomCommand(assessmentPlanNextRound);
   const dispatch = useAtomCommand(assessmentDispatchIntent);
   const addHints = useAtomCommand(assessmentHintsAdd);
@@ -66,6 +69,7 @@ export function AssessmentExplorationPanel({
   const startEngine = useAtomCommand(assessmentEngineStart);
   const controlEngine = useAtomCommand(assessmentControl);
   const generateReport = useAtomCommand(findingReportGenerate);
+  const packageReport = useAtomCommand(findingReportPackage);
   const refreshAll = () => {
     refreshGraph();
     refreshActivity();
@@ -87,6 +91,17 @@ export function AssessmentExplorationPanel({
     setPending(false);
     if (outcome._tag === "Success") refreshAll();
     else console.error("assessment engine start failed", outcome.cause);
+  };
+  const downloadPackage = async () => {
+    setPending(true);
+    const outcome = await packageReport({
+      environmentId,
+      input: { projectId: project.id, assessmentId },
+    });
+    setPending(false);
+    if (outcome._tag === "Success") {
+      downloadBase64(outcome.value.filename, outcome.value.contentBase64, "application/zip");
+    }
   };
   const downloadReport = async () => {
     setPending(true);
@@ -250,8 +265,27 @@ export function AssessmentExplorationPanel({
           >
             {gt`Download report`}
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="compact"
+            disabled={pending}
+            onClick={() => void downloadPackage()}
+          >
+            {gt`Download evidence package`}
+          </Button>
         </div>
       </div>
+      {usage === null ? null : (
+        <div className="rounded-lg border p-3 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">
+            <T>Assessment usage</T>
+          </span>
+          {gt` · ${usage.reportedTurns} reported turns · ${usage.inputTokens} input · ${usage.outputTokens} output`}
+          {usage.unreportedTurns > 0 ? gt` · ${usage.unreportedTurns} turns without usage` : ""}
+          {usage.partialTurns > 0 ? gt` · ${usage.partialTurns} partial` : ""}
+        </div>
+      )}
 
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
         <Input

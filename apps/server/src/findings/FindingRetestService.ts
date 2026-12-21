@@ -183,7 +183,7 @@ const make = Effect.gen(function* () {
   ) {
     const assessment = yield* assessments
       .get(id)
-      .pipe(Effect.mapError(() => new FindingDeliveryError({ reason: "not-found" })));
+      .pipe(Effect.mapError((cause) => new FindingDeliveryError({ reason: "not-found", cause })));
     if (assessment.projectId !== projectId)
       return yield* new FindingDeliveryError({ reason: "not-found" });
     return assessment;

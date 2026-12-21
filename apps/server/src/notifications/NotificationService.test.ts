@@ -1,4 +1,5 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - recomputes the signature independently of the service.
+// oxlint-disable t3code/no-mock-soup-in-tests -- the webhook transport and secret store are doubled so deliveries are recorded without network or keychain access.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- recomputes the signature independently of the service.
 import * as NodeCrypto from "node:crypto";
 
 import { NodeHttpServer } from "@effect/platform-node";

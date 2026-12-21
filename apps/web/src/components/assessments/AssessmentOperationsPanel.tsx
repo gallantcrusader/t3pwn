@@ -1,4 +1,5 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type {
   Assessment,
@@ -7,11 +8,18 @@ import type {
   AssessmentPromptKind,
   ModelSelection,
 } from "@t3tools/contracts";
+import { ToolPolicyRuleId } from "@t3tools/contracts";
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { assessmentOperationsEnvironment } from "../../state/assessmentOperations";
+import {
+  policyCreateRule,
+  policyDeleteRule,
+  policyRules,
+  policyUpdateRule,
+} from "../../state/policy";
 import { useEnvironmentQuery } from "../../state/query";
 import { useClientSettings } from "../../hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
@@ -51,6 +59,9 @@ export function AssessmentOperationsPanel({
   const key = assessment.id;
   return (
     <section className="mt-3 divide-y rounded-lg border">
+      <Section title={gt`Tool policy`}>
+        <AssessmentPolicySection project={project} assessment={assessment} />
+      </Section>
       <Section title={gt`Tags and category`}>
         <TagsForm
           // Re-seeds the form when a save or another client changes the stored values.
@@ -94,6 +105,178 @@ function Section({ title, children }: { readonly title: string; readonly childre
         <div className="space-y-3 px-3 pb-3">{children}</div>
       </CollapsiblePanel>
     </Collapsible>
+  );
+}
+
+function AssessmentPolicySection({
+  project,
+  assessment,
+}: {
+  readonly project: EnvironmentProject;
+  readonly assessment: Assessment;
+}) {
+  const gt = useGT();
+  const environmentId = project.environmentId;
+  const localAtom = policyRules({
+    environmentId,
+    input: { assessmentId: assessment.id },
+  });
+  const projectAtom = policyRules({
+    environmentId,
+    input: { projectId: project.id },
+  });
+  const local = AsyncResult.getOrElse(useAtomValue(localAtom), () => null);
+  const inherited = AsyncResult.getOrElse(useAtomValue(projectAtom), () => null);
+  const refreshLocal = useAtomRefresh(localAtom);
+  const addRule = useReportedCommand(policyCreateRule, gt`Could not add the policy rule`);
+  const updateRule = useReportedCommand(policyUpdateRule, gt`Could not update the policy rule`);
+  const deleteRule = useReportedCommand(policyDeleteRule, gt`Could not delete the policy rule`);
+  const canEdit = useAtomValue(policyCreateRule.permissionAtom(environmentId));
+  const [pattern, setPattern] = useState("");
+  const [action, setAction] = useState<"allow" | "deny" | "ask">("ask");
+  const [pending, setPending] = useState(false);
+  const add = async () => {
+    const toolPattern = pattern.trim();
+    if (toolPattern.length === 0 || pending) return;
+    setPending(true);
+    const result = await addRule({
+      environmentId,
+      input: {
+        assessmentId: assessment.id,
+        toolPattern,
+        action,
+        priority: 0,
+      },
+    });
+    setPending(false);
+    if (result !== null) {
+      setPattern("");
+      refreshLocal();
+    }
+  };
+  const toggle = async (id: string, enabled: boolean) => {
+    setPending(true);
+    const result = await updateRule({
+      environmentId,
+      input: { id: ToolPolicyRuleId.make(id), enabled },
+    });
+    setPending(false);
+    if (result !== null) refreshLocal();
+  };
+  const remove = async (id: string) => {
+    setPending(true);
+    const result = await deleteRule({
+      environmentId,
+      input: { id: ToolPolicyRuleId.make(id) },
+    });
+    setPending(false);
+    if (result !== null) refreshLocal();
+  };
+  const actions: ReadonlyArray<{ value: "allow" | "deny" | "ask"; label: string }> = [
+    { value: "allow", label: "allow" },
+    { value: "deny", label: "deny" },
+    { value: "ask", label: "ask" },
+  ];
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        <T>
+          Rules here apply only to this assessment and are checked before project and global rules.
+        </T>
+      </p>
+      {canEdit ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <Input
+            value={pattern}
+            onChange={(event) => setPattern(event.target.value)}
+            placeholder={gt`Bash(git push*) or assessment_*`}
+            className="min-w-56 flex-1"
+          />
+          <Select
+            value={action}
+            onValueChange={(value) => {
+              if (value === "allow" || value === "deny" || value === "ask") setAction(value);
+            }}
+            items={actions}
+          >
+            <SelectTrigger aria-label={gt`Policy action`} className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+              {actions.map((entry) => (
+                <SelectItem key={entry.value} value={entry.value}>
+                  {entry.label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+          <Button
+            size="compact"
+            disabled={pending || pattern.trim().length === 0}
+            onClick={() => void add()}
+          >
+            {gt`Add rule`}
+          </Button>
+        </div>
+      ) : null}
+      {local === null ? (
+        <p className="text-xs text-muted-foreground">
+          <T>Loading assessment rules…</T>
+        </p>
+      ) : local.rules.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          <T>No assessment-specific rules.</T>
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {local.rules.map((rule) => (
+            <li
+              key={rule.id}
+              className="flex flex-wrap items-center gap-2 rounded border p-2 text-xs"
+            >
+              <span className="min-w-0 flex-1 break-all font-mono">
+                {rule.toolPattern} → {rule.action}
+                {rule.enabled ? "" : gt` (disabled)`}
+              </span>
+              {canEdit ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="compact"
+                    disabled={pending}
+                    onClick={() => void toggle(rule.id, !rule.enabled)}
+                  >
+                    {rule.enabled ? gt`Disable` : gt`Enable`}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    disabled={pending}
+                    onClick={() => void remove(rule.id)}
+                  >
+                    <T>Delete</T>
+                  </Button>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {inherited !== null && inherited.rules.length > 0 ? (
+        <details className="text-xs">
+          <summary className="cursor-pointer text-muted-foreground">
+            {gt`Inherited project rules (${inherited.rules.length})`}
+          </summary>
+          <ul className="mt-1 space-y-1">
+            {inherited.rules.map((rule) => (
+              <li key={rule.id} className="font-mono">
+                {rule.toolPattern} → {rule.action}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
   );
 }
 

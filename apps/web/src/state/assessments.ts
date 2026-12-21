@@ -17,6 +17,7 @@ export const assessmentIntentsControl = atoms.intentsControl;
 export const assessmentPlanNextRound = atoms.planNextRound;
 export const assessmentDispatchIntent = atoms.dispatchIntent;
 export const assessmentEngineStatus = atoms.engineStatus;
+export const assessmentUsage = atoms.usage;
 export const assessmentEngineStart = atoms.engineStart;
 export const assessmentDelete = atoms.delete;
 export const assessmentTargets = atoms.targets;

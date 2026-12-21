@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- git, workflow and evidence edges are doubled so launches are observed without real repos or provider sessions.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

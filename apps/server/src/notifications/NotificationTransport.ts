@@ -14,6 +14,7 @@ export class NotificationTransportError extends Schema.TaggedError<NotificationT
     /** `rejected` is a destination the guard refuses; retrying cannot help. */
     kind: Schema.Literals(["rejected", "network", "timeout"]),
     message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -96,10 +97,11 @@ export const checkDestination = Effect.fn("NotificationTransport.checkDestinatio
       : yield* resolve(host).pipe(
           Effect.timeout("5 seconds"),
           Effect.mapError(
-            () =>
+            (cause) =>
               new NotificationTransportError({
                 kind: "network",
                 message: `${host} could not be resolved`,
+                cause,
               }),
           ),
         );

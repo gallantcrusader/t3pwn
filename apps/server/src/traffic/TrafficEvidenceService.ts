@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the evidence service hashes frozen bodies with Node's crypto.
+// oxlint-disable effecttsgo/node-builtin-import -- the evidence service hashes frozen bodies with Node's crypto.
 import * as NodeCrypto from "node:crypto";
 
 import {

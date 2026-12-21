@@ -174,6 +174,7 @@ import {
   AssessmentTodosInput,
   AssessmentTodosUpdateInput,
 } from "./assessment.ts";
+import { AssessmentUsage, AssessmentUsageError, AssessmentUsageInput } from "./assessmentUsage.ts";
 import {
   AssessmentArchiveInput,
   AssessmentCreateFromTemplateInput,
@@ -220,6 +221,8 @@ import {
   ToolPolicyRuleUpdateInput,
 } from "./toolPolicy.ts";
 import {
+  AssessmentEvidencePackageInput,
+  AssessmentEvidencePackageResult,
   AssessmentReportGetInput,
   AssessmentReportInput,
   AssessmentReportListInput,
@@ -951,6 +954,7 @@ export const WS_METHODS = {
   assessmentsEngineStart: "assessments.engineStart",
   assessmentsEngineStatus: "assessments.engineStatus",
   assessmentsDelete: "assessments.delete",
+  assessmentsUsageGet: "assessments.usage.get",
   assessmentsOperationsTemplatesList: "assessments.operations.templatesList",
   assessmentsOperationsTemplatesGet: "assessments.operations.templatesGet",
   assessmentsOperationsTemplatesCreate: "assessments.operations.templatesCreate",
@@ -987,6 +991,7 @@ export const WS_METHODS = {
   findingReportGenerate: "findings.report.generate",
   findingReportList: "findings.report.list",
   findingReportGet: "findings.report.get",
+  findingReportPackage: "findings.report.package",
   findingRetestStart: "findings.retest.start",
   findingRetestVerdict: "findings.retest.verdict",
   findingRetestCancel: "findings.retest.cancel",
@@ -3129,6 +3134,11 @@ const WsAssessmentsDeleteRpc = Rpc.make(WS_METHODS.assessmentsDelete, {
   success: Schema.Void,
   error: assessmentRpcError,
 });
+const WsAssessmentsUsageGetRpc = Rpc.make(WS_METHODS.assessmentsUsageGet, {
+  payload: AssessmentUsageInput,
+  success: AssessmentUsage,
+  error: Schema.Union([AssessmentUsageError, AssessmentError, EnvironmentAuthorizationError]),
+});
 const WsAssessmentsOperationsTemplatesListRpc = Rpc.make(
   WS_METHODS.assessmentsOperationsTemplatesList,
   {
@@ -3349,6 +3359,11 @@ const WsFindingReportListRpc = Rpc.make(WS_METHODS.findingReportList, {
 const WsFindingReportGetRpc = Rpc.make(WS_METHODS.findingReportGet, {
   payload: AssessmentReportGetInput,
   success: AssessmentReportResult,
+  error: FindingDeliveryError,
+});
+const WsFindingReportPackageRpc = Rpc.make(WS_METHODS.findingReportPackage, {
+  payload: AssessmentEvidencePackageInput,
+  success: AssessmentEvidencePackageResult,
   error: FindingDeliveryError,
 });
 const WsFindingRetestStartRpc = Rpc.make(WS_METHODS.findingRetestStart, {
@@ -3815,6 +3830,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAssessmentsEngineStartRpc,
   WsAssessmentsEngineStatusRpc,
   WsAssessmentsDeleteRpc,
+  WsAssessmentsUsageGetRpc,
   WsAssessmentsOperationsTemplatesListRpc,
   WsAssessmentsOperationsTemplatesGetRpc,
   WsAssessmentsOperationsTemplatesCreateRpc,
@@ -3851,6 +3867,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsFindingReportGenerateRpc,
   WsFindingReportListRpc,
   WsFindingReportGetRpc,
+  WsFindingReportPackageRpc,
   WsFindingRetestStartRpc,
   WsFindingRetestVerdictRpc,
   WsFindingRetestCancelRpc,
