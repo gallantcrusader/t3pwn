@@ -21,7 +21,9 @@ Copy one to change it, or add your own. Your templates belong to the project. Ch
 leaves existing assessments as they are.
 
 On mobile, open the project in Settings, tap a template, choose its targets and tap **Start**. It
-uses the project's default model. Create and edit templates on web or desktop.
+uses the project's default model. Project settings also list assessments and findings, pause,
+resume or stop assessments, and allow or deny pending tool approvals. Create and edit templates on
+web or desktop.
 
 ## Repeat an assessment
 

@@ -37,6 +37,7 @@ import {
   ToggleRow,
 } from "./controls.tsx";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection.tsx";
+import { SecuritySections } from "./SecuritySections.tsx";
 
 type Navigation = StackNavigationProp<SettingsRoutes & AddProjectRoutes>;
 
@@ -272,6 +273,13 @@ function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProjec
               ? m(msg("Repositories"))
               : m(msg`Repositories · ${{ environment: labelOf(member) ?? m(msg("Environment")) }}`)
           }
+        />
+      ))}
+      {members.map((member, index) => (
+        <SecuritySections
+          key={`${member.environmentId}:${member.id}:security`}
+          member={member}
+          showApprovals={index === 0}
         />
       ))}
       <GroupedSection>
