@@ -8,6 +8,7 @@ import {
   CheckpointScopeId,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2CheckpointUnavailableError,
+  swarmIdFromGroupId,
   WS_METHODS,
   type ChatAttachment,
   MessageId,
@@ -955,7 +956,10 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       workspaceStrategy,
-      ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
+      // A swarm's folder is built by clients from the swarm's agents; no thread stores it.
+      ...(bootstrap?.group === undefined || swarmIdFromGroupId(bootstrap.group.id) !== undefined
+        ? {}
+        : { group: bootstrap.group }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,

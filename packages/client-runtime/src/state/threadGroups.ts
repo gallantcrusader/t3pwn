@@ -1,5 +1,5 @@
 import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
-import type { ProjectIconColor, ThreadGroup } from "@t3tools/contracts";
+import { swarmIdFromGroupId, type ProjectIconColor, type ThreadGroup } from "@t3tools/contracts";
 import {
   legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,
@@ -10,6 +10,13 @@ import type { EnvironmentThreadShell } from "./models.ts";
 import type { ThreadListSection } from "./threadList.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
+
+/**
+ * A swarm's folder, which lists as a thread group but belongs to the swarm: it is never renamed,
+ * edited or ungrouped, no thread joins or leaves it, and no thread is created in it.
+ */
+export const isSwarmGroup = (group: Pick<ThreadGroup, "id"> | null | undefined) =>
+  swarmIdFromGroupId(group?.id) !== undefined;
 
 export function threadGroupIcons(threads: readonly Listed[]) {
   const icons = new Map<string, NonNullable<ThreadGroup["icon"]>>();
@@ -196,12 +203,17 @@ export interface ThreadGroupRow {
   readonly heading: string | null;
   readonly differences: GroupDifferences;
   readonly color: ProjectIconColor | undefined;
+  /** Shown in place of the thread's title: a swarm's agent under its folder reads as its handle. */
+  readonly title?: string;
 }
 
 export function groupRowsEqual(a: ThreadGroupRow | undefined, b: ThreadGroupRow | undefined) {
   return (
     a === b ||
-    (a?.heading === b?.heading && a?.differences === b?.differences && a?.color === b?.color)
+    (a?.heading === b?.heading &&
+      a?.differences === b?.differences &&
+      a?.color === b?.color &&
+      a?.title === b?.title)
   );
 }
 
@@ -289,11 +301,16 @@ type Listed = Grouped & {
 
 /**
  * The groups a thread can join: one per id among the unarchived `threads`, by name. A group
- * whose members have all settled is left out; reopen it to add threads again.
+ * whose members have all settled is left out; reopen it to add threads again. A swarm's folder
+ * is never one.
  */
 function listedThreadGroups(threads: readonly Listed[]): ThreadGroup[] {
   // A member that joined from an older client may lack the icon.
-  return [...threadGroups(threads.filter((thread) => thread.archivedAt === null)).values()]
+  return [
+    ...threadGroups(
+      threads.filter((thread) => thread.archivedAt === null && !isSwarmGroup(thread.group)),
+    ).values(),
+  ]
     .filter((members) => members.some((thread) => thread.settledOverride !== "settled"))
     .map((members) => (members.find((thread) => thread.group?.icon) ?? members[0]!).group!)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -319,11 +336,15 @@ export function createListedThreadGroupsCache() {
   };
 }
 
-/** A rename or ungroup covers every member, including threads a filter hides. */
+/**
+ * A rename or ungroup covers every member, including threads a filter hides. A swarm's folder
+ * has none: it is not edited.
+ */
 export function threadGroupEditTargets<T extends Listed>(
   threads: readonly T[],
   groupId: string,
 ): T[] {
+  if (isSwarmGroup({ id: groupId })) return [];
   return threads.filter((thread) => thread.group?.id === groupId && thread.archivedAt === null);
 }
 

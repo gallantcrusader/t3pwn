@@ -13,6 +13,7 @@ export const Route = createFileRoute("/_chat/swarms")({
       ...(env === undefined ? {} : { env }),
       ...(project === undefined ? {} : { project }),
       ...(swarm === undefined ? {} : { swarm }),
+      ...(raw.view === "board" ? { view: "board" as const } : {}),
     };
   },
   component: SwarmsPage,

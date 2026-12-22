@@ -55,8 +55,10 @@ function readDataUrlBlob(src: string, m: M): Blob {
   }
 }
 
-async function fetchMediaBlob(src: string): Promise<Blob> {
-  const response = await fetch(src).catch(() => null);
+async function fetchMediaBlob(src: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch(src, signal && { signal }).catch(() => null);
+  // A cancelled read stops here instead of falling back to the desktop's own fetch.
+  signal?.throwIfAborted();
   if (response?.ok) return response.blob();
   // An <img> can show media that fetch() may not read (CORS, CSP, cookies); desktop reads it natively.
   const desktop = typeof window === "undefined" ? undefined : window.desktopBridge;
@@ -81,10 +83,10 @@ async function fetchMediaBlob(src: string): Promise<Blob> {
   );
 }
 
-export async function readMediaBlob(src: string): Promise<Blob> {
+export async function readMediaBlob(src: string, signal?: AbortSignal): Promise<Blob> {
   const m = await getMessages();
   if (/^data:/i.test(src)) return readDataUrlBlob(src, m);
-  const blob = await fetchMediaBlob(src);
+  const blob = await fetchMediaBlob(src, signal);
   if (blob.type.split(";", 1)[0] === "text/html") {
     throw new Error(
       (await getMessages())(
@@ -95,8 +97,14 @@ export async function readMediaBlob(src: string): Promise<Blob> {
   return blob;
 }
 
-export async function downloadMedia(src: string, name: string): Promise<void> {
-  const url = URL.createObjectURL(await readMediaBlob(src));
+export async function downloadMedia(
+  src: string,
+  name: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const blob = await readMediaBlob(src, signal);
+  signal?.throwIfAborted();
+  const url = URL.createObjectURL(blob);
   try {
     const anchor = document.createElement("a");
     anchor.href = url;

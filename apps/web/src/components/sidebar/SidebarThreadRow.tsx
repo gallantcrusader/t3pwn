@@ -878,6 +878,8 @@ export function ThreadTopStatusLabel(props: {
 
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
+  /** Shown in place of the thread's title: a swarm's agent under its folder reads as its handle. */
+  title?: string | undefined;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group.
@@ -1359,8 +1361,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
+  const rowTitle = props.title ?? thread.title;
   const accessibility = resolveSidebarRowAccessibility({
-    title: thread.title,
+    title: rowTitle,
     statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
@@ -1426,11 +1429,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       : "text-secondary-label/70",
               ),
       )}
-      dir={textDirection(thread.title)}
+      dir={textDirection(rowTitle)}
     >
-      {thread.title}
+      {rowTitle}
       {isRegeneratingTitle ? (
-        <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
+        <ActivityShimmerOverlay className="truncate">{rowTitle}</ActivityShimmerOverlay>
       ) : null}
     </span>
   );

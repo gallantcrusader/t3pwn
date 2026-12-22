@@ -67,6 +67,7 @@ import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
+import { swarmsStart, threadSwarmIdAtom } from "../../state/swarms";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -110,6 +111,9 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   archive: "archivebox",
   files: "doc.text",
   agents: "person.2",
+  swarmForum: "bubble.left.and.bubble.right",
+  swarmBoard: "checkmark.circle",
+  startSwarm: "person.2",
   terminal: "terminal",
   review: PullRequestGlyph.pullRequest,
   copyThreadReference: "link",
@@ -322,6 +326,15 @@ export function CommandPalette(props: {
   const canShareWithGuest = useCanShareWithGuest(activeThreadRef?.environmentId ?? null);
   const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
+  const swarmId = useAtomValue(
+    threadSwarmIdAtom(activeThread?.environmentId, activeThread?.source.tags),
+  );
+  const canStartSwarm = useAtomValue(
+    swarmsStart.permissionAtom(activeThreadRef?.environmentId ?? null),
+  );
+  const swarmBoardAvailable =
+    activeThread != null &&
+    serverConfigs.get(activeThread.environmentId)?.environment.capabilities.swarmBoard === true;
   const contentMatchByKey = useMemo(
     () =>
       new Map(
@@ -468,6 +481,43 @@ export function CommandPalette(props: {
             },
           }),
       });
+      if (canStartSwarm) {
+        actions.push({
+          key: "startSwarm",
+          kind: "action",
+          title: gt`Start swarm`,
+          searchTerms: ["swarm", "agents", "team", "forum", "start", "parallel"],
+          run: () =>
+            navigation.navigate("SwarmStart", {
+              environmentId: activeProject.environmentId,
+              projectId: activeProject.id,
+            }),
+        });
+      }
+    }
+    if (activeThread && swarmId !== undefined) {
+      actions.push({
+        key: "swarmForum",
+        kind: "action",
+        title: gt`Open swarm forum`,
+        searchTerms: ["swarm", "forum", "agents", "team", "posts"],
+        run: () =>
+          navigation.navigate("Swarm", { environmentId: activeThread.environmentId, swarmId }),
+      });
+      if (swarmBoardAvailable) {
+        actions.push({
+          key: "swarmBoard",
+          kind: "action",
+          title: gt`Open swarm board`,
+          searchTerms: ["swarm", "board", "evidence", "claims"],
+          run: () =>
+            navigation.navigate("Swarm", {
+              environmentId: activeThread.environmentId,
+              swarmId,
+              view: "board",
+            }),
+        });
+      }
     }
     if (activeThreadRef) {
       const threadActions = [
@@ -598,6 +648,9 @@ export function CommandPalette(props: {
     canShareWithGuest,
     canMoveThreads,
     canMoveWorkspace,
+    canStartSwarm,
+    swarmId,
+    swarmBoardAvailable,
     navigation,
     projects,
     sidebarOrderedProjects,

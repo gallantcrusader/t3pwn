@@ -35,6 +35,11 @@ import { PullRequestReviewScreen } from "../features/pull-requests/PullRequestRe
 import { PullRequestScreen } from "../features/pull-requests/PullRequestScreen.tsx";
 import { ReviewCommentScreen } from "../features/review/ReviewCommentScreen.tsx";
 import { ThreadReviewScreen } from "../features/review/ThreadReviewScreen.tsx";
+import { SwarmClaimPickerScreen } from "../features/swarms/SwarmClaimPickerScreen.tsx";
+import { SwarmClaimScreen } from "../features/swarms/SwarmClaimScreen.tsx";
+import { SwarmPostScreen } from "../features/swarms/SwarmPostScreen.tsx";
+import { SwarmScreen } from "../features/swarms/SwarmScreen.tsx";
+import { SwarmStartScreen } from "../features/swarms/SwarmStartScreen.tsx";
 import { TerminalOutputScreen } from "../features/terminal/TerminalOutputScreen.tsx";
 import { ThreadTerminalScreen } from "../features/terminal/ThreadTerminalScreen.tsx";
 import { GitBranchesScreen } from "../features/thread/git/GitBranchesScreen.tsx";
@@ -287,6 +292,33 @@ export function detailScreens(m: MessageResolver) {
         component={WorkflowRunScreen}
         getId={({ params }) => `${params.environmentId}:${params.runId}`}
         options={({ route }) => ({ title: route.params.title })}
+      />
+      <DetailStack.Screen
+        name="Swarm"
+        component={SwarmScreen}
+        getId={({ params }) => `${params.environmentId}:${params.swarmId}`}
+        options={{ title: m(msg({ context: "page title for one swarm of agents" })`Swarm`) }}
+      />
+      <DetailStack.Screen
+        name="SwarmClaim"
+        component={SwarmClaimScreen}
+        getId={({ params }) => `${params.environmentId}:${params.swarmId}:${params.claim}`}
+        options={({ route }) => ({ title: m(msg`Claim ${{ number: route.params.claim }}`) })}
+      />
+      <DetailStack.Screen
+        name="SwarmPost"
+        component={SwarmPostScreen}
+        options={({ route }) => ({ title: m(msg`Post #${{ number: route.params.number }}`) })}
+      />
+      <DetailStack.Screen
+        name="SwarmClaimPicker"
+        component={SwarmClaimPickerScreen}
+        options={{ title: m(msg("Add to board")) }}
+      />
+      <DetailStack.Screen
+        name="SwarmStart"
+        component={SwarmStartScreen}
+        options={{ title: m(msg("Start swarm")) }}
       />
       <DetailStack.Screen
         name="WorkflowStep"

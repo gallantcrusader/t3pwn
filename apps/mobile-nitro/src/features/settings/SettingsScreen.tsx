@@ -209,6 +209,8 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`pair`,
             msg({ context: "settings search keyword" })`add environment`,
             msg({ context: "settings search keyword" })`remote`,
+            msg({ context: "settings search keyword" })`ask before downloads`,
+            msg({ context: "settings search keyword" })`download approval`,
             "tailscale",
           ],
           open: openPage("Environments"),

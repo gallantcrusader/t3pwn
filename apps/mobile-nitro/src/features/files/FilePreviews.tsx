@@ -1,4 +1,15 @@
-import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
+import {
+  type DownloadGrant,
+  downloadFailureCopy,
+  downloadSettingCopy,
+} from "@t3tools/client-runtime/state/asset-downloads";
+import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+import {
+  isAtomCommandInterrupted,
+  runAtomCommand,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import type { AssetDownloadResource, AssetResource, EnvironmentId } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
 import { msg } from "gt-i18n";
@@ -7,11 +18,19 @@ import { Platform } from "nitro-ui-core";
 import { useRoute } from "nitro-ui-navigation";
 import { View } from "nitro-ui-renderer";
 
-import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
+import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { platformFetch } from "../../platform/globals.ts";
 import { openUrl, randomUUID, t3Platform } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
+import {
+  activeAssetDownloads,
+  assetDownload,
+  canTurnOffDownloadApproval,
+} from "../../state/assetDownloads.ts";
 import { useAssetUrl } from "../../state/assets.ts";
+import { environmentPresentations } from "../../state/environments.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
+import { environmentSession } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { ContextMenu } from "../../ui/ContextMenu.tsx";
 import { ImageGalleryView } from "../../ui/ImageGalleryView.tsx";
@@ -365,6 +384,100 @@ async function readBoundedResponseBytes(
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   return bytes.byteLength > maxBytes ? null : bytes;
+}
+
+/** The share sheet takes a file through memory, so a larger one leaves another way. */
+export const MAX_SHARED_FILE_BYTES = 25 * 1024 * 1024;
+
+async function saveDownloadedFile(
+  environmentId: EnvironmentId,
+  grant: DownloadGrant,
+  signal: AbortSignal,
+): Promise<void> {
+  const connection = appAtomRegistry.get(
+    environmentSession.preparedConnectionValueAtom(environmentId),
+  );
+  const url =
+    connection._tag === "Some"
+      ? resolveAssetUrl(connection.value.httpBaseUrl, grant.relativeUrl)
+      : null;
+  if (url === null) {
+    throw new Error(mNow(msg("The file could not be loaded. Reconnect and try again.")));
+  }
+  // The system browser downloads what the share sheet cannot hold, from the approved link.
+  if (grant.byteLength !== undefined && grant.byteLength > MAX_SHARED_FILE_BYTES) {
+    openUrl(url);
+    return;
+  }
+  const transfer = new AbortController();
+  const stop = () => transfer.abort();
+  signal.addEventListener("abort", stop);
+  try {
+    const response = await platformFetch(url, { signal: transfer.signal });
+    if (!response.ok) {
+      throw new Error(mNow(msg("The file could not be loaded. Reconnect and try again.")));
+    }
+    const size = grant.byteLength ?? Number(response.headers.get("content-length") ?? Number.NaN);
+    const bytes =
+      size <= MAX_SHARED_FILE_BYTES
+        ? await readBoundedResponseBytes(response, MAX_SHARED_FILE_BYTES, stop)
+        : null;
+    if (bytes === null) {
+      stop();
+      if (!signal.aborted) openUrl(url);
+      return;
+    }
+    const failed = () => alert(mNow(msg("Could not share file")), mNow(msg("Try again.")));
+    // Not awaited: the sheet stays open as long as the user likes, and the download is over once
+    // the bytes are held. On iOS `false` also means the sheet was dismissed; on Android only failure.
+    void shareFile(bytes, grant.fileName).then((shared) => {
+      if (!shared && Platform.OS === "android") failed();
+    }, failed);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
+/**
+ * "Save or share" for a host file that is not an image or a video: asks the host first when it
+ * requires that, then hands the file to the share sheet. It runs outside the screen that started
+ * it, one at a time, and a failure shows as an alert.
+ */
+export function downloadHostFile(
+  environmentId: EnvironmentId,
+  file: { readonly resource: AssetDownloadResource; readonly fileName: string },
+): void {
+  if (appAtomRegistry.get(activeAssetDownloads).length > 0) return;
+  void (async () => {
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      assetDownload,
+      {
+        environmentId,
+        input: {
+          resource: file.resource,
+          fileName: file.fileName,
+          save: (grant, signal) => saveDownloadedFile(environmentId, grant, signal),
+        },
+      },
+      { reportFailure: false },
+    );
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    const environmentLabel =
+      appAtomRegistry.get(environmentPresentations.presentationAtom(environmentId))?.entry.target
+        .label ?? "";
+    const { title, body } = downloadFailureCopy(
+      squashAtomCommandFailure(result),
+      {
+        fileName: file.fileName,
+        environmentLabel,
+        settingLabel: downloadSettingCopy(environmentLabel, mNow).label,
+        canChangeSetting: appAtomRegistry.get(canTurnOffDownloadApproval(environmentId)),
+      },
+      mNow,
+    );
+    alert(title, body);
+  })();
 }
 
 export async function shareMediaUrl(

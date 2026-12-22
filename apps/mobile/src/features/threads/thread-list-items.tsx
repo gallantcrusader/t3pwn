@@ -136,7 +136,7 @@ import {
   resolveThreadSwipeButtons,
   type ThreadSwipePreferences,
 } from "@t3tools/client-runtime/state/thread-list";
-import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
+import { isSwarmGroup, threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
 import { threadCanArchive } from "../home/threadArchive";
 import {
   threadCanChangeProject,
@@ -166,6 +166,8 @@ import {
 } from "./ThreadHostPressureIcon";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { SwarmAgentStrip } from "../swarms/SwarmAgentStrip";
+import { useSwarmFolder, type SwarmFolder } from "../swarms/useSwarmFolder";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import {
   resolveSidebarRowLines,
@@ -767,11 +769,7 @@ export type ThreadGroupHeadingActions = Pick<
   | "unsnoozeThreads"
 >;
 
-/**
- * A thread group's heading: toggles its rows, and long press or ⋯ pins, settles, snoozes,
- * renames or ungroups it.
- */
-export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: {
+interface ThreadListGroupHeaderProps {
   readonly heading: ThreadListGroupHeading;
   readonly sharedWakeLabelText: string | undefined;
   /** Every machine under the heading lets this connection change its threads. */
@@ -785,13 +783,38 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   /** The snooze choices of the heading's first machine. */
   readonly snoozePresets: ReadonlyArray<SnoozePreset> | undefined;
   readonly snoozePresetSettings: ReadonlyArray<SnoozePresetSetting> | undefined;
+  /** The providers of the heading's first machine, for a swarm folder's agent icons. */
+  readonly providers: ReadonlyArray<ThreadListProvider> | undefined;
   readonly actions: ThreadGroupHeadingActions;
   readonly pane?: "screen" | "sidebar";
   readonly onToggle: (heading: ThreadListGroupHeading) => void;
-}) {
+}
+
+/**
+ * A thread group's heading: toggles its rows, and long press or ⋯ pins, settles, snoozes,
+ * renames or ungroups it. A swarm's folder is one whose swarm owns it: it opens the forum and
+ * stops or resumes the swarm, and is never renamed or ungrouped.
+ */
+export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(
+  props: ThreadListGroupHeaderProps,
+) {
+  return isSwarmGroup(props.heading.group) ? (
+    <SwarmFolderHeader {...props} />
+  ) : (
+    <ThreadGroupHeading {...props} swarm={null} />
+  );
+});
+
+function SwarmFolderHeader(props: ThreadListGroupHeaderProps) {
+  return <ThreadGroupHeading {...props} swarm={useSwarmFolder(props.heading)} />;
+}
+
+function ThreadGroupHeading(
+  props: ThreadListGroupHeaderProps & { readonly swarm: SwarmFolder | null },
+) {
   const gt = useGT();
   const m = useMessages();
-  const { heading } = props;
+  const { heading, swarm } = props;
   const navigation = useNavigation();
   const { projectIconSize } = useThreadRowMetrics();
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
@@ -812,6 +835,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const snoozed = heading.section === "snoozed";
   const pinned = heading.section === "pinned";
   const menuActions: MenuAction[] = [
+    ...(swarm?.actions ?? []),
     ...(threadGroupPinnable(heading.section)
       ? [
           {
@@ -855,25 +879,33 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
             },
           ],
         },
-    {
-      id: GROUP_MENU_ACTION_IDS.edit,
-      title: gt`Edit group`,
-      image: "pencil",
-      attributes: { disabled: !props.canEdit },
-    },
-    {
-      id: GROUP_MENU_ACTION_IDS.ungroup,
-      title: gt`Ungroup threads`,
-      image: "list.bullet.indent",
-      attributes: { disabled: !props.canEdit, destructive: true },
-    },
+    ...(swarm
+      ? []
+      : [
+          {
+            id: GROUP_MENU_ACTION_IDS.edit,
+            title: gt`Edit group`,
+            image: "pencil",
+            attributes: { disabled: !props.canEdit },
+          },
+          {
+            id: GROUP_MENU_ACTION_IDS.ungroup,
+            title: gt`Ungroup threads`,
+            image: "list.bullet.indent",
+            attributes: { disabled: !props.canEdit, destructive: true },
+          },
+        ]),
   ];
   const run = (choice: ThreadGroupHeadingChoice) =>
     runThreadGroupHeadingAction(heading, choice, props.actions, m);
   const onMenuAction = ({ nativeEvent }: { readonly nativeEvent: { readonly event: string } }) => {
     const { event } = nativeEvent;
-    if (event === GROUP_MENU_ACTION_IDS.edit) navigation.navigate("ThreadGroupEdit", heading.group);
-    if (event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
+    swarm?.onAction(event);
+    if (swarm === null) {
+      if (event === GROUP_MENU_ACTION_IDS.edit)
+        navigation.navigate("ThreadGroupEdit", heading.group);
+      if (event === GROUP_MENU_ACTION_IDS.ungroup) ungroupThreadGroup(heading.group, m);
+    }
     if (event === GROUP_MENU_ACTION_IDS.pin && props.canPin) run("pin");
     if (event === GROUP_MENU_ACTION_IDS.settle && props.canSettle) run("settle");
     if (event === GROUP_MENU_ACTION_IDS.wake && props.canSnooze) run("wake");
@@ -900,14 +932,15 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
     }
   };
   const accessibilityLabel = [
-    heading.group.name,
-    gt`${plural(
-      { count: heading.count },
-      {
-        one: part`${{ shown: countLabel }} thread`,
-        other: part`${{ shown: countLabel }} threads`,
-      },
-    )}`,
+    swarm ? gt`Swarm ${{ name: heading.group.name }}` : heading.group.name,
+    swarm?.agentsLabel ??
+      gt`${plural(
+        { count: heading.count },
+        {
+          one: part`${{ shown: countLabel }} thread`,
+          other: part`${{ shown: countLabel }} threads`,
+        },
+      )}`,
     ...(props.sharedWakeLabelText ? [props.sharedWakeLabelText] : []),
     ...(heading.pullRequestCount > 0 ? [gt`Pull requests: ${{ count: pullRequestLabel }}`] : []),
   ].join(", ");
@@ -957,7 +990,16 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
               style={{ transform: [{ rotate: heading.collapsed ? "-90deg" : "0deg" }] }}
             />
           </View>
-          {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
+          {swarm ? (
+            <SymbolView
+              name="person.2"
+              size={16}
+              tintColorClassName={mutedTint}
+              type="monochrome"
+            />
+          ) : heading.group.icon ? (
+            <ThreadGroupIcon icon={heading.group.icon} size={18} />
+          ) : null}
           <Text
             className={cn(
               "min-w-0 flex-1 text-sm font-t3-medium",
@@ -968,7 +1010,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
           >
             {heading.group.name}
           </Text>
-          {heading.dot ? (
+          {heading.dot && !swarm?.agents ? (
             <View className={cn("h-1.5 w-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[heading.dot])} />
           ) : null}
           {props.sharedWakeLabelText ? (
@@ -994,14 +1036,26 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
               <Text className={cn("text-xs tabular-nums", mutedText)}>{pullRequestLabel}</Text>
             </View>
           ) : null}
-          <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
-            {countLabel}
-          </Text>
+          {swarm?.agents ? (
+            <SwarmAgentStrip
+              agents={swarm.agents}
+              providers={props.providers}
+              mutedTintClassName={mutedTint}
+            />
+          ) : (
+            <Text className={cn("min-w-3 text-center text-xs tabular-nums", mutedText)}>
+              {countLabel}
+            </Text>
+          )}
         </Pressable>
       </Menu>
       <Menu
         accessible
-        accessibilityLabel={gt`Group actions for ${{ name: heading.group.name }}`}
+        accessibilityLabel={
+          swarm
+            ? gt`Swarm actions for ${{ name: heading.group.name }}`
+            : gt`Group actions for ${{ name: heading.group.name }}`
+        }
         accessibilityRole="button"
         actions={menuActions}
         onPressAction={onMenuAction}
@@ -1022,7 +1076,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       ) : null}
     </View>
   );
-});
+}
 
 const ThreadListProjectFolderMoreRow = memo(function ThreadListProjectFolderMoreRow(props: {
   readonly folderKey: string;
@@ -1611,9 +1665,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             },
           )}`
         : null;
+  const rowTitle = props.outline?.title ?? thread.title;
   const baseAccessibilityLabel = threadListRowAccessibilityLabel(
     {
-      title: thread.title,
+      title: rowTitle,
       variant,
       woke: !pendingSync && showsWoke,
       statusLabel: pendingSync ? undefined : (statusLabel?.label ?? undefined),
@@ -1818,7 +1873,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   );
   const canTurnIntoProject = canTurnThreadIntoProject(thread);
   const groupMenuItems = useMemo<MenuAction[]>(() => {
-    if (props.canGroupThreads !== true) return [];
+    if (props.canGroupThreads !== true || isSwarmGroup(thread.group)) return [];
     const joinable = (props.threadGroups ?? []).filter((group) => group.id !== thread.group?.id);
     const grouped = thread.group != null;
     // iOS menus hold three levels, so a grouped thread's moves and removal share one submenu.
@@ -2276,7 +2331,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       : rowAppearance.foregroundClassName;
   const rowItemContent: ThreadRowItemContent = {
     environmentId: thread.environmentId,
-    title: thread.title,
+    title: rowTitle,
     titleClassName: cn(
       "text-base",
       !recede && "font-t3-medium",
@@ -2667,7 +2722,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               )}
               numberOfLines={1}
             >
-              {thread.title}
+              {rowTitle}
             </Text>
             {!inFolder && providerNameLabel ? (
               <Text

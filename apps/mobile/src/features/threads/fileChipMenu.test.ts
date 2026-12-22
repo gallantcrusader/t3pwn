@@ -1,7 +1,6 @@
-import { ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { fileChipMenu, fileChipShareSource, resolveFileChipTarget } from "./fileChipMenu";
+import { fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 
 describe("resolveFileChipTarget", () => {
   it("resolves a workspace-relative link to both paths", () => {
@@ -13,30 +12,29 @@ describe("resolveFileChipTarget", () => {
 });
 
 describe("file chip downloads", () => {
-  const threadId = ThreadId.make("thread-1");
+  const libraryKind = (mimeType: string) => (mimeType === "video/mp4" ? "video" : null);
+  const actions = (href: string, canReadFiles?: boolean) =>
+    fileChipMenu(resolveFileChipTarget(href, "/repo")!, undefined, libraryKind, false, canReadFiles)
+      .actions;
 
-  it.each([
-    [
-      "/tmp/maria-counter/maria-counter-final.mp4",
-      "/tmp/maria-counter/maria-counter-final.mp4",
-      "video/mp4",
-    ],
-  ])("offers a host download for %s", (href, path, mimeType) => {
-    const target = resolveFileChipTarget(href, "/repo")!;
-    expect(fileChipMenu(target).actions).toContainEqual({
-      id: "save",
-      title: "Save or share",
-    });
-    expect(fileChipMenu(target, undefined, () => "video").actions).toEqual(
+  it("offers a host download for any linked file, and the library only for media", () => {
+    expect(actions("/tmp/maria-counter/maria-counter-final.mp4")).toEqual(
       expect.arrayContaining([
         { id: "save-to-library", title: "Save video" },
         { id: "save", title: "Share" },
       ]),
     );
-    expect(fileChipShareSource(target, threadId)).toEqual({
-      name: path.split("/").at(-1),
-      mimeType,
-      resource: { _tag: "media-file", threadId, path },
-    });
+
+    const build = actions("/Volumes/builds/App.ipa");
+    expect(build).toContainEqual({ id: "save", title: "Save or share" });
+    expect(build.map((action) => action.id)).not.toContain("save-to-library");
+  });
+
+  it("offers no download to a session that cannot read host files", () => {
+    const ids = actions("/tmp/maria-counter/maria-counter-final.mp4", false).map(
+      (action) => action.id,
+    );
+    expect(ids).not.toContain("save");
+    expect(ids).not.toContain("save-to-library");
   });
 });

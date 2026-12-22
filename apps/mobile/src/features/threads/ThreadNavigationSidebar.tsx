@@ -38,6 +38,7 @@ import { useBarInset } from "../../components/ui/useBarInset";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects } from "../../state/entities";
 import {
+  environmentThreadShells,
   searchThreadShellsAtom,
   steadyNavigationThreadShellsAtom,
   useThreadListOnScreen,
@@ -370,6 +371,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  const swarmDirectories = useAtomValueWhileVisible(
+    environmentThreadShells.swarmDirectoriesAtom,
+    tabActive,
+  );
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -403,6 +408,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     settledShelfExpanded,
     selectedThreadKey,
     toggledGroupKeys,
+    swarmDirectories,
+    providersByEnvironmentId,
   });
   const visibleThreads = threadListItems.flatMap((item) =>
     item.type === "list-thread" ? [item.item.thread] : [],
@@ -705,6 +712,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             })}
             snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
             snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
+            providers={providersByEnvironmentId.get(item.heading.environmentIds[0]!)}
             actions={threadListActions}
             onToggle={toggleThreadGroup}
             pane="sidebar"

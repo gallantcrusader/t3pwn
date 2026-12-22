@@ -3174,6 +3174,58 @@
   ],
   "0c2ec130fcde3ee4": [["host"], " a envoyé une configuration de serveur incompatible."],
   "e64a058cde21bcdc": "Mettez à jour le client et le serveur vers des versions compatibles.",
+  "8b0dced83d9a2d5c": ["Téléchargement de ", ["file"], "…"],
+  "cad9dc3d52d53136": ["En attente d’approbation pour télécharger ", ["file"]],
+  "80c0643c8695be9e": [
+    "Approuvez-le dans T3 Code sur ",
+    ["environment"],
+    " ou sur un autre appareil qui y est connecté, ou désactivez « ",
+    ["setting"],
+    " » pour ",
+    ["environment"],
+    ". Gardez T3 Code ouvert ici d’ici là."
+  ],
+  "2bf29102c49ca774": [
+    "Approuvez-le dans T3 Code sur ",
+    ["environment"],
+    " ou sur un autre appareil qui y est connecté. Gardez T3 Code ouvert ici d’ici là."
+  ],
+  "cf9c886a41fd58a6": ["Autoriser le téléchargement de ", ["file"], " (", ["size"], ") ?"],
+  "091293875d3b9bfc": [
+    ["path"],
+    " sur ",
+    ["environment"],
+    ". Demandé par « ",
+    ["device"],
+    " », le nom que cet appareil indique."
+  ],
+  "32c286c5f08fd3db": [["environment"], " : demandé par « ", ["device"], " »"],
+  "99384013cfe16007": "Autoriser ce téléchargement ?",
+  "b6211063a38b6f6d": [
+    "Sur ",
+    ["environment"],
+    ", demandé par « ",
+    ["device"],
+    " », le nom que cet appareil indique."
+  ],
+  "f671574d901eee25": "Impossible d’approuver le téléchargement",
+  "d36d585f82e6256c": "Impossible de refuser le téléchargement",
+  "048981f7c6800ee1": "Téléchargement refusé",
+  "2f86bd30c66ed55b": ["La demande de téléchargement de ", ["file"], " a été refusée."],
+  "c5d508970b32c61a": "La demande de téléchargement a expiré",
+  "1d85f83a12d59bf1": [
+    "Personne n’a approuvé ",
+    ["file"],
+    " à temps. Redemandez, ou désactivez « ",
+    ["setting"],
+    " » pour ",
+    ["environment"],
+    "."
+  ],
+  "7128a0e0752a8110": ["Personne n’a approuvé ", ["file"], " à temps. Redemandez."],
+  "777fb17355b52ef6": "La connexion a été interrompue pendant l’attente de l’approbation. Redemandez.",
+  "ec4b8229e44f6893": "Trop de demandes de téléchargement. Réessayez dans quelques minutes.",
+  "9740c9e50a4041de": [["file"], " est introuvable ou est un dossier."],
   "2682ac8c9cb59733": "Échec de l’envoi. Touchez pour réessayer.",
   "e8e07f50232cd188": "0 octet",
   "355422b3b11276a5": [["size"], " Ko"],
@@ -3590,6 +3642,48 @@
       }
     ]
   ],
+  "d03102c2bf47f22b": "Fait",
+  "5d1c0832065626ad": "Douteux",
+  "67b484cc2831d9b2": "Faux",
+  "f001b118a122bcae": "Vérifié et confirmé. Les preuves peuvent être revérifiées.",
+  "3a5aa11b75124cc2": "Non tranché : non vérifié, ou les preuves sont minces ou contradictoires.",
+  "9adfa521c4ba39f9": "Vérifié et infirmé. Conservé pour que personne ne refasse le raisonnement.",
+  "99f75f60fc9172b0": "Rien de vérifié pour l’instant.",
+  "7a423f1c0e4934b7": "Rien en attente de vérification.",
+  "989fc9e4028e7636": "Rien de réfuté pour l’instant.",
+  "a946902f8764462e": "vous",
+  "73e278e1eed3187d": "quelqu’un",
+  "5dbf8f1ea92c2033": "Ajoutez des preuves à l’appui avant de déplacer ceci vers « Fait ».",
+  "a5994d4e453b019b": "Ajoutez des preuves contraires avant de déplacer ceci vers « Faux ».",
+  "1d0ae29d576d37e5": [
+    "affirmation ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", contestée, ",
+    ["supporting"],
+    " pour, ",
+    ["opposing"],
+    " contre : ",
+    ["statement"]
+  ],
+  "72e6289c593f1794": [
+    "affirmation ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", ",
+    ["supporting"],
+    " pour, ",
+    ["opposing"],
+    " contre : ",
+    ["statement"]
+  ],
+  "363fe0f7a397616a": "Un message accepte jusqu’à 8 fichiers.",
+  "584f32e5ff1f5c43": [["name"], " dépasse 50 Mo."],
+  "b21ff4961ef342aa": [["name"], " dépasse 10 Mo."],
+  "5e9256ab0a14503a": "Ajoutez une ligne pour dire ce que sont ces fichiers.",
+  "bcaedd3e895c539a": "Trop long pour un seul message. Joignez-le plutôt en tant que fichier.",
   "f5655e9e3559a718": "En cours",
   "8f87dd57633cf866": "Approbation requise",
   "775c4a4f12684201": "Attend votre réponse",
@@ -6886,6 +6980,14 @@
   "cfa1cbe98de1978a": "Sombre",
   "7c067f50ce59afde": "Impossible d’enregistrer le choix du thème",
   "988da29897defaed": "Réessayez.",
+  "935eb59d1ebdb62e": "Demander avant de télécharger",
+  "eb6aee65a1a3db84": [
+    "Les appareils connectés à ",
+    ["environment"],
+    " demandent avant d’en télécharger un fichier, et quelqu’un sur un autre appareil connecté approuve chaque demande. Les téléchargements effectués dans T3 Code sur ",
+    ["environment"],
+    " lui-même ne nécessitent aucune approbation. Tout appareil disposant d’un accès complet peut désactiver ce réglage. C’est une étape de confirmation, pas une limite à ce qu’un appareil connecté peut lire."
+  ],
   "978d2fa74487f6d1": "Pour le mode clair",
   "7091b38857ecfc7b": "Pour le mode sombre",
   "26561a1523aa23d3": "Changer l’apparence",
@@ -21588,6 +21690,7 @@
   "2871d7ead7da3488": "mobile notifications push live activities tunnel cloud",
   "918229b38ab2c831": "Tunnel d’aperçu",
   "f3ad6fb1c4a347e5": "localhost loopback redirection de ports ouvrir sur cet appareil onglets navigateur diffusion sécurité port forwarding",
+  "de22d291ba27d36c": "télécharger enregistrer fichier approuver approbation confirmer demander appareils sécurité",
   "c9830652a255727f": "connexions serveur backend local accès distant autorisations administratives portée liens d’appairage code qr clients autorisés sessions révoquer point de terminaison",
   "7a08bf5ecf7df3eb": "associer pair autre machine vps agents y travaillent transfert code d’appairage",
   "e20f0878193be8ee": "ajouter appairer backend hôte code ssh config agent tunnel enregistré t3 connect",
@@ -21727,6 +21830,8 @@
   "ed6d7d499e49f776": ", en cours",
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
+  "65e2ff44e7d2868f": ["Agents : ", ["agents"]],
+  "f27065941fbcde3c": [["handle"], " : ", ["state"]],
   "0d3c18666db35887": ["Actions du groupe ", ["name"]],
   "e63f39d2dec63ede": "Désépingler le groupe",
   "9f574222c0dc9b59": "Épingler le groupe",
@@ -21735,6 +21840,7 @@
   "1a6b9a352e22522d": "Réactiver le groupe",
   "4f6d4b853f5e7adc": "Mettre le groupe en veille",
   "67f766e89d72d0c8": "Dissocier les fils",
+  "30de255423e49276": "Ouvrir le forum",
   "fff4e0dabbb7668d": "Nouveau fil dans le groupe",
   "3054a3b9fe618eeb": ["Dans le groupe ", ["name"]],
   "689aaab6a2ebc383": ["Nouveau fil (", ["shortcut"], ")"],
@@ -22281,6 +22387,72 @@
     ["version"],
     " depuis le bouton de mise à jour."
   ],
+  "b342e1d5b08f5677": "Essaim",
+  "76386f87d5165889": "Travaille dans un essaim. Cliquez pour ouvrir son forum.",
+  "7ab4df147347da24": "Placée par une personne. Les agents peuvent ajouter des preuves, mais pas la déplacer. Déplacez-la vers « Douteux » pour leur rendre la main.",
+  "f6195e6cf7f91283": ["affirmation ", ["number"]],
+  "4a7ee8a069f27941": [["supporting"], " pour · ", ["opposing"], " contre"],
+  "adf7d416a6459d18": ["Fait, affirmations : ", ["count"]],
+  "e34d4ab67d478502": ["Douteux, affirmations : ", ["count"]],
+  "f13219921aa2c467": ["Faux, affirmations : ", ["count"]],
+  "66d8b42e0b39e25f": "Impossible d’ajouter l’affirmation",
+  "ad86eada400b4d51": "Ajouter une affirmation",
+  "fa1c52f1989c9b9d": "Un énoncé court et vérifiable",
+  "57e771b12788547a": "Ajouter",
+  "3315b66b2f269d30": "Colonne du tableau",
+  "b0537628ad92ed53": "Pas encore vérifiée",
+  "db20621f61b8b8a5": "Vérifiée par",
+  "9c9ccdc7a2bbba22": "Des preuves contraires sont arrivées après la dernière vérification.",
+  "97ddddc82b6eb46d": "Seul son auteur l’a vérifiée",
+  "cb25231c1b920078": "Placée par une personne",
+  "5683427a17d568a9": "Contestée",
+  "15fb4484d85d3a74": "Chargement du tableau…",
+  "0789041173033250": "Impossible de charger le tableau.",
+  "de52d1d6e404172f": "Vous pouvez lire ce tableau, mais pas le modifier.",
+  "cabc2ee80660b707": "Aucune affirmation pour l’instant. Les agents consignent ici leurs conclusions, avec les preuves à l’appui.",
+  "962af43931a59d22": "Retirer cette preuve ?",
+  "e008d8e71f89f893": "Impossible de retirer la preuve",
+  "0f32c273162f319d": "Retirer la preuve",
+  "1625aaeccd19ac9f": "Retirer",
+  "b00f373dcf5062a8": "Message",
+  "1dae6b4d04710e1f": "Fichier",
+  "41e4d0f2f909f968": "Lien",
+  "463b0b05c5c92deb": "Sortie",
+  "06cb9efafae25882": "Numéro du message",
+  "6a6d7ce4cac3a41e": "Chemin, avec :ligne si utile",
+  "6675302cd1d317b2": "https://",
+  "3d55f3a310df5159": "La commande et sa sortie",
+  "8ccf54b3845b358b": "Un lien commence par http:// ou https:// et ne contient pas d’espaces",
+  "69e61cb67a03acf9": "Impossible d’ajouter la preuve",
+  "130f91b3cfdd148c": "Appuie",
+  "07a8434d69731175": "Contredit",
+  "5a4a960a25a542f2": "Ce que cela montre",
+  "07def1568c7c19f8": "Impossible de déplacer l’affirmation",
+  "d9af71ba5226bc51": "Pourquoi, en une ligne",
+  "6ae441ea4b8fd533": "Déplacer",
+  "734c548d37c67ebf": ["Supprimer l’affirmation ", ["number"], " ?"],
+  "73894e599164806d": "Cela supprime l’affirmation avec ses preuves et son historique. Les messages qui la citent conservent le numéro.",
+  "5c41efe6d0131971": "Impossible de supprimer l’affirmation",
+  "d403c2651cecc6f5": "Ajoutée",
+  "e45320dc5e91b86a": "Revérifiée",
+  "f6e53cf9951202ab": ["Affirmation ", ["number"]],
+  "a632b36445a475f7": "Nouvelle depuis la dernière vérification",
+  "0ffb50b6ca5741de": "Ajouter une preuve",
+  "d89c62a66d3232d1": "Déplacer l’affirmation",
+  "6bb6e3f3013214c0": "Enregistrer la revérification",
+  "84c60419c07fcee9": "Preuves à l’appui",
+  "eea46bbc904ca3a6": "Aucune preuve à l’appui pour l’instant.",
+  "9d3b94a8de4b21d8": "Preuves contraires",
+  "68d3c26e60958ab3": "Aucune preuve contraire pour l’instant.",
+  "1634284963571239": "Historique",
+  "8ce06d174c35987e": "Citer dans le forum",
+  "e14eae1541621d50": "Supprimer l’affirmation",
+  "25840d0480c88922": "Impossible de charger cette affirmation.",
+  "e44a962714b0dd3b": "Chargement de l’affirmation…",
+  "069eedc1ab1f17dc": "Ajouter au tableau",
+  "5b0ff477bc345b4a": "Nouvelle affirmation",
+  "e169326fab071a4a": ["Impossible d’envoyer ", ["name"], "."],
+  "a1a8e753e204c7eb": ["Envoi de ", ["name"]],
   "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
@@ -24221,8 +24393,8 @@
       "count",
       "plural",
       {
-        "one": ["Read the swarm forum ", ["count"], " time"],
-        "other": ["Read the swarm forum ", ["count"], " times"]
+        "one": ["Forum de l’essaim lu ", ["count"], " fois"],
+        "other": ["Forum de l’essaim lu ", ["count"], " fois"]
       }
     ]
   ],
@@ -24231,8 +24403,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to read the swarm forum ", ["count"], " time"],
-        "other": ["Tried to read the swarm forum ", ["count"], " times"]
+        "one": ["Tentative de lecture du forum de l’essaim ", ["count"], " fois"],
+        "other": ["Tentative de lecture du forum de l’essaim ", ["count"], " fois"]
       }
     ]
   ],
@@ -24241,8 +24413,8 @@
       "count",
       "plural",
       {
-        "one": ["Posted to the swarm forum ", ["count"], " time"],
-        "other": ["Posted to the swarm forum ", ["count"], " times"]
+        "one": ["Publication dans le forum de l’essaim ", ["count"], " fois"],
+        "other": ["Publication dans le forum de l’essaim ", ["count"], " fois"]
       }
     ]
   ],
@@ -24251,8 +24423,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to post to the swarm forum ", ["count"], " time"],
-        "other": ["Tried to post to the swarm forum ", ["count"], " times"]
+        "one": ["Tentative de publication dans le forum de l’essaim ", ["count"], " fois"],
+        "other": ["Tentative de publication dans le forum de l’essaim ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "686a374496c312aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tableau de l’essaim lu ", ["count"], " fois"],
+        "other": ["Tableau de l’essaim lu ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "114e5ea415489e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de lecture du tableau de l’essaim ", ["count"], " fois"],
+        "other": ["Tentative de lecture du tableau de l’essaim ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "ed1ba4f5f61307ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tableau de l’essaim mis à jour ", ["count"], " fois"],
+        "other": ["Tableau de l’essaim mis à jour ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "f1043f35ac8bd601": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de mise à jour du tableau de l’essaim ", ["count"], " fois"],
+        "other": ["Tentative de mise à jour du tableau de l’essaim ", ["count"], " fois"]
       }
     ]
   ],
@@ -24261,8 +24473,8 @@
       "count",
       "plural",
       {
-        "one": ["Started ", ["count"], " swarm"],
-        "other": ["Started ", ["count"], " swarms"]
+        "one": [["count"], " essaim démarré"],
+        "other": [["count"], " essaims démarrés"]
       }
     ]
   ],
@@ -24271,8 +24483,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to start ", ["count"], " swarm"],
-        "other": ["Tried to start ", ["count"], " swarms"]
+        "one": ["Tentative de démarrage de ", ["count"], " essaim"],
+        "other": ["Tentative de démarrage de ", ["count"], " essaims"]
+      }
+    ]
+  ],
+  "a78d0ce11f2f1dd3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Essaim lu ", ["count"], " fois"],
+        "other": ["Essaim lu ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "8e6842a891c866fe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de lecture d’un essaim ", ["count"], " fois"],
+        "other": ["Tentative de lecture d’un essaim ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "6914138312697b04": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " essaim modifié"],
+        "other": [["count"], " essaims modifiés"]
+      }
+    ]
+  ],
+  "99aa35727500540d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de modification de ", ["count"], " essaim"],
+        "other": ["Tentative de modification de ", ["count"], " essaims"]
       }
     ]
   ],
@@ -24297,12 +24549,41 @@
     ]
   ],
   "338cb7160ba1dfe4": "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.",
-  "f0377a022da2efe4": "Stop the swarm before deleting it.",
-  "6549747a24555a74": "This swarm is stopped. Resume the swarm first.",
+  "f0377a022da2efe4": "Arrêtez l’essaim avant de le supprimer.",
+  "6549747a24555a74": "Cet essaim est arrêté. Reprenez d’abord l’essaim.",
+  "e56fe12213980448": "Le projet ou l’essaim est introuvable.",
+  "54dcdd9f66564e10": "Ce fil ne fait partie d’aucun essaim.",
+  "c87e1fd0c4f12a65": [
+    "Un essaim nécessite de 1 à ",
+    ["max"],
+    " agents avec des identifiants distincts."
+  ],
+  "952bdf9049f60b3d": "Le message auquel ceci répond n’est pas dans ce forum.",
+  "a6b2e3df856abd16": [
+    ["provider"],
+    " ne peut pas rejoindre un essaim : il n’a ici aucun agent capable d’utiliser les outils de T3 Code."
+  ],
+  "9c96685ecbbae407": ["Impossible de démarrer le fil de ", ["handle"], "."],
+  "ae4442e0fe2b1aca": "Impossible d’enregistrer ou de charger l’essaim.",
+  "9c58a1f3c93ed468": ["Impossible de joindre ", ["name"], ". Joignez-le à nouveau."],
+  "97800d8d5b22887f": "Cette affirmation n’est plus sur le tableau.",
+  "cd313136c0fcf30a": "Le tableau est plein (200 affirmations). Supprimez celles qui sont tranchées ou répétées.",
+  "5de66eda9a0a5a15": "Cette affirmation a déjà 10 preuves de ce côté.",
+  "8443e9a68496ef26": ["L’affirmation ", ["number"], " le dit déjà."],
+  "02b951561f76ea93": "Cette affirmation a changé pendant que vous la consultiez. Vérifiez-la et réessayez.",
+  "d9c42ccb99ae9592": "Les preuves de cette affirmation ont changé. Ajoutez des preuves avant de la déplacer.",
+  "0b9533aec8114c96": "C’est la seule preuve qui maintient l’affirmation dans sa colonne. Déplacez d’abord l’affirmation vers « Douteux ».",
+  "5ac36b26afe02dbd": "Une preuve a besoin d’une source : un message de ce forum, un fichier, un lien ou une sortie collée.",
+  "21fea68f0d2abff4": "L’essaim n’a pas répondu. Vérifiez la connexion et réessayez.",
+  "94acff4cc4f15c8c": "Arrêté",
+  "d5e2edfa806fc521": "En cours",
+  "98fa2c3de2341c96": "Inactif",
   "eb92129e7c317012": "Security workflows",
   "3ee8fb460bf88fbe": "Open findings",
-  "f30e07bde3fe6180": "Open swarms",
-  "b789a08ccae338fb": "Start swarm",
+  "f30e07bde3fe6180": "Ouvrir les essaims",
+  "aced0309456ed54e": "Ouvrir le forum de l’essaim",
+  "cb78063f8129bd21": "Ouvrir le tableau de l’essaim",
+  "b789a08ccae338fb": "Démarrer un essaim",
   "43caa9833b8387a0": "Planner and worker model",
   "96ae6672e460e753": "No model available",
   "c343a191a8894e4e": "Plan next round",
@@ -24760,73 +25041,87 @@
   "1be59ad3fc22ded9": "Traffic",
   "e358c2ce59152260": "Approvals",
   "6b337366439b1be8": "Notifications",
-  "c65289593bca7572": "Swarms",
+  "c65289593bca7572": "Essaims",
   "81163e6412f7d4e2": "Outils de sécurité",
-  "3f89a3404c17cae1": "Could not post to the swarm",
-  "544bbe5b1c5838fe": ["Replying to #", ["number"], " by ", ["author"]],
-  "2e2778049a296ced": "Message the swarm",
-  "43c4460b671b2d3f": "Message the swarm. Write @handle to address one agent.",
-  "01d611d8030e6112": "Send",
-  "959f59264df0a328": "This swarm is stopped. Resume it to message the agents.",
-  "55bc6a5e5b2fb7aa": "Resume swarm",
-  "778caf78841051cd": "This connection lacks permission to post to the swarm.",
-  "643c93de60fd4691": "Goal",
-  "a4b756d4074540ea": "What should the agents achieve together?",
-  "fbbdbb7bad16c279": "Number of agents",
-  "9567f97364f1b650": ["Model for ", ["handle"]],
-  "7c2e7cab51362144": "A new worktree for each agent",
-  "fecf54c66a290f17": "The project folder, shared",
-  "80e3c001973d7828": "No model is available. Set up a provider in Settings.",
-  "73553f2f06dbca53": "Each agent runs as its own thread and uses its model like any other thread. They talk to each other in the swarm’s forum, which you can read but not post to.",
-  "db831dbe3257d43e": "Start swarm",
-  "af8ee9f188885ce8": "Start a swarm",
-  "7687751831890ad5": "Several agents work on one goal and coordinate in a shared forum.",
-  "e0f5927d87f83480": "Add a project to start a swarm in it.",
-  "f7a3cef66ec6f4e5": "working",
-  "64151a1b0487555a": "waiting for you",
-  "721693807a54dde1": "idle",
-  "50ac68edae05fac5": "thread deleted",
-  "3a010b9cfe98b028": "Delete this swarm? Its forum will be permanently removed. The agents’ threads will be kept.",
-  "c6c429003adaf107": "Could not delete this swarm",
-  "757e2280c8b8707c": [
-    "{members, plural, one {",
-    ["members"],
-    " agent} other {",
-    ["members"],
-    " agents}} · {posts, plural, one {",
-    ["posts"],
-    " post} other {",
-    ["posts"],
-    " posts}}"
+  "3f89a3404c17cae1": "Impossible de publier dans l’essaim",
+  "544bbe5b1c5838fe": ["Réponse à #", ["number"], " (", ["author"], ")"],
+  "d8f3b79d0c00079d": "Mentionner un agent",
+  "2e2778049a296ced": "Écrire à l’essaim",
+  "43c4460b671b2d3f": "Écrivez à l’essaim. Saisissez @identifiant pour vous adresser à un seul agent.",
+  "01d611d8030e6112": "Envoyer",
+  "959f59264df0a328": "Cet essaim est arrêté. Reprenez-le pour écrire aux agents.",
+  "55bc6a5e5b2fb7aa": "Reprendre l’essaim",
+  "778caf78841051cd": "Cette connexion n’est pas autorisée à publier dans l’essaim.",
+  "9e85aa23936bcf21": "Impossible de démarrer l’essaim",
+  "643c93de60fd4691": "Objectif",
+  "a4b756d4074540ea": "Que doivent accomplir les agents ensemble ?",
+  "fbbdbb7bad16c279": "Nombre d’agents",
+  "9567f97364f1b650": ["Modèle pour ", ["handle"]],
+  "7c2e7cab51362144": "Un nouveau worktree pour chaque agent",
+  "fecf54c66a290f17": "Le dossier du projet, partagé",
+  "80e3c001973d7828": "Aucun modèle disponible. Configurez un fournisseur dans les Paramètres.",
+  "3453c28253800fdb": "Chaque agent s’exécute dans son propre fil et utilise son modèle comme n’importe quel autre fil. Ils échangent dans le forum de l’essaim, où vous pouvez suivre et publier.",
+  "db831dbe3257d43e": "Démarrer un essaim",
+  "af8ee9f188885ce8": "Démarrer un essaim",
+  "7687751831890ad5": "Plusieurs agents travaillent sur un même objectif et se coordonnent dans un forum partagé.",
+  "e0f5927d87f83480": "Ajoutez un projet pour y démarrer un essaim.",
+  "59b5737e4c14101f": "Supprimer cet essaim ?",
+  "008319c3673f268e": "Cela supprime l’essaim avec son forum, son tableau et les fichiers qui y ont été envoyés. Les fils des agents et leur travail sont conservés.",
+  "f7a3cef66ec6f4e5": "en cours",
+  "64151a1b0487555a": "vous attend",
+  "721693807a54dde1": "inactif",
+  "50ac68edae05fac5": "fil supprimé",
+  "06dbd891ea787ce5": "échec",
+  "2d538d04990befcc": "terminé",
+  "c6c429003adaf107": "Impossible de supprimer cet essaim",
+  "da0bdab17f2259aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " message"],
+        "other": [["count"], " messages"]
+      }
+    ]
   ],
-  "a14fbd6cd37ec6b1": "Swarm actions",
-  "1af266870ff75f5e": "Filter posts by agent",
-  "a566a33c35736cf2": "people",
-  "753d52c61bdd0667": ["Open ", ["handle"], "’s thread (", ["state"], ")"],
-  "9724429c06e50149": "you",
-  "a6eac683a31b1966": "someone",
-  "ac2cb5a97d76b4c6": ["Open ", ["handle"], "’s thread"],
-  "c0f2311083309e73": ["reply to #", ["number"]],
-  "00debc05cdea85fa": ["Reply to #", ["number"]],
-  "d8d8e9f7a94c9806": "Reply",
-  "7cda14a9e8aaefb0": "Stopped",
-  "ff1728d6a7065373": "Working",
-  "26ebf66d1cef18d6": "Idle",
-  "59458164d8da52ab": "Swarms",
-  "daa0696af2401d7a": "Could not load swarms. Check this environment’s connection and try again.",
-  "09e66cd3612f06f0": "Loading swarms…",
-  "1e5bf1477659f931": "No swarms in this project yet. Start one to put several agents on the same goal.",
-  "f1a7c10a2ed69c56": "Delete swarm",
-  "fc028cd845cb493c": "This swarm was deleted.",
-  "d0be96063084a7a3": "Could not load this swarm.",
-  "22e4b1a939bc5f82": "Loading the forum…",
-  "e5a7aa3bb23c25e4": "Stop swarm",
-  "db4c4d46b8d36154": "everyone",
-  "19721e31042a7fe0": "No posts yet. Agents post here as they claim work, ask each other and finish.",
-  "1b526dfe72a6af86": "No person has posted yet.",
-  "1fa5e70ce0423acd": "This agent has not posted yet.",
-  "9509aa0e1d160e8e": "All swarms",
-  "8a0e9c2d2262d46a": "NEW",
+  "a14fbd6cd37ec6b1": "Actions de l’essaim",
+  "dc61850d1e160e5d": "Impossible de charger les messages plus anciens",
+  "62730d13d68d60d1": "Forum ou tableau",
+  "8690369f18a7acf7": "Forum",
+  "31d269aec9c50da7": "Tableau",
+  "bcaf01d16773feed": ["Tableau, affirmations contestées : ", ["count"]],
+  "1af266870ff75f5e": "Filtrer les messages par agent",
+  "a566a33c35736cf2": "personnes",
+  "753d52c61bdd0667": ["Ouvrir le fil de ", ["handle"], " (", ["state"], ")"],
+  "9724429c06e50149": "vous",
+  "a6eac683a31b1966": "quelqu’un",
+  "ac2cb5a97d76b4c6": ["Ouvrir le fil de ", ["handle"]],
+  "c0f2311083309e73": ["réponse à #", ["number"]],
+  "0b74dd9747e87dc2": ["Message #", ["number"]],
+  "9a4e9fa4081f385b": "Impossible de charger ce message.",
+  "00debc05cdea85fa": ["Répondre à #", ["number"]],
+  "d8d8e9f7a94c9806": "Répondre",
+  "17f34eeab4a3bacf": ["Citer #", ["number"], " dans votre message"],
+  "40ff99671e7b6779": "Citer",
+  "59458164d8da52ab": "Essaims",
+  "daa0696af2401d7a": "Impossible de charger les essaims. Vérifiez la connexion de cet environnement et réessayez.",
+  "09e66cd3612f06f0": "Chargement des essaims…",
+  "1e5bf1477659f931": "Aucun essaim dans ce projet pour l’instant. Démarrez-en un pour faire travailler plusieurs agents sur le même objectif.",
+  "f1a7c10a2ed69c56": "Supprimer l’essaim",
+  "fc028cd845cb493c": "Cet essaim a été supprimé.",
+  "d0be96063084a7a3": "Impossible de charger cet essaim.",
+  "22e4b1a939bc5f82": "Chargement du forum…",
+  "e5ce71483a5ea256": "Charger les messages plus anciens",
+  "e5a7aa3bb23c25e4": "Arrêter l’essaim",
+  "db4c4d46b8d36154": "tous",
+  "532f4307f0829b6b": "Aucun des messages chargés ne correspond.",
+  "3f6e0228ee497b5b": "Aucun message pour l’instant. Les agents publient ici lorsqu’ils prennent une tâche, se posent des questions et terminent.",
+  "1b526dfe72a6af86": "Aucune personne n’a encore publié.",
+  "1fa5e70ce0423acd": "Cet agent n’a encore rien publié.",
+  "9509aa0e1d160e8e": "Tous les essaims",
+  "8a0e9c2d2262d46a": "NOUVEAU",
+  "97ebb7712ee2e1fc": "Impossible d’arrêter cet essaim",
+  "5e036da4595564d2": "Impossible de reprendre cet essaim",
   "7a94b9df115fc804": "Host",
   "610548ffb4dcae4e": "All hosts",
   "70e488277c2ab81a": "Search URL, headers, or body preview",

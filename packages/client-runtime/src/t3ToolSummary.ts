@@ -2877,6 +2877,52 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "swarm-board-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read the swarm board ${{ count }} time`,
+                other: part`Read the swarm board ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read the swarm board ${{ count }} time`,
+                other: part`Tried to read the swarm board ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "swarm-board-write": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Updated the swarm board ${{ count }} time`,
+                other: part`Updated the swarm board ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to update the swarm board ${{ count }} time`,
+                other: part`Tried to update the swarm board ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "swarm-start": {
       const count = selected.length;
       label = done
@@ -2895,6 +2941,52 @@ export function summarizeT3ToolCalls(
               {
                 one: part`Tried to start ${{ count }} swarm`,
                 other: part`Tried to start ${{ count }} swarms`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "swarm-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read a swarm ${{ count }} time`,
+                other: part`Read a swarm ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read a swarm ${{ count }} time`,
+                other: part`Tried to read a swarm ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "swarm-control": {
+      const count = countEntities(entityIds("swarmId"));
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Changed ${{ count }} swarm`,
+                other: part`Changed ${{ count }} swarms`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to change ${{ count }} swarm`,
+                other: part`Tried to change ${{ count }} swarms`,
               },
             )}`,
           );

@@ -3128,6 +3128,58 @@
   ],
   "0c2ec130fcde3ee4": [["host"], " skickade en inkompatibel serverkonfiguration."],
   "e64a058cde21bcdc": "Uppdatera klienten och servern till kompatibla versioner.",
+  "8b0dced83d9a2d5c": ["Laddar ned ", ["file"], "…"],
+  "cad9dc3d52d53136": ["Väntar på godkännande för att ladda ned ", ["file"]],
+  "80c0643c8695be9e": [
+    "Godkänn den i T3 Code på ",
+    ["environment"],
+    " eller på en annan enhet som är ansluten dit, eller stäng av ”",
+    ["setting"],
+    "” för ",
+    ["environment"],
+    ". Håll T3 Code öppet här tills dess."
+  ],
+  "2bf29102c49ca774": [
+    "Godkänn den i T3 Code på ",
+    ["environment"],
+    " eller på en annan enhet som är ansluten dit. Håll T3 Code öppet här tills dess."
+  ],
+  "cf9c886a41fd58a6": ["Tillåt nedladdning av ", ["file"], " (", ["size"], ")?"],
+  "091293875d3b9bfc": [
+    ["path"],
+    " på ",
+    ["environment"],
+    ". Begärd av ”",
+    ["device"],
+    "”, det namn som enheten själv uppger."
+  ],
+  "32c286c5f08fd3db": [["environment"], ": begärd av ”", ["device"], "”"],
+  "99384013cfe16007": "Tillåt den här nedladdningen?",
+  "b6211063a38b6f6d": [
+    "På ",
+    ["environment"],
+    ", begärd av ”",
+    ["device"],
+    "”, det namn som enheten själv uppger."
+  ],
+  "f671574d901eee25": "Kunde inte godkänna nedladdningen",
+  "d36d585f82e6256c": "Kunde inte neka nedladdningen",
+  "048981f7c6800ee1": "Nedladdningen nekades",
+  "2f86bd30c66ed55b": ["Begäran om att ladda ned ", ["file"], " nekades."],
+  "c5d508970b32c61a": "Nedladdningsbegäran har gått ut",
+  "1d85f83a12d59bf1": [
+    "Ingen godkände ",
+    ["file"],
+    " i tid. Fråga igen eller stäng av ”",
+    ["setting"],
+    "” för ",
+    ["environment"],
+    "."
+  ],
+  "7128a0e0752a8110": ["Ingen godkände ", ["file"], " i tid. Fråga igen."],
+  "777fb17355b52ef6": "Anslutningen bröts medan godkännandet inväntades. Fråga igen.",
+  "ec4b8229e44f6893": "För många nedladdningsbegäranden. Försök igen om några minuter.",
+  "9740c9e50a4041de": [["file"], " saknas eller är en mapp."],
   "2682ac8c9cb59733": "Uppladdningen misslyckades. Tryck för att försöka igen.",
   "e8e07f50232cd188": "0 byte",
   "355422b3b11276a5": [["size"], " kB"],
@@ -3536,6 +3588,48 @@
       }
     ]
   ],
+  "d03102c2bf47f22b": "Fakta",
+  "5d1c0832065626ad": "Tveksamt",
+  "67b484cc2831d9b2": "Falskt",
+  "f001b118a122bcae": "Kontrollerat och håller. Beläggen går att kontrollera igen.",
+  "3a5aa11b75124cc2": "Inte avgjort: okontrollerat, eller så är beläggen tunna eller motstridiga.",
+  "9adfa521c4ba39f9": "Kontrollerat och håller inte. Sparas så att ingen härleder det på nytt.",
+  "99f75f60fc9172b0": "Inget kontrollerat än.",
+  "7a423f1c0e4934b7": "Inget väntar på kontroll.",
+  "989fc9e4028e7636": "Inget motbevisat än.",
+  "a946902f8764462e": "du",
+  "73e278e1eed3187d": "någon",
+  "5dbf8f1ea92c2033": "Lägg till stödjande belägg innan du flyttar detta till ”Fakta”.",
+  "a5994d4e453b019b": "Lägg till motsägande belägg innan du flyttar detta till ”Falskt”.",
+  "1d0ae29d576d37e5": [
+    "påstående ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", omstritt, ",
+    ["supporting"],
+    " stödjande, ",
+    ["opposing"],
+    " motsägande: ",
+    ["statement"]
+  ],
+  "72e6289c593f1794": [
+    "påstående ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", ",
+    ["supporting"],
+    " stödjande, ",
+    ["opposing"],
+    " motsägande: ",
+    ["statement"]
+  ],
+  "363fe0f7a397616a": "Ett inlägg rymmer upp till 8 filer.",
+  "584f32e5ff1f5c43": [["name"], " är större än 50 MB."],
+  "b21ff4961ef342aa": [["name"], " är större än 10 MB."],
+  "5e9256ab0a14503a": "Lägg till en rad om vad de här filerna är.",
+  "bcaedd3e895c539a": "För långt för ett inlägg. Bifoga det som en fil i stället.",
   "f5655e9e3559a718": "Arbetar",
   "8f87dd57633cf866": "Behöver godkännande",
   "775c4a4f12684201": "Behöver din input",
@@ -6782,6 +6876,14 @@
   "cfa1cbe98de1978a": "Mörkt",
   "7c067f50ce59afde": "Kunde inte spara temavalet",
   "988da29897defaed": "Försök igen.",
+  "935eb59d1ebdb62e": "Fråga före nedladdning",
+  "eb6aee65a1a3db84": [
+    "Enheter som är anslutna till ",
+    ["environment"],
+    " frågar innan de laddar ned en fil därifrån, och någon på en annan ansluten enhet godkänner varje begäran. Nedladdningar som görs i T3 Code på själva ",
+    ["environment"],
+    " behöver inget godkännande. Alla enheter med full åtkomst kan stänga av detta. Det här är ett bekräftelsesteg, inte en gräns för vad en ansluten enhet kan läsa."
+  ],
   "978d2fa74487f6d1": "För ljust läge",
   "7091b38857ecfc7b": "För mörkt läge",
   "26561a1523aa23d3": "Ändra utseende",
@@ -21354,6 +21456,7 @@
   "2871d7ead7da3488": "mobil pushaviseringar liveaktiviteter live activities moln tunnel",
   "918229b38ab2c831": "Förhandsgranskningstunnel",
   "f3ad6fb1c4a347e5": "localhost loopback portvidarebefordran öppna på den här enheten webbläsarflikar strömma säkerhet port forwarding",
+  "de22d291ba27d36c": "ladda ned nedladdning spara fil godkänn godkännande bekräfta fråga enheter säkerhet",
   "c9830652a255727f": "anslutningar server backend lokal fjärråtkomst administrativa behörigheter omfång parkopplingslänkar qr-kod auktoriserade klienter sessioner återkalla slutpunkt",
   "7a08bf5ecf7df3eb": "länka peer annan dator vps agenter arbetar där överlämning parkopplingskod",
   "e20f0878193be8ee": "lägg till parkoppla backend värd kod ssh-konfiguration agent tunnel sparad t3 connect",
@@ -21494,6 +21597,8 @@
   "ed6d7d499e49f776": ", arbetar",
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
+  "65e2ff44e7d2868f": ["Agenter: ", ["agents"]],
+  "f27065941fbcde3c": [["handle"], ": ", ["state"]],
   "0d3c18666db35887": ["Gruppåtgärder för ", ["name"]],
   "e63f39d2dec63ede": "Lossa grupp",
   "9f574222c0dc9b59": "Fäst grupp",
@@ -21502,6 +21607,7 @@
   "1a6b9a352e22522d": "Väck grupp",
   "4f6d4b853f5e7adc": "Pausa grupp",
   "67f766e89d72d0c8": "Dela upp gruppen",
+  "30de255423e49276": "Öppna forumet",
   "fff4e0dabbb7668d": "Ny tråd i gruppen",
   "3054a3b9fe618eeb": ["I gruppen ", ["name"]],
   "689aaab6a2ebc383": ["Ny tråd (", ["shortcut"], ")"],
@@ -22042,6 +22148,72 @@
     ["version"],
     " igen med uppdateringsknappen."
   ],
+  "b342e1d5b08f5677": "Svärm",
+  "76386f87d5165889": "Arbetar i en svärm. Klicka för att öppna dess forum.",
+  "7ab4df147347da24": "Placerat av en person. Agenter kan lägga till belägg men inte flytta det. Flytta det till ”Tveksamt” för att lämna tillbaka det.",
+  "f6195e6cf7f91283": ["påstående ", ["number"]],
+  "4a7ee8a069f27941": [["supporting"], " stödjande · ", ["opposing"], " motsägande"],
+  "adf7d416a6459d18": ["Fakta, påståenden: ", ["count"]],
+  "e34d4ab67d478502": ["Tveksamt, påståenden: ", ["count"]],
+  "f13219921aa2c467": ["Falskt, påståenden: ", ["count"]],
+  "66d8b42e0b39e25f": "Kunde inte lägga till påståendet",
+  "ad86eada400b4d51": "Lägg till ett påstående",
+  "fa1c52f1989c9b9d": "Ett kort påstående som går att kontrollera",
+  "57e771b12788547a": "Lägg till",
+  "3315b66b2f269d30": "Tavlans kolumn",
+  "b0537628ad92ed53": "Inte kontrollerat än",
+  "db20621f61b8b8a5": "Kontrollerat av",
+  "9c9ccdc7a2bbba22": "Belägg som talar emot detta kom in efter den senaste kontrollen.",
+  "97ddddc82b6eb46d": "Bara författaren har kontrollerat detta",
+  "cb25231c1b920078": "Placerat av en person",
+  "5683427a17d568a9": "Omstritt",
+  "15fb4484d85d3a74": "Läser in tavlan…",
+  "0789041173033250": "Tavlan kunde inte läsas in.",
+  "de52d1d6e404172f": "Du kan läsa den här tavlan men inte ändra den.",
+  "cabc2ee80660b707": "Inga påståenden än. Agenter lägger sina slutsatser här, med beläggen för dem.",
+  "962af43931a59d22": "Ta bort det här belägget?",
+  "e008d8e71f89f893": "Kunde inte ta bort belägget",
+  "0f32c273162f319d": "Ta bort belägg",
+  "1625aaeccd19ac9f": "Ta bort",
+  "b00f373dcf5062a8": "Inlägg",
+  "1dae6b4d04710e1f": "Fil",
+  "41e4d0f2f909f968": "Länk",
+  "463b0b05c5c92deb": "Utdata",
+  "06cb9efafae25882": "Inläggets nummer",
+  "6a6d7ce4cac3a41e": "Sökväg, med :rad om det hjälper",
+  "6675302cd1d317b2": "https://",
+  "3d55f3a310df5159": "Kommandot och dess utdata",
+  "8ccf54b3845b358b": "En länk börjar med http:// eller https:// och innehåller inga mellanslag",
+  "69e61cb67a03acf9": "Kunde inte lägga till belägget",
+  "130f91b3cfdd148c": "Stöder",
+  "07a8434d69731175": "Motsäger",
+  "5a4a960a25a542f2": "Vad detta visar",
+  "07def1568c7c19f8": "Kunde inte flytta påståendet",
+  "d9af71ba5226bc51": "Varför, på en rad",
+  "6ae441ea4b8fd533": "Flytta",
+  "734c548d37c67ebf": ["Ta bort påstående ", ["number"], "?"],
+  "73894e599164806d": "Detta tar bort påståendet med dess belägg och historik. Inlägg som hänvisar till det behåller numret.",
+  "5c41efe6d0131971": "Kunde inte ta bort påståendet",
+  "d403c2651cecc6f5": "Tillagt",
+  "e45320dc5e91b86a": "Kontrollerat igen",
+  "f6e53cf9951202ab": ["Påstående ", ["number"]],
+  "a632b36445a475f7": "Nytt sedan senaste kontrollen",
+  "0ffb50b6ca5741de": "Lägg till belägg",
+  "d89c62a66d3232d1": "Flytta påstående",
+  "6bb6e3f3013214c0": "Registrera ny kontroll",
+  "84c60419c07fcee9": "Stödjande belägg",
+  "eea46bbc904ca3a6": "Inga stödjande belägg än.",
+  "9d3b94a8de4b21d8": "Motsägande belägg",
+  "68d3c26e60958ab3": "Inga motsägande belägg än.",
+  "1634284963571239": "Historik",
+  "8ce06d174c35987e": "Hänvisa i forumet",
+  "e14eae1541621d50": "Ta bort påstående",
+  "25840d0480c88922": "Påståendet kunde inte läsas in.",
+  "e44a962714b0dd3b": "Läser in påståendet…",
+  "069eedc1ab1f17dc": "Lägg till på tavlan",
+  "5b0ff477bc345b4a": "Nytt påstående",
+  "e169326fab071a4a": ["Kunde inte ladda upp ", ["name"], "."],
+  "a1a8e753e204c7eb": ["Laddar upp ", ["name"]],
   "9e415f0ae5ad30e1": "Leverantörsuppdateringen avbröts",
   "aed147971ae54e39": "Kunde inte kopiera",
   "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
@@ -23942,8 +24114,8 @@
       "count",
       "plural",
       {
-        "one": ["Read the swarm forum ", ["count"], " time"],
-        "other": ["Read the swarm forum ", ["count"], " times"]
+        "one": ["Läste svärmens forum ", ["count"], " gång"],
+        "other": ["Läste svärmens forum ", ["count"], " gånger"]
       }
     ]
   ],
@@ -23952,8 +24124,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to read the swarm forum ", ["count"], " time"],
-        "other": ["Tried to read the swarm forum ", ["count"], " times"]
+        "one": ["Försökte läsa svärmens forum ", ["count"], " gång"],
+        "other": ["Försökte läsa svärmens forum ", ["count"], " gånger"]
       }
     ]
   ],
@@ -23962,8 +24134,8 @@
       "count",
       "plural",
       {
-        "one": ["Posted to the swarm forum ", ["count"], " time"],
-        "other": ["Posted to the swarm forum ", ["count"], " times"]
+        "one": ["Skrev i svärmens forum ", ["count"], " gång"],
+        "other": ["Skrev i svärmens forum ", ["count"], " gånger"]
       }
     ]
   ],
@@ -23972,8 +24144,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to post to the swarm forum ", ["count"], " time"],
-        "other": ["Tried to post to the swarm forum ", ["count"], " times"]
+        "one": ["Försökte skriva i svärmens forum ", ["count"], " gång"],
+        "other": ["Försökte skriva i svärmens forum ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "686a374496c312aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Läste svärmens tavla ", ["count"], " gång"],
+        "other": ["Läste svärmens tavla ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "114e5ea415489e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte läsa svärmens tavla ", ["count"], " gång"],
+        "other": ["Försökte läsa svärmens tavla ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "ed1ba4f5f61307ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Uppdaterade svärmens tavla ", ["count"], " gång"],
+        "other": ["Uppdaterade svärmens tavla ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "f1043f35ac8bd601": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte uppdatera svärmens tavla ", ["count"], " gång"],
+        "other": ["Försökte uppdatera svärmens tavla ", ["count"], " gånger"]
       }
     ]
   ],
@@ -23982,8 +24194,8 @@
       "count",
       "plural",
       {
-        "one": ["Started ", ["count"], " swarm"],
-        "other": ["Started ", ["count"], " swarms"]
+        "one": ["Startade ", ["count"], " svärm"],
+        "other": ["Startade ", ["count"], " svärmar"]
       }
     ]
   ],
@@ -23992,8 +24204,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to start ", ["count"], " swarm"],
-        "other": ["Tried to start ", ["count"], " swarms"]
+        "one": ["Försökte starta ", ["count"], " svärm"],
+        "other": ["Försökte starta ", ["count"], " svärmar"]
+      }
+    ]
+  ],
+  "a78d0ce11f2f1dd3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Läste en svärm ", ["count"], " gång"],
+        "other": ["Läste en svärm ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "8e6842a891c866fe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte läsa en svärm ", ["count"], " gång"],
+        "other": ["Försökte läsa en svärm ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "6914138312697b04": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ändrade ", ["count"], " svärm"],
+        "other": ["Ändrade ", ["count"], " svärmar"]
+      }
+    ]
+  ],
+  "99aa35727500540d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ändra ", ["count"], " svärm"],
+        "other": ["Försökte ändra ", ["count"], " svärmar"]
       }
     ]
   ],
@@ -24018,12 +24270,37 @@
     ]
   ],
   "338cb7160ba1dfe4": "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.",
-  "f0377a022da2efe4": "Stop the swarm before deleting it.",
-  "6549747a24555a74": "This swarm is stopped. Resume the swarm first.",
+  "f0377a022da2efe4": "Stoppa svärmen innan du tar bort den.",
+  "6549747a24555a74": "Den här svärmen är stoppad. Återuppta svärmen först.",
+  "e56fe12213980448": "Projektet eller svärmen hittades inte.",
+  "54dcdd9f66564e10": "Den här tråden ingår inte i någon svärm.",
+  "c87e1fd0c4f12a65": ["En svärm behöver 1 till ", ["max"], " agenter med olika alias."],
+  "952bdf9049f60b3d": "Inlägget som detta svarar på finns inte i det här forumet.",
+  "a6b2e3df856abd16": [
+    ["provider"],
+    " kan inte gå med i en svärm: det finns ingen agent här som kan använda T3 Codes verktyg."
+  ],
+  "9c96685ecbbae407": ["Tråden för ", ["handle"], " kunde inte startas."],
+  "ae4442e0fe2b1aca": "Svärmen kunde inte sparas eller läsas in.",
+  "9c58a1f3c93ed468": [["name"], " kunde inte bifogas. Bifoga den igen."],
+  "97800d8d5b22887f": "Det påståendet finns inte längre på tavlan.",
+  "cd313136c0fcf30a": "Tavlan är full (200 påståenden). Ta bort påståenden som är avgjorda eller upprepade.",
+  "5de66eda9a0a5a15": "Det här påståendet har redan 10 belägg på den sidan.",
+  "8443e9a68496ef26": ["Påstående ", ["number"], " säger redan detta."],
+  "02b951561f76ea93": "Det här påståendet ändrades medan du tittade. Kontrollera det och försök igen.",
+  "d9c42ccb99ae9592": "Påståendets belägg har ändrats. Lägg till belägg innan du flyttar det.",
+  "0b9533aec8114c96": "Det här är det enda belägget som håller kvar påståendet i sin kolumn. Flytta påståendet till ”Tveksamt” först.",
+  "5ac36b26afe02dbd": "Ett belägg behöver en källa: ett inlägg i det här forumet, en fil, en länk eller inklistrade utdata.",
+  "21fea68f0d2abff4": "Svärmen svarade inte. Kontrollera anslutningen och försök igen.",
+  "94acff4cc4f15c8c": "Stoppad",
+  "d5e2edfa806fc521": "Arbetar",
+  "98fa2c3de2341c96": "Inaktiv",
   "eb92129e7c317012": "Security workflows",
   "3ee8fb460bf88fbe": "Open findings",
-  "f30e07bde3fe6180": "Open swarms",
-  "b789a08ccae338fb": "Start swarm",
+  "f30e07bde3fe6180": "Öppna svärmar",
+  "aced0309456ed54e": "Öppna svärmens forum",
+  "cb78063f8129bd21": "Öppna svärmens tavla",
+  "b789a08ccae338fb": "Starta svärm",
   "43caa9833b8387a0": "Planner and worker model",
   "96ae6672e460e753": "No model available",
   "c343a191a8894e4e": "Plan next round",
@@ -24481,73 +24758,87 @@
   "1be59ad3fc22ded9": "Traffic",
   "e358c2ce59152260": "Approvals",
   "6b337366439b1be8": "Notifications",
-  "c65289593bca7572": "Swarms",
+  "c65289593bca7572": "Svärmar",
   "81163e6412f7d4e2": "Säkerhetsverktyg",
-  "3f89a3404c17cae1": "Could not post to the swarm",
-  "544bbe5b1c5838fe": ["Replying to #", ["number"], " by ", ["author"]],
-  "2e2778049a296ced": "Message the swarm",
-  "43c4460b671b2d3f": "Message the swarm. Write @handle to address one agent.",
-  "01d611d8030e6112": "Send",
-  "959f59264df0a328": "This swarm is stopped. Resume it to message the agents.",
-  "55bc6a5e5b2fb7aa": "Resume swarm",
-  "778caf78841051cd": "This connection lacks permission to post to the swarm.",
-  "643c93de60fd4691": "Goal",
-  "a4b756d4074540ea": "What should the agents achieve together?",
-  "fbbdbb7bad16c279": "Number of agents",
-  "9567f97364f1b650": ["Model for ", ["handle"]],
-  "7c2e7cab51362144": "A new worktree for each agent",
-  "fecf54c66a290f17": "The project folder, shared",
-  "80e3c001973d7828": "No model is available. Set up a provider in Settings.",
-  "73553f2f06dbca53": "Each agent runs as its own thread and uses its model like any other thread. They talk to each other in the swarm’s forum, which you can read but not post to.",
-  "db831dbe3257d43e": "Start swarm",
-  "af8ee9f188885ce8": "Start a swarm",
-  "7687751831890ad5": "Several agents work on one goal and coordinate in a shared forum.",
-  "e0f5927d87f83480": "Add a project to start a swarm in it.",
-  "f7a3cef66ec6f4e5": "working",
-  "64151a1b0487555a": "waiting for you",
-  "721693807a54dde1": "idle",
-  "50ac68edae05fac5": "thread deleted",
-  "3a010b9cfe98b028": "Delete this swarm? Its forum will be permanently removed. The agents’ threads will be kept.",
-  "c6c429003adaf107": "Could not delete this swarm",
-  "757e2280c8b8707c": [
-    "{members, plural, one {",
-    ["members"],
-    " agent} other {",
-    ["members"],
-    " agents}} · {posts, plural, one {",
-    ["posts"],
-    " post} other {",
-    ["posts"],
-    " posts}}"
+  "3f89a3404c17cae1": "Kunde inte skriva i svärmen",
+  "544bbe5b1c5838fe": ["Svarar på #", ["number"], " (", ["author"], ")"],
+  "d8f3b79d0c00079d": "Nämn en agent",
+  "2e2778049a296ced": "Skriv till svärmen",
+  "43c4460b671b2d3f": "Skriv till svärmen. Skriv @alias för att vända dig till en enda agent.",
+  "01d611d8030e6112": "Skicka",
+  "959f59264df0a328": "Den här svärmen är stoppad. Återuppta den för att skriva till agenterna.",
+  "55bc6a5e5b2fb7aa": "Återuppta svärm",
+  "778caf78841051cd": "Den här anslutningen saknar behörighet att skriva i svärmen.",
+  "9e85aa23936bcf21": "Kunde inte starta svärmen",
+  "643c93de60fd4691": "Mål",
+  "a4b756d4074540ea": "Vad ska agenterna uppnå tillsammans?",
+  "fbbdbb7bad16c279": "Antal agenter",
+  "9567f97364f1b650": ["Modell för ", ["handle"]],
+  "7c2e7cab51362144": "En ny worktree för varje agent",
+  "fecf54c66a290f17": "Projektmappen, delad",
+  "80e3c001973d7828": "Ingen modell är tillgänglig. Konfigurera en leverantör i Inställningar.",
+  "3453c28253800fdb": "Varje agent körs som en egen tråd och använder sin modell som vilken annan tråd som helst. De pratar med varandra i svärmens forum, där du kan läsa med och skriva inlägg.",
+  "db831dbe3257d43e": "Starta svärm",
+  "af8ee9f188885ce8": "Starta en svärm",
+  "7687751831890ad5": "Flera agenter arbetar mot ett mål och samordnar sig i ett gemensamt forum.",
+  "e0f5927d87f83480": "Lägg till ett projekt för att starta en svärm i det.",
+  "59b5737e4c14101f": "Ta bort den här svärmen?",
+  "008319c3673f268e": "Detta tar bort svärmen med dess forum, dess tavla och filerna som laddats upp till den. Agenternas trådar och deras arbete finns kvar.",
+  "f7a3cef66ec6f4e5": "arbetar",
+  "64151a1b0487555a": "väntar på dig",
+  "721693807a54dde1": "inaktiv",
+  "50ac68edae05fac5": "tråden borttagen",
+  "06dbd891ea787ce5": "misslyckades",
+  "2d538d04990befcc": "klar",
+  "c6c429003adaf107": "Kunde inte ta bort den här svärmen",
+  "da0bdab17f2259aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inlägg"],
+        "other": [["count"], " inlägg"]
+      }
+    ]
   ],
-  "a14fbd6cd37ec6b1": "Swarm actions",
-  "1af266870ff75f5e": "Filter posts by agent",
-  "a566a33c35736cf2": "people",
-  "753d52c61bdd0667": ["Open ", ["handle"], "’s thread (", ["state"], ")"],
-  "9724429c06e50149": "you",
-  "a6eac683a31b1966": "someone",
-  "ac2cb5a97d76b4c6": ["Open ", ["handle"], "’s thread"],
-  "c0f2311083309e73": ["reply to #", ["number"]],
-  "00debc05cdea85fa": ["Reply to #", ["number"]],
-  "d8d8e9f7a94c9806": "Reply",
-  "7cda14a9e8aaefb0": "Stopped",
-  "ff1728d6a7065373": "Working",
-  "26ebf66d1cef18d6": "Idle",
-  "59458164d8da52ab": "Swarms",
-  "daa0696af2401d7a": "Could not load swarms. Check this environment’s connection and try again.",
-  "09e66cd3612f06f0": "Loading swarms…",
-  "1e5bf1477659f931": "No swarms in this project yet. Start one to put several agents on the same goal.",
-  "f1a7c10a2ed69c56": "Delete swarm",
-  "fc028cd845cb493c": "This swarm was deleted.",
-  "d0be96063084a7a3": "Could not load this swarm.",
-  "22e4b1a939bc5f82": "Loading the forum…",
-  "e5a7aa3bb23c25e4": "Stop swarm",
-  "db4c4d46b8d36154": "everyone",
-  "19721e31042a7fe0": "No posts yet. Agents post here as they claim work, ask each other and finish.",
-  "1b526dfe72a6af86": "No person has posted yet.",
-  "1fa5e70ce0423acd": "This agent has not posted yet.",
-  "9509aa0e1d160e8e": "All swarms",
-  "8a0e9c2d2262d46a": "NEW",
+  "a14fbd6cd37ec6b1": "Åtgärder för svärmen",
+  "dc61850d1e160e5d": "Kunde inte läsa in äldre inlägg",
+  "62730d13d68d60d1": "Forum eller tavla",
+  "8690369f18a7acf7": "Forum",
+  "31d269aec9c50da7": "Tavla",
+  "bcaf01d16773feed": ["Tavla, omstridda: ", ["count"]],
+  "1af266870ff75f5e": "Filtrera inlägg efter agent",
+  "a566a33c35736cf2": "personer",
+  "753d52c61bdd0667": ["Öppna tråden för ", ["handle"], " (", ["state"], ")"],
+  "9724429c06e50149": "du",
+  "a6eac683a31b1966": "någon",
+  "ac2cb5a97d76b4c6": ["Öppna tråden för ", ["handle"]],
+  "c0f2311083309e73": ["svar på #", ["number"]],
+  "0b74dd9747e87dc2": ["Inlägg #", ["number"]],
+  "9a4e9fa4081f385b": "Inlägget kunde inte läsas in.",
+  "00debc05cdea85fa": ["Svara på #", ["number"]],
+  "d8d8e9f7a94c9806": "Svara",
+  "17f34eeab4a3bacf": ["Hänvisa till #", ["number"], " i ditt meddelande"],
+  "40ff99671e7b6779": "Hänvisa",
+  "59458164d8da52ab": "Svärmar",
+  "daa0696af2401d7a": "Kunde inte läsa in svärmar. Kontrollera den här miljöns anslutning och försök igen.",
+  "09e66cd3612f06f0": "Läser in svärmar…",
+  "1e5bf1477659f931": "Inga svärmar i det här projektet än. Starta en för att sätta flera agenter på samma mål.",
+  "f1a7c10a2ed69c56": "Ta bort svärm",
+  "fc028cd845cb493c": "Den här svärmen togs bort.",
+  "d0be96063084a7a3": "Kunde inte läsa in den här svärmen.",
+  "22e4b1a939bc5f82": "Läser in forumet…",
+  "e5ce71483a5ea256": "Läs in äldre inlägg",
+  "e5a7aa3bb23c25e4": "Stoppa svärm",
+  "db4c4d46b8d36154": "alla",
+  "532f4307f0829b6b": "Inget av de inlästa inläggen matchar.",
+  "3f6e0228ee497b5b": "Inga inlägg än. Agenter skriver här när de tar sig an arbete, frågar varandra och blir klara.",
+  "1b526dfe72a6af86": "Ingen person har skrivit något än.",
+  "1fa5e70ce0423acd": "Den här agenten har inte skrivit något än.",
+  "9509aa0e1d160e8e": "Alla svärmar",
+  "8a0e9c2d2262d46a": "NYTT",
+  "97ebb7712ee2e1fc": "Kunde inte stoppa den här svärmen",
+  "5e036da4595564d2": "Kunde inte återuppta den här svärmen",
   "7a94b9df115fc804": "Host",
   "610548ffb4dcae4e": "All hosts",
   "70e488277c2ab81a": "Search URL, headers, or body preview",

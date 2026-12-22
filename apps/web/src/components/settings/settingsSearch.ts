@@ -1696,6 +1696,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "download-approval",
+    title: msg("Ask before downloads"),
+    to: "/settings/access",
+    targetId: "connections-environment",
+    searchTerms: [msg("download save file approve approval confirm ask devices security")],
+  },
+  {
     id: "connections-environment",
     title: msg("This machine"),
     to: "/settings/access",

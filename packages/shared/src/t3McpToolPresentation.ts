@@ -78,7 +78,11 @@ export type T3McpToolSummaryAction =
   | "finding-status"
   | "forum-read"
   | "forum-post"
+  | "swarm-board-read"
+  | "swarm-board-write"
   | "swarm-start"
+  | "swarm-read"
+  | "swarm-control"
   | "finding-read"
   | "finding-merge"
   | "finding-unmerge"
@@ -505,7 +509,14 @@ const T3_MCP_TOOL_DEFINITIONS = {
   ),
   forum_read: tool(["Read", "Reading", "Read", "the swarm forum"], "forum-read"),
   forum_post: tool(["Post", "Posting", "Posted", "to the swarm forum"], "forum-post"),
+  swarm_board_read: tool(["Read", "Reading", "Read", "the swarm board"], "swarm-board-read"),
+  swarm_board_write: tool(
+    ["Update", "Updating", "Updated", "the swarm board"],
+    "swarm-board-write",
+  ),
   swarm_start: tool(["Start", "Starting", "Started", "a swarm"], "swarm-start"),
+  swarm_read: tool(["Read", "Reading", "Read", "a swarm"], "swarm-read"),
+  swarm_control: tool(["Change", "Changing", "Changed", "a swarm"], "swarm-control"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),

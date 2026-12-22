@@ -25,6 +25,7 @@ import {
   selectThreadCreationDetail,
 } from "./pending-thread-creation";
 import { serverEnvironment } from "./server";
+import { swarmDirectory } from "./swarms";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
 import { threadOutboxManager } from "./thread-outbox";
@@ -54,6 +55,7 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   threadFamilyAtom: threadFamilies.familyAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
+  swarmDirectoryAtom: swarmDirectory,
 });
 /** Counts the app's returns from the background; `App.tsx` adds them. */
 export const foregroundReturnsAtom = Atom.make(0).pipe(
@@ -129,6 +131,7 @@ const steadyNavigationShells = createEnvironmentThreadShellAtoms({
   threadFamilyAtom: threadFamilies.familyAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
+  swarmDirectoryAtom: swarmDirectory,
 });
 export const steadyNavigationThreadShellsAtom = steadyNavigationShells.navigationThreadShellsAtom;
 /** Search lists read the live rows, so a match that arrives while searching shows. */

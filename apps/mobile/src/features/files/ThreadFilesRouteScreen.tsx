@@ -33,6 +33,7 @@ import {
   mediaMimeTypeFromExtension,
 } from "@t3tools/shared/filePreview";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
+import { fileLinkDownload } from "@t3tools/client-runtime/state/asset-downloads";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
@@ -51,6 +52,7 @@ import { useMediaActions } from "../../state/mediaActions";
 import { type MediaActionsSource } from "../../lib/mediaActionsSource";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
+import { useSaveOrShareFile } from "../../state/assetDownloads";
 import { useFreshAssetUrl } from "../../state/assets";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentConnection } from "../../state/presentation";
@@ -247,6 +249,9 @@ function FileContent(props: {
   readonly resolveVideoUri: () => Promise<string | null>;
   readonly fileContents: string | null;
   readonly fileError: string | null;
+  /** The file is not text this screen can show. */
+  readonly binary: boolean;
+  readonly onSave: (() => void) | undefined;
   readonly relativePath: string;
   readonly threadId: ThreadId | null;
   readonly initialLine: number | null;
@@ -326,6 +331,16 @@ function FileContent(props: {
 
   if (props.activeMode === "preview" && isBrowserFile) {
     return <WorkspaceFileWebPreview uri={props.previewUri} />;
+  }
+
+  if (props.binary && props.fileContents === null) {
+    return (
+      <WorkspaceFilePreviewError
+        environmentId={props.environmentId}
+        reason="binary"
+        onSave={props.onSave}
+      />
+    );
   }
 
   if (props.fileError && props.fileContents === null) {
@@ -827,6 +842,19 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         }
       : undefined;
   const mediaActions = useMediaActions(mediaSource);
+  const saveOrShare = useSaveOrShareFile(environmentId);
+  const download =
+    targetPath === null || relativePath === null || cwd === null
+      ? null
+      : fileLinkDownload(
+          threadId === null ? { relativePath, cwd } : { fullPath: targetPath, threadId },
+          metadata.data?.kind,
+        );
+  // An image or a video keeps its media actions, which never ask.
+  const saveFile =
+    download !== null && download.media === null && mediaSource === undefined
+      ? () => saveOrShare(download)
+      : undefined;
   const videoSource: MediaVideoPreviewSource | null =
     environmentId !== null &&
     relativePath !== null &&
@@ -1039,6 +1067,15 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
                 ),
             } as const,
           ]),
+      saveFile
+        ? ({
+            id: "save",
+            title: gt`Save or share`,
+            icon: "square.and.arrow.up",
+            inline: false,
+            onPress: saveFile,
+          } as const)
+        : null,
       fileContents !== null
         ? ({
             id: "copy-contents",
@@ -1221,6 +1258,8 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           resolveVideoUri={assetPreview.refresh}
           fileContents={fileContents}
           fileError={decodedTextPending ? null : fileQuery.error}
+          binary={needsDecodedText && !decodedTextPending}
+          onSave={saveFile}
           initialLine={targetLine}
           relativePath={relativePath}
           threadId={threadId}

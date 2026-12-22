@@ -71,6 +71,7 @@ import {
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
+  Columns3Icon,
   CornerLeftUpIcon,
   FileSearchIcon,
   FolderGit2Icon,
@@ -79,6 +80,7 @@ import {
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
+  MessagesSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
   SettingsIcon,
@@ -138,6 +140,7 @@ import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesys
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
+import { swarmBoardAvailable, threadSwarmIdAtom } from "../state/swarms";
 import { threadEnvironment } from "../state/threads";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { sourceControlEnvironment } from "../state/sourceControl";
@@ -619,6 +622,12 @@ function OpenCommandPaletteDialog(props: {
       )
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
+  const activeSwarmId = useAtomValue(
+    threadSwarmIdAtom(activeThread?.environmentId, activeThread?.source.tags),
+  );
+  const activeSwarmBoardAvailable = useAtomValue(
+    swarmBoardAvailable(activeThread?.environmentId ?? ("" as EnvironmentId)),
+  );
   const activeThreadServerConfig = useServerConfigs().get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
   );
@@ -2166,9 +2175,53 @@ function OpenCommandPaletteDialog(props: {
     title: gt`Open swarms`,
     icon: <UsersIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      await navigate({ to: "/swarms" });
+      await navigate({
+        to: "/swarms",
+        search: defaultProjectRef
+          ? { env: defaultProjectRef.environmentId, project: defaultProjectRef.projectId }
+          : {},
+      });
     },
   });
+  if (activeThread && activeSwarmId !== undefined) {
+    actionItems.push({
+      kind: "action",
+      value: "action:swarm-forum",
+      searchTerms: ["swarm", "forum", "agents", "team", "posts"],
+      title: gt`Open swarm forum`,
+      icon: <MessagesSquareIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({
+          to: "/swarms",
+          search: {
+            env: activeThread.environmentId,
+            project: activeThread.projectId,
+            swarm: activeSwarmId,
+          },
+        });
+      },
+    });
+    if (activeSwarmBoardAvailable) {
+      actionItems.push({
+        kind: "action",
+        value: "action:swarm-board",
+        searchTerms: ["swarm", "board", "evidence", "claims"],
+        title: gt`Open swarm board`,
+        icon: <Columns3Icon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          await navigate({
+            to: "/swarms",
+            search: {
+              env: activeThread.environmentId,
+              project: activeThread.projectId,
+              swarm: activeSwarmId,
+              view: "board",
+            },
+          });
+        },
+      });
+    }
+  }
   actionItems.push({
     kind: "action",
     value: "action:start-swarm",

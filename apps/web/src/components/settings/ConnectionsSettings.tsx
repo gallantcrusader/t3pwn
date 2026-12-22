@@ -1,6 +1,7 @@
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { downloadSettingCopy } from "@t3tools/client-runtime/state/asset-downloads";
 import { SessionPermissions } from "./SessionPermissions";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
@@ -1312,6 +1313,10 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     (accessPolicy !== undefined && isManagedSettingPath(accessPolicy, "enablePreviewTunnel")
       ? gt`Managed by ${{ organization: accessPolicy.organization }}.`
       : undefined);
+  const downloadApprovalManaged =
+    accessPolicy !== undefined && isManagedSettingPath(accessPolicy, "requireDownloadApproval")
+      ? gt`Managed by ${{ organization: accessPolicy.organization }}.`
+      : undefined;
   const primarySettings = (
     <>
       {accessEnvironmentPicker}
@@ -1467,6 +1472,23 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     aria-label={gt`Allow the preview tunnel`}
                     onCheckedChange={(enabled) =>
                       void updateAccessSettings({ enablePreviewTunnel: enabled })
+                    }
+                  />
+                }
+              />
+            ) : null}
+            {accessEnvironment && accessServerConfig?.environment.capabilities.downloadApproval ? (
+              <SettingsRow
+                title={searchableSetting("download-approval").title}
+                description={downloadSettingCopy(accessEnvironment.label, m).description}
+                managed={downloadApprovalManaged}
+                control={
+                  <Switch
+                    checked={accessServerConfig.settings.requireDownloadApproval}
+                    disabled={!canWriteAccess}
+                    aria-label={searchableSetting("download-approval").title}
+                    onCheckedChange={(required) =>
+                      void updateAccessSettings({ requireDownloadApproval: required })
                     }
                   />
                 }

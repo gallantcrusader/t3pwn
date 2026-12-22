@@ -664,6 +664,26 @@ async function saveWavRecording(buffer: ArrayBuffer, limit: number): Promise<Dra
   };
 }
 
+/**
+ * The owner's own rule for files on their way into its draft, asked before any of them joins it
+ * (so before any upload). A refusal is shown as given and nothing is added.
+ */
+type DraftImportCheck = (
+  incoming: ReadonlyArray<{
+    readonly name: string;
+    readonly sizeBytes: number;
+    readonly image: boolean;
+  }>,
+  held: number,
+) => string | null;
+
+const checkedFiles = (files: ReadonlyArray<PickedAttachment>) =>
+  files.map((file) => ({
+    name: file.name,
+    sizeBytes: file.sizeBytes,
+    image: file.kind === "image",
+  }));
+
 /** apps/mobile's onNativePasteImages: pasted or dropped images join the draft, fitted like picks. */
 export const addPastedImages = trackImport(importPastedImages);
 
@@ -675,6 +695,7 @@ async function importPastedImages(
     readonly fileURLs: ReadonlyArray<string>;
     readonly providerFailed: boolean;
     readonly onFailure: () => void;
+    readonly check?: DraftImportCheck;
   },
   isCurrent: () => boolean,
 ): Promise<void> {
@@ -699,6 +720,14 @@ async function importPastedImages(
     return;
   }
   if (!isCurrent()) return discardAttachmentFiles(result.attachments);
+  const refusal = input.check?.(
+    checkedFiles(result.attachments),
+    readDraftAttachments(input.key).length,
+  );
+  if (refusal != null) {
+    discardAttachmentFiles(result.attachments);
+    return fail(refusal);
+  }
   const accepted: DraftAttachment[] = [];
   const rejected: PickedAttachment[] = [];
   const problems: string[] = [];
@@ -840,10 +869,14 @@ async function importPickedAttachments(
     readonly environmentId: EnvironmentId;
     readonly source: "media" | "camera" | "files";
     readonly readExistingCount: () => number;
+    /** The most files the draft may hold, when that is fewer than a message takes. */
+    readonly limit?: number;
+    readonly check?: DraftImportCheck;
   },
   isCurrent: () => boolean,
 ): Promise<void> {
   const { key, environmentId, source } = input;
+  const limit = input.limit ?? PROVIDER_SEND_TURN_MAX_ATTACHMENTS;
   const title =
     source === "files"
       ? mNow(msg("Could not attach file"))
@@ -854,7 +887,7 @@ async function importPickedAttachments(
     void showAlert(title, mNow(msg("This server does not support file attachments.")));
     return;
   }
-  const draftSlots = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - readDraftAttachments(key).length;
+  const draftSlots = limit - readDraftAttachments(key).length;
   const remaining = draftSlots - input.readExistingCount();
   if (remaining <= 0) {
     void showAlert(title, mNow(ATTACHMENT_LIMIT_MESSAGE));
@@ -888,7 +921,13 @@ async function importPickedAttachments(
   }
   if (!isCurrent()) return discardAttachmentFiles(result.attachments);
   const current = readDraftAttachments(key);
-  const available = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - current.length - input.readExistingCount();
+  const refusal = input.check?.(checkedFiles(result.attachments), current.length);
+  if (refusal != null) {
+    discardAttachmentFiles(result.attachments);
+    void showAlert(title, refusal);
+    return;
+  }
+  const available = limit - current.length - input.readExistingCount();
   const fileLimit = clampFileAttachmentUploadBytes(
     maxUploadBytes ?? PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   );

@@ -12,6 +12,8 @@ import type {
 import {
   isListedThreadLineage,
   isProviderNativeSubagentThread,
+  swarmGroupId,
+  swarmIdFromTags,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -19,7 +21,8 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
-import { getShellArrayReplacementIndex } from "./shellReducer.ts";
+import { getShellArrayReplacementIndex, replaceShellArrayAt } from "./shellReducer.ts";
+import type { SwarmDirectory } from "./swarms.ts";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
 import {
@@ -52,6 +55,7 @@ const EMPTY_SIDE_CHATS_BY_PARENT: ReadonlyMap<
   ReadonlyArray<OrchestrationV2ThreadShell>
 > = new Map();
 const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = Object.freeze([]);
+const NO_SWARM_DIRECTORIES: ReadonlyMap<EnvironmentId, SwarmDirectory> = new Map();
 const EMPTY_THREAD_REFS_BY_PROJECT: ReadonlyMap<
   ProjectId,
   ReadonlyArray<ScopedThreadRef>
@@ -524,6 +528,12 @@ export function createEnvironmentThreadShellAtoms(input: {
   ) => Atom.Atom<ReadonlyArray<string> | null>;
   /** The environment's Thread groups setting. While off, its threads read as having no group. */
   readonly threadGroupsEnabledAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean>;
+  /**
+   * The environment's swarms (`createSwarmState().directory`). Each swarm's member threads list
+   * as one group, the swarm's folder, whatever the Thread groups setting says. Read only while a
+   * loaded thread carries a swarm tag, so its stream never opens for a user without swarms.
+   */
+  readonly swarmDirectoryAtom?: (environmentId: EnvironmentId) => Atom.Atom<SwarmDirectory>;
 }) {
   // Point reads and aggregate lists share values without keeping an atom alive
   // for every listed thread. Replaced source objects can be collected.
@@ -572,28 +582,100 @@ export function createEnvironmentThreadShellAtoms(input: {
     return phased;
   };
 
+  const environmentSwarmDirectoryAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      const directoryAtom = input.swarmDirectoryAtom?.(environmentId);
+      const threads = get(input.snapshotAtom(environmentId))?.threads ?? EMPTY_THREADS;
+      return directoryAtom !== undefined &&
+        threads.some((thread) => swarmIdFromTags(thread.tags) !== undefined)
+        ? get(directoryAtom)
+        : undefined;
+    }).pipe(Atom.withLabel(`environment-swarm-directory:${environmentId}`)),
+  );
+
   // One copy for each thread, so rows keep their identity between snapshots.
   const ungrouped = new WeakMap<OrchestrationV2ThreadShell, OrchestrationV2ThreadShell>();
-  const environmentThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get): ReadonlyArray<OrchestrationV2ThreadShell> => {
-      let threads = get(input.snapshotAtom(environmentId))?.threads ?? EMPTY_THREADS;
-      if (
-        !get(input.threadGroupsEnabledAtom(environmentId)) &&
-        threads.some((thread) => thread.group)
-      ) {
-        threads = threads.map((thread) => {
-          if (!thread.group) return thread;
-          let copy = ungrouped.get(thread);
-          if (!copy) ungrouped.set(thread, (copy = { ...thread, group: null }));
+  const swarmGrouped = new WeakMap<OrchestrationV2ThreadShell, OrchestrationV2ThreadShell>();
+  const environmentThreadsAtom = Atom.family((environmentId: EnvironmentId) => {
+    let previous:
+      | {
+          readonly source: ReadonlyArray<OrchestrationV2ThreadShell>;
+          readonly listed: ReadonlyArray<OrchestrationV2ThreadShell>;
+          readonly directory: SwarmDirectory | undefined;
+          readonly groupsEnabled: boolean;
+        }
+      | undefined;
+    return Atom.make((get): ReadonlyArray<OrchestrationV2ThreadShell> => {
+      const source = get(input.snapshotAtom(environmentId))?.threads ?? EMPTY_THREADS;
+      const groupsEnabled = get(input.threadGroupsEnabledAtom(environmentId));
+      const directory = get(environmentSwarmDirectoryAtom(environmentId));
+      const list = (thread: OrchestrationV2ThreadShell) => {
+        // By thread id, not by tag: a member's subagents inherit its tag.
+        const swarm = directory?.byThreadId.get(thread.id);
+        if (swarm !== undefined) {
+          const id = swarmGroupId(swarm.id);
+          let copy = swarmGrouped.get(thread);
+          if (copy?.group?.id !== id || copy.group.name !== swarm.title) {
+            swarmGrouped.set(thread, (copy = { ...thread, group: { id, name: swarm.title } }));
+          }
           return copy;
-        });
+        }
+        if (groupsEnabled || !thread.group) return thread;
+        let copy = ungrouped.get(thread);
+        if (!copy) ungrouped.set(thread, (copy = { ...thread, group: null }));
+        return copy;
+      };
+      const held =
+        previous !== undefined &&
+        previous.directory === directory &&
+        previous.groupsEnabled === groupsEnabled
+          ? previous
+          : undefined;
+      let threads = source;
+      if (held?.source === source) {
+        // Most snapshots move only the cursor: the list the atoms below read stays the same one.
+        threads = held.listed;
+      } else if (
+        (directory !== undefined && directory.byThreadId.size > 0) ||
+        (!groupsEnabled && source.some((thread) => thread.group))
+      ) {
+        // A one-row update stays one for the atoms that read this list.
+        const replaced =
+          held === undefined ? undefined : getShellArrayReplacementIndex(held.source, source);
+        threads =
+          held === undefined || replaced === undefined
+            ? source.map(list)
+            : replaceShellArrayAt(held.listed, replaced, list(source[replaced]!));
       }
+      previous = { source, listed: threads, directory, groupsEnabled };
       // A family changes the list and its visibility filter together. Publish inside
       // the batch so subscribers never see new children with the old hidden keys.
       Atom.batch(() => get.setSelf(threads));
       return threads;
-    }).pipe(Atom.withLabel(`environment-threads:${environmentId}`)),
-  );
+    }).pipe(Atom.withLabel(`environment-threads:${environmentId}`));
+  });
+
+  // The swarms behind the folders in the lists, for the environments that have any.
+  let previousSwarmDirectories = NO_SWARM_DIRECTORIES;
+  const swarmDirectoriesAtom = Atom.make((get) => {
+    let next: Map<EnvironmentId, SwarmDirectory> | undefined;
+    if (input.swarmDirectoryAtom !== undefined) {
+      for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
+        const directory = get(environmentSwarmDirectoryAtom(environmentId));
+        if (directory !== undefined && directory.swarms.size > 0) {
+          (next ??= new Map()).set(environmentId, directory);
+        }
+      }
+    }
+    const current = next ?? NO_SWARM_DIRECTORIES;
+    if (
+      current.size !== previousSwarmDirectories.size ||
+      [...current].some(([id, directory]) => previousSwarmDirectories.get(id) !== directory)
+    ) {
+      previousSwarmDirectories = current;
+    }
+    return previousSwarmDirectories;
+  }).pipe(Atom.withLabel("environment-swarm-directories"));
 
   // Parents with a task at work on another connected environment.
   const EMPTY_REMOTE_WORK: ReadonlySet<string> = new Set();
@@ -1412,6 +1494,8 @@ export function createEnvironmentThreadShellAtoms(input: {
     liveNavigationThreadShellsAtom,
     navigationThreadShellsAtom,
     listedThreadGroupsAtom,
+    /** The loaded swarm directory of each environment with a swarm; see `swarmLookup`. */
+    swarmDirectoriesAtom,
     delegatedUnderParentAtom,
     pendingSubagentRequestsAtom,
     threadShellsForProjectRefsAtom: (refs: ReadonlyArray<ScopedProjectRef>) =>

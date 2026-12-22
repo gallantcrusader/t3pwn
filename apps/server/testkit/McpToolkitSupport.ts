@@ -58,6 +58,7 @@ import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunn
 import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityResolver.ts";
 import * as T3ProjectFileLoader from "../src/project/T3ProjectFileLoader.ts";
 import * as WorktreeSetupTracker from "../src/project/WorktreeSetupTracker.ts";
+import * as DocumentText from "../src/provider/DocumentText.ts";
 import * as ProviderInstallationGate from "../src/provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../src/provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
@@ -69,6 +70,7 @@ import * as ServerSettings from "../src/serverSettings.ts";
 import * as SourceControlBuiltInDrivers from "../src/sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "../src/sourceControl/SourceControlProviderRegistry.ts";
 import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
+import * as Swarms from "../src/swarms/SwarmService.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGeneration from "../src/textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
@@ -165,10 +167,10 @@ const layerLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(layerProjectOrche
  * environment's own SQLite database, settings, secrets, orchestration, and peer-link layers.
  * Tests that customize a service can provide their override before providing this layer.
  */
-export const layerMcpToolkitSupport = ScheduledTaskService.layer.pipe(
-  Layer.provide(AssessmentsTestkit.layer),
-  Layer.provideMerge(layerLaunch),
-);
+export const layerMcpToolkitSupport = Layer.mergeAll(
+  ScheduledTaskService.layer.pipe(Layer.provide(AssessmentsTestkit.layer)),
+  Swarms.layer.pipe(Layer.provide(DocumentText.layer)),
+).pipe(Layer.provideMerge(layerLaunch));
 
 const defaultEnvironmentDescriptor: ExecutionEnvironmentDescriptor = {
   environmentId: EnvironmentId.make("env-local"),

@@ -210,6 +210,15 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadHandoffBlocked: Schema.optionalKey(Schema.Boolean),
   /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
+  /** Server streams its swarm directory (`swarms.subscribe`) and pages forums (`swarms.forumPage`). */
+  swarmDirectory: Schema.optionalKey(Schema.Boolean),
+  /** Server keeps uploads on forum posts (`swarms.post` `uploads`) and serves the swarm evidence
+      board (`swarms.board*`). */
+  swarmBoard: Schema.optionalKey(Schema.Boolean),
+  /** Serves `assets.requestDownload`, and may answer a download mint from `assets.createUrl`
+      with a read-only URL (`requireDownloadApproval`). Where absent, mint download URLs with
+      `assets.createUrl`. */
+  downloadApproval: Schema.optionalKey(Schema.Boolean),
   /** Server's `/mcp` narrows an OAuth client's modes from `T3-Mode-Limit`, so
       a linked environment's calls keep its agent's limits. Another environment
       links to this one only when it is set. */

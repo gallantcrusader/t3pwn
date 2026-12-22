@@ -74,6 +74,8 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.subscribeServerLifecycle
   | typeof WS_METHODS.scheduledTasksSubscribe
   | typeof WS_METHODS.swarmsForumSubscribe
+  | typeof WS_METHODS.swarmsBoardSubscribe
+  | typeof WS_METHODS.swarmsSubscribe
   | typeof WS_METHODS.homeWidgetsSubscribe
   | typeof WS_METHODS.workflowsSubscribe
   | typeof WS_METHODS.workflowsCounts
@@ -91,6 +93,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.subscribeVcsBranch
   | typeof WS_METHODS.subscribeWorktreeSetup
   | typeof WS_METHODS.subscribeProjectClones
+  | typeof WS_METHODS.assetsSubscribeDownloadRequests
   | typeof WS_METHODS.terminalAttach
   | typeof WS_METHODS.terminalObserve;
 
@@ -98,7 +101,8 @@ export type EnvironmentStreamCommandRpcTag =
   | typeof WS_METHODS.chatGptHandoffSubscribe
   | typeof WS_METHODS.cloudInstallRelayClient
   | typeof WS_METHODS.serverUpdateServerWithProgress
-  | typeof WS_METHODS.gitRunStackedAction;
+  | typeof WS_METHODS.gitRunStackedAction
+  | typeof WS_METHODS.assetsRequestDownload;
 
 export type EnvironmentStreamRpcTag =
   | EnvironmentSubscriptionRpcTag

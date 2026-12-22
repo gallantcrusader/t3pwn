@@ -1,5 +1,6 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { fileLinkDownload } from "@t3tools/client-runtime/state/asset-downloads";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -16,10 +17,11 @@ import {
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
 import { mediaLibraryKind, saveToMediaLibrary } from "../../lib/saveToMediaLibrary";
+import { useSaveOrShareFile } from "../../state/assetDownloads";
 import { assetEnvironment } from "../../state/assets";
 import { usePreparedConnection } from "../../state/session";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import { fileChipShareSource, type FileChipTarget } from "./fileChipMenu";
+import type { FileChipTarget } from "./fileChipMenu";
 
 export function useFileChipShare(
   environmentId: EnvironmentId,
@@ -35,13 +37,21 @@ export function useFileChipShare(
     refresh: true,
     reportFailure: false,
   });
+  const saveOrShare = useSaveOrShareFile(environmentId);
   const requestRef = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight file share download when the component unmounts
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight image or video share when the component unmounts
   useEffect(() => () => requestRef.current?.abort(), []);
 
   return (target: FileChipTarget, mode: "share" | "save-to-library" = "share") => {
-    const source = fileChipShareSource(target, threadId);
-    if (!source || requestRef.current) return;
+    // Literal resolved paths, so encoded filename characters are not decoded twice.
+    const download = fileLinkDownload({ ...target, threadId });
+    if (!download) return;
+    if (download.media === null) {
+      if (mode === "share") saveOrShare(download, sourceIdentifier);
+      return;
+    }
+    if (requestRef.current) return;
+    const source = { ...download, name: download.fileName };
     const libraryKind = mode === "save-to-library" ? mediaLibraryKind(source.mimeType) : null;
     if (mode === "save-to-library" && libraryKind === null) return;
     const request = new AbortController();

@@ -305,13 +305,37 @@ export function ActionRow(props: {
   return inert ? content : <Pressable onPress={props.onPress}>{content}</Pressable>;
 }
 
+/** `proposed` cut to `max` by shortening what the edit inserted, so the text already there stays. */
+function textWithinLength(text: string, proposed: string, max: number): string {
+  if (proposed.length <= max) return proposed;
+  const limit = Math.min(text.length, proposed.length);
+  let prefix = 0;
+  while (prefix < limit && text[prefix] === proposed[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < limit - prefix &&
+    text[text.length - 1 - suffix] === proposed[proposed.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  let room = max - prefix - suffix;
+  if (room <= 0) return text.slice(0, max);
+  // Not half of a surrogate pair.
+  const last = proposed.charCodeAt(prefix + room - 1);
+  if (last >= 0xd800 && last <= 0xdbff) room -= 1;
+  return proposed.slice(0, prefix + room) + proposed.slice(proposed.length - suffix);
+}
+
 /** A labelled single-line field inside a grouped card. */
 export function FieldRow(props: {
   readonly placeholder: string;
   readonly defaultValue: string;
   readonly multiline?: boolean;
+  /** The most characters the field takes; a longer edit is cut to fit. */
+  readonly maxLength?: number;
   readonly onChange: (text: string) => void;
 }) {
+  const { maxLength } = props;
   return (
     <View layout={{ paddingLeft: 18, paddingRight: 18, paddingTop: 6, paddingBottom: 6 }}>
       <TextInput
@@ -319,9 +343,68 @@ export function FieldRow(props: {
         placeholder={props.placeholder}
         multiline={props.multiline === true}
         onTextChanged={(change) => props.onChange(change.text)}
+        {...(maxLength === undefined
+          ? {}
+          : {
+              onBeforeTextChange: (edit: {
+                readonly text: string;
+                readonly proposedText: string;
+              }) => textWithinLength(edit.text, edit.proposedText, maxLength),
+            })}
         layout={props.multiline === true ? { minHeight: 96 } : { height: 44 }}
       />
     </View>
+  );
+}
+
+/** A label, its value, and a chevron; tapping opens a picker or a menu laid over it. */
+export function ValueRow(props: {
+  readonly label: string;
+  readonly value: string;
+  readonly chevron: "down" | "right";
+  readonly onPress?: () => void;
+  readonly menu?: ReactNode;
+  readonly disabled?: boolean;
+}) {
+  const theme = useTheme();
+  const disabled = props.disabled === true;
+  const content = (
+    <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        minHeight: 52,
+        paddingLeft: 18,
+        paddingRight: 18,
+      }}
+      style={{ opacity: disabled ? 0.5 : 1 }}
+    >
+      <Text fontSize={17} color={theme.foreground}>
+        {props.label}
+      </Text>
+      <Text
+        fontSize={15}
+        color={theme.secondary}
+        numberOfLines={1}
+        iosRenderer="label"
+        textAlign="end"
+        layout={{ flex: 1 }}
+      >
+        {props.value}
+      </Text>
+      <Icon
+        name={props.chevron === "down" ? "chevron.down" : "chevron.right"}
+        size={14}
+        color={theme.tertiary}
+      />
+      {disabled ? null : props.menu}
+    </View>
+  );
+  return props.onPress === undefined || disabled ? (
+    content
+  ) : (
+    <Pressable onPress={props.onPress}>{content}</Pressable>
   );
 }
 

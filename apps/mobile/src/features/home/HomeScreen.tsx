@@ -79,6 +79,7 @@ import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { relayEnvironmentDiscovery } from "../../state/relay";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { environmentThreadShells } from "../../state/threads";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
@@ -526,6 +527,7 @@ export function HomeScreen(props: HomeScreenProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  const swarmDirectories = useAtomValue(environmentThreadShells.swarmDirectoriesAtom);
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -559,6 +561,8 @@ export function HomeScreen(props: HomeScreenProps) {
     settledShelfExpanded,
     selectedThreadKey,
     toggledGroupKeys,
+    swarmDirectories,
+    providersByEnvironmentId,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
@@ -728,6 +732,7 @@ export function HomeScreen(props: HomeScreenProps) {
           })}
           snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
           snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
+          providers={providersByEnvironmentId.get(item.heading.environmentIds[0]!)}
           actions={props.bulkActions}
           onToggle={toggleThreadGroup}
           pane={sidebarSurface ? "sidebar" : "screen"}

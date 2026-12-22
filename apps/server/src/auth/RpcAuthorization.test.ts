@@ -65,6 +65,10 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.swarmsList,
       WS_METHODS.swarmsGet,
       WS_METHODS.swarmsForumSubscribe,
+      WS_METHODS.swarmsForumPage,
+      WS_METHODS.swarmsSubscribe,
+      WS_METHODS.swarmsBoardSubscribe,
+      WS_METHODS.swarmsBoardClaim,
     ])
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
     for (const method of [
@@ -73,8 +77,21 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.swarmsDelete,
       WS_METHODS.swarmsResume,
       WS_METHODS.swarmsPost,
+      WS_METHODS.swarmsBoardWrite,
+      WS_METHODS.swarmsBoardDelete,
     ])
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+  });
+
+  it("lets a session that reads files ask for a download, and one that manages access answer", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.assetsRequestDownload)).toBe(
+      AuthFilesystemReadScope,
+    );
+    for (const method of [
+      WS_METHODS.assetsSubscribeDownloadRequests,
+      WS_METHODS.assetsDecideDownloadRequest,
+    ])
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthAccessWriteScope);
   });
 
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
@@ -435,8 +452,15 @@ it.effect("hands out a link code or a guest link only within what the session it
           tag,
         ): tag is Exclude<
           keyof typeof RPC_REQUIRED_SCOPES,
-          typeof WS_METHODS.peerLinksPairLink | typeof WS_METHODS.guestShareCreate
-        > => tag !== WS_METHODS.peerLinksPairLink && tag !== WS_METHODS.guestShareCreate,
+          | typeof WS_METHODS.peerLinksPairLink
+          | typeof WS_METHODS.guestShareCreate
+          | typeof WS_METHODS.assetsSubscribeDownloadRequests
+          | typeof WS_METHODS.assetsDecideDownloadRequest
+        > =>
+          tag !== WS_METHODS.peerLinksPairLink &&
+          tag !== WS_METHODS.guestShareCreate &&
+          tag !== WS_METHODS.assetsSubscribeDownloadRequests &&
+          tag !== WS_METHODS.assetsDecideDownloadRequest,
       ),
     );
     let handled = 0;
@@ -458,6 +482,17 @@ it.effect("hands out a link code or a guest link only within what the session it
       group.toLayerHandler(WS_METHODS.guestShareCreate, () =>
         Effect.sync(() => handled++).pipe(Effect.andThen(Effect.die("no share in this test"))),
       ),
+      group.toLayerHandler(WS_METHODS.assetsSubscribeDownloadRequests, () =>
+        Stream.sync(() => {
+          handled++;
+          return { type: "snapshot" as const, requests: [] };
+        }),
+      ),
+      group.toLayerHandler(WS_METHODS.assetsDecideDownloadRequest, () =>
+        Effect.sync(() => {
+          handled++;
+        }),
+      ),
     );
     const clientWith = (scopes: Parameters<typeof RpcAuthorization.layer>[0]) =>
       RpcTest.makeClient(group).pipe(
@@ -474,7 +509,6 @@ it.effect("hands out a link code or a guest link only within what the session it
     expect(
       yield* manager[WS_METHODS.guestShareCreate]({ threadId }).pipe(Effect.flip),
     ).toMatchObject({ requiredPermission: AuthOrchestrationReadScope });
-
     const supervisor = yield* clientWith([
       AuthAccessWriteScope,
       AuthOrchestrationReadScope,
@@ -494,6 +528,29 @@ it.effect("hands out a link code or a guest link only within what the session it
     expect(handled).toBe(1);
     yield* supervisor[WS_METHODS.guestShareCreate]({ threadId }).pipe(Effect.exit);
     expect(handled).toBe(2);
+
+    // Approving releases a host file, and the requests name host paths.
+    const decision = { requestId: "request-1", decision: "approve" as const };
+    for (const [scope, missing] of [
+      [AuthAccessWriteScope, AuthFilesystemReadScope],
+      [AuthFilesystemReadScope, AuthAccessWriteScope],
+    ] as const) {
+      const partial = yield* clientWith([scope]);
+      expect(
+        yield* partial[WS_METHODS.assetsDecideDownloadRequest](decision).pipe(Effect.flip),
+      ).toMatchObject({ requiredPermission: missing });
+      expect(
+        yield* partial[WS_METHODS.assetsSubscribeDownloadRequests]({}).pipe(
+          Stream.runDrain,
+          Effect.flip,
+        ),
+      ).toMatchObject({ requiredPermission: missing });
+    }
+    expect(handled).toBe(2);
+    const approver = yield* clientWith([AuthAccessWriteScope, AuthFilesystemReadScope]);
+    yield* approver[WS_METHODS.assetsDecideDownloadRequest](decision);
+    yield* approver[WS_METHODS.assetsSubscribeDownloadRequests]({}).pipe(Stream.runDrain);
+    expect(handled).toBe(4);
   }).pipe(Effect.scoped),
 );
 
@@ -615,6 +672,11 @@ describe("settings mutation authorization", () => {
         expect(
           yield* client[WS_METHODS.serverUpdateSettings]({
             patch: { requireConnectDeviceApproval: false },
+          }).pipe(Effect.flip),
+        ).toMatchObject({ requiredPermission: AuthAccessWriteScope });
+        expect(
+          yield* client[WS_METHODS.serverUpdateSettings]({
+            patch: { requireDownloadApproval: false },
           }).pipe(Effect.flip),
         ).toMatchObject({ requiredPermission: AuthAccessWriteScope });
         // A reference names any secret the store holds, and the host entry names where it goes.

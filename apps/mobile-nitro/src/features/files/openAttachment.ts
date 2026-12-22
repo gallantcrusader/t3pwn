@@ -1,4 +1,4 @@
-import type { ChatAttachment, ScopedThreadRef } from "@t3tools/contracts";
+import type { ChatAttachment, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import type { View } from "nitro-ui-renderer/hybrids";
@@ -6,6 +6,12 @@ import type { View } from "nitro-ui-renderer/hybrids";
 import type { DetailRoutes } from "../../routes.ts";
 import type { ImageGalleryItem } from "./FilePreviews.tsx";
 import { openImagePreview } from "./openImagePreview.ts";
+
+/** Where a stored attachment opens. Its id finds it, so a swarm post's upload names no thread. */
+export interface AttachmentScope {
+  readonly environmentId: EnvironmentId;
+  readonly threadId?: ThreadId;
+}
 
 function isRasterImage(attachment: ChatAttachment): boolean {
   return (
@@ -24,14 +30,15 @@ function isRasterImage(attachment: ChatAttachment): boolean {
  */
 export function openAttachment(
   navigation: StackNavigationProp<DetailRoutes>,
-  threadRef: ScopedThreadRef,
+  scope: AttachmentScope,
   attachment: ChatAttachment,
   gallery?: ReadonlyArray<ChatAttachment>,
   thumbnail?: (attachment: ChatAttachment) => View | undefined,
 ): void {
   if (!isRasterImage(attachment)) {
     navigation.push("ThreadAttachment", {
-      ...threadRef,
+      environmentId: scope.environmentId,
+      ...(scope.threadId === undefined ? {} : { threadId: scope.threadId }),
       attachment: {
         id: attachment.id,
         name: attachment.name,
@@ -56,7 +63,7 @@ export function openAttachment(
   openImagePreview(
     navigation,
     {
-      environmentId: threadRef.environmentId,
+      environmentId: scope.environmentId,
       title: attachment.name,
       items,
       initialIndex: Math.max(

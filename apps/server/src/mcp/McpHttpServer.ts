@@ -1771,7 +1771,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(AssetsToolkit, AssetsHandlers.layer),
   toolkitRegistration(AssessmentsToolkit, AssessmentsHandlers.layer),
   toolkitRegistration(TrafficToolkit, TrafficHandlers.layer),
-  toolkitRegistration(SwarmToolkit, SwarmHandlers.layer),
+  servedToolkitRegistration(SwarmToolkit, SwarmHandlers.layer),
   toolkitRegistration(LearningToolkit, LearningHandlers.layer),
   toolkitRegistration(ScopeToolkit, ScopeHandlers.layer).pipe(Layer.provide(ScopeService.layer)),
   layerPreviewToolkit,

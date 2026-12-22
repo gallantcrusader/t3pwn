@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import { swarmGroupId, type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -52,6 +52,7 @@ import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
 } from "@t3tools/client-runtime/state/thread-groups";
+import { swarmLookup, swarmThreadTitle } from "@t3tools/client-runtime/state/swarms";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -170,7 +171,7 @@ import {
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
-import { threadEnvironment } from "../state/threads";
+import { environmentThreadShells, threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -259,6 +260,7 @@ import { Button } from "./ui/button";
 import { SidebarContent, SidebarGroup, SidebarMenuButton, useSidebarMobile } from "./ui/sidebar";
 import { textDirection } from "../textDirection";
 import {
+  canRegroupThreads,
   joinableGroups,
   openThreadGroupDialog,
   ungrouped,
@@ -967,6 +969,20 @@ function useSidebarLookups(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   };
 }
 
+// A hook for the same reason: the lookup is read on both sides of the sidebar's later hooks.
+function useSidebarSwarms(
+  threads: readonly EnvironmentThreadShell[],
+  providerEntriesByEnvironment: ReadonlyMap<string, ReadonlyMap<string, SidebarProviderEntry>>,
+) {
+  const directories = useAtomValue(environmentThreadShells.swarmDirectoriesAtom);
+  return swarmLookup({
+    directories,
+    threads,
+    driverKindOf: (environmentId, instanceId) =>
+      providerEntriesByEnvironment.get(environmentId)?.get(instanceId)?.driverKind,
+  });
+}
+
 function canOperateThreads(
   threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId">>,
   triage = false,
@@ -1128,6 +1144,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     select: (matches) =>
       matches.find((match) => isSidebarUtilityPage(match.pathname))?.pathname ?? null,
   });
+  // The swarm whose forum is on screen, as its environment and folder: no thread row is open then.
+  const routeSwarmFolder = useMatches({
+    select: (matches) => {
+      for (const match of matches) {
+        if (match.routeId === "/_chat/swarms" && match.search.swarm !== undefined)
+          return `${match.search.env}:${swarmGroupId(match.search.swarm)}`;
+      }
+      return null;
+    },
+  });
   const routeDraftThread = useComposerDraftStore((store) =>
     routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
   );
@@ -1244,6 +1270,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     excludedEnvironmentIds.size === 0
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
+  const swarms = useSidebarSwarms(threads, providerEntriesByEnvironment);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -3390,9 +3417,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   AuthOrchestrationOperateScope,
                 ),
                 canTriage: threadTriagePermitted(threadRef.environmentId),
-                ...(readEnvironmentThreadGroupsEnabled(thread.environmentId)
-                  ? { grouped: !!thread.group }
-                  : {}),
+                ...(canRegroupThreads([thread]) ? { grouped: !!thread.group } : {}),
                 branch: thread.branch ?? null,
                 isPinned,
                 isSettled,
@@ -4081,6 +4106,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       const isCard =
                         section === "active" || section === "pinned" || section === "working";
                       const outline = outlines.get(threadKey);
+                      const rowTitle = outline ? swarmThreadTitle(swarms, thread) : thread.title;
                       const rowVariant = outline
                         ? "outline"
                         : folderRow
@@ -4101,6 +4127,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             optimisticDrop !== null
                           }
                           thread={thread}
+                          title={rowTitle === thread.title ? undefined : rowTitle}
                           variant={rowVariant}
                           lastInGroup={
                             outline?.collapsed === true || outline?.members.at(-1) === thread
@@ -4221,10 +4248,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
                         const pinTargets = groupPinTargets(outline);
+                        const [lead] = outline.members;
+                        if (!lead) continue;
                         items.push(
                           <SidebarThreadGroup
                             key={outline.id}
                             outline={outline}
+                            swarms={swarms}
+                            providerEntryByInstanceId={
+                              providerEntriesByEnvironment.get(lead.environmentId) ??
+                              EMPTY_PROVIDER_ENTRIES
+                            }
+                            forumOpen={
+                              routeSwarmFolder === `${lead.environmentId}:${outline.group.id}`
+                            }
+                            onOpenForum={(swarmId) => {
+                              if (isMobile) setOpenMobile(false);
+                              void router.navigate({
+                                to: "/swarms",
+                                search: {
+                                  env: lead.environmentId,
+                                  project: lead.projectId,
+                                  swarm: swarmId,
+                                },
+                              });
+                            }}
                             tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                             canEdit={canOperateThreads(outline.members)}
                             canSettle={canOperateThreads(outline.members, true)}

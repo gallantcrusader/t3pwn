@@ -81,23 +81,26 @@ const attachmentTextAtom = Atom.family((key: { readonly url: string; readonly ra
  * (text/source, Markdown, CSV/TSV, SVG, pinch-zoomable images, PDF, Video, Audio, EPUB, HTML, ZIP).
  */
 export function ThreadAttachmentScreen() {
-  const params = useRoute().params as DetailRoutes["ThreadAttachment"];
-  const { attachment, environmentId, threadId } = params;
-  return "id" in attachment ? (
-    <AttachmentContent environmentId={environmentId} attachment={attachment} />
+  const params = useRoute().params as AttachmentParams;
+  return isRecording(params) ? (
+    <PendingRecording
+      environmentId={params.environmentId}
+      threadId={params.threadId}
+      attachment={params.attachment}
+    />
   ) : (
-    <PendingRecording environmentId={environmentId} threadId={threadId} attachment={attachment} />
+    <AttachmentContent environmentId={params.environmentId} attachment={params.attachment} />
   );
 }
 
 type AttachmentParams = DetailRoutes["ThreadAttachment"];
+type RecordingParams = Extract<AttachmentParams, { attachment: { recordingIndex: number } }>;
+
+const isRecording = (params: AttachmentParams): params is RecordingParams =>
+  "recordingIndex" in params.attachment;
 
 // The outbox removes local files on delivery, even when the viewer is still open.
-function PendingRecording(
-  props: AttachmentParams & {
-    readonly attachment: Extract<AttachmentParams["attachment"], { recordingIndex: number }>;
-  },
-) {
+function PendingRecording(props: RecordingParams) {
   const m = useMessages();
   const theme = useTheme();
   const { environmentId, threadId, attachment } = props;

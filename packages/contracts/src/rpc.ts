@@ -311,9 +311,18 @@ import {
 } from "./finding.ts";
 import {
   Swarm,
+  SwarmBoardClaimDetail,
+  SwarmBoardClaimInput,
+  SwarmBoardDeleteInput,
+  SwarmBoardEvent,
+  SwarmBoardWriteResult,
+  SwarmBoardWriteRpcInput,
   SwarmDeleteResult,
+  SwarmDirectoryEvent,
   SwarmError,
   SwarmForumEvent,
+  SwarmForumPageInput,
+  SwarmForumPageResult,
   SwarmKey,
   SwarmListInput,
   SwarmListResult,
@@ -363,6 +372,12 @@ import {
   AssetAccessError,
   AssetCreateUrlInput,
   AssetCreateUrlResult,
+  AssetDownloadDecisionError,
+  AssetDownloadDecisionInput,
+  AssetDownloadRequestEvent,
+  AssetDownloadRequestInput,
+  AssetDownloadRequestsEvent,
+  AssetDownloadTooManyRequestsError,
   AttachmentCreateUploadUrlInput,
   AttachmentCreateUploadUrlResult,
   AttachmentDeleteInput,
@@ -803,6 +818,9 @@ export const WS_METHODS = {
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
   assetsCreateUrl: "assets.createUrl",
+  assetsRequestDownload: "assets.requestDownload",
+  assetsSubscribeDownloadRequests: "assets.subscribeDownloadRequests",
+  assetsDecideDownloadRequest: "assets.decideDownloadRequest",
   assetsPersistChatAttachments: "assets.persistChatAttachments",
   attachmentsCreateUploadUrl: "attachments.createUploadUrl",
   attachmentsDelete: "attachments.delete",
@@ -1031,6 +1049,12 @@ export const WS_METHODS = {
   swarmsResume: "swarms.resume",
   swarmsPost: "swarms.post",
   swarmsForumSubscribe: "swarms.forumSubscribe",
+  swarmsForumPage: "swarms.forumPage",
+  swarmsSubscribe: "swarms.subscribe",
+  swarmsBoardSubscribe: "swarms.boardSubscribe",
+  swarmsBoardClaim: "swarms.boardClaim",
+  swarmsBoardWrite: "swarms.boardWrite",
+  swarmsBoardDelete: "swarms.boardDelete",
   findingsMerge: "findings.merge",
   findingsUnmerge: "findings.unmerge",
   findingsStartWorkflow: "findings.startWorkflow",
@@ -2401,6 +2425,29 @@ const WsAssetsCreateUrlRpc = Rpc.make(WS_METHODS.assetsCreateUrl, {
   payload: AssetCreateUrlInput,
   success: AssetCreateUrlResult,
   error: Schema.Union([AssetAccessError, EnvironmentAuthorizationError]),
+});
+
+const WsAssetsRequestDownloadRpc = Rpc.make(WS_METHODS.assetsRequestDownload, {
+  payload: AssetDownloadRequestInput,
+  success: AssetDownloadRequestEvent,
+  error: Schema.Union([
+    AssetAccessError,
+    AssetDownloadTooManyRequestsError,
+    EnvironmentAuthorizationError,
+  ]),
+  stream: true,
+});
+
+const WsAssetsSubscribeDownloadRequestsRpc = Rpc.make(WS_METHODS.assetsSubscribeDownloadRequests, {
+  payload: Schema.Struct({}),
+  success: AssetDownloadRequestsEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsAssetsDecideDownloadRequestRpc = Rpc.make(WS_METHODS.assetsDecideDownloadRequest, {
+  payload: AssetDownloadDecisionInput,
+  error: Schema.Union([AssetDownloadDecisionError, EnvironmentAuthorizationError]),
 });
 
 const WsAssetsPersistChatAttachmentsRpc = Rpc.make(WS_METHODS.assetsPersistChatAttachments, {
@@ -3982,6 +4029,38 @@ export const WsRpcGroup = RpcGroup.make(
     error: swarmRpcError,
     stream: true,
   }),
+  Rpc.make(WS_METHODS.swarmsForumPage, {
+    payload: SwarmForumPageInput,
+    success: SwarmForumPageResult,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsSubscribe, {
+    payload: Schema.Struct({}),
+    success: SwarmDirectoryEvent,
+    error: swarmRpcError,
+    stream: true,
+  }),
+  Rpc.make(WS_METHODS.swarmsBoardSubscribe, {
+    payload: SwarmKey,
+    success: SwarmBoardEvent,
+    error: swarmRpcError,
+    stream: true,
+  }),
+  Rpc.make(WS_METHODS.swarmsBoardClaim, {
+    payload: SwarmBoardClaimInput,
+    success: SwarmBoardClaimDetail,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsBoardWrite, {
+    payload: SwarmBoardWriteRpcInput,
+    success: SwarmBoardWriteResult,
+    error: swarmRpcError,
+  }),
+  Rpc.make(WS_METHODS.swarmsBoardDelete, {
+    payload: SwarmBoardDeleteInput,
+    success: Schema.Struct({}),
+    error: swarmRpcError,
+  }),
   WsFindingsMergeRpc,
   WsFindingsUnmergeRpc,
   WsFindingsStartWorkflowRpc,
@@ -4112,6 +4191,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentSessionsScanRpc,
   WsAgentSessionsImportRpc,
   WsAssetsCreateUrlRpc,
+  WsAssetsRequestDownloadRpc,
+  WsAssetsSubscribeDownloadRequestsRpc,
+  WsAssetsDecideDownloadRequestRpc,
   WsAssetsPersistChatAttachmentsRpc,
   WsAttachmentsCreateUploadUrlRpc,
   WsAttachmentsDeleteRpc,

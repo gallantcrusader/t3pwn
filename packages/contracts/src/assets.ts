@@ -35,6 +35,8 @@ export const AssetResource = Schema.Union([
   Schema.TaggedStruct("media-file", {
     threadId: ThreadId,
     path: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
+    // Any file type. The URL carries the download disposition only when the session may download
+    // without asking (requireDownloadApproval); otherwise it serves the bytes for reading.
     disposition: Schema.optionalKey(Schema.Literal("attachment")),
     // Written relative to the thread's workspace, so only that host's file is meant.
     hostOnly: Schema.optionalKey(Schema.Literal(true)),
@@ -42,6 +44,8 @@ export const AssetResource = Schema.Union([
   Schema.TaggedStruct("draft-workspace-file", {
     cwd: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
     path: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
+    // Any file type. The URL carries the download disposition only when the session may download
+    // without asking (requireDownloadApproval); otherwise it serves the bytes for reading.
     disposition: Schema.optionalKey(Schema.Literal("attachment")),
   }),
   Schema.TaggedStruct("attachment", {
@@ -92,12 +96,14 @@ export const AssetImageDimensions = Schema.Struct({
 });
 export type AssetImageDimensions = typeof AssetImageDimensions.Type;
 
+// The signed token carries the workspace root and path, base64-encoded.
+const AssetRelativeUrl = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(16_384),
+  Schema.isPattern(/^\/api\/assets\/(?!\.{1,2}\/)[\w.-]+\/(?!(?:\.|%2[eE]){1,2}$)[^/\\?#\s]+$/u),
+);
+
 export const AssetCreateUrlResult = Schema.Struct({
-  // The signed token carries the workspace root and path, base64-encoded.
-  relativeUrl: TrimmedNonEmptyString.check(
-    Schema.isMaxLength(16_384),
-    Schema.isPattern(/^\/api\/assets\/(?!\.{1,2}\/)[\w.-]+\/(?!(?:\.|%2[eE]){1,2}$)[^/\\?#\s]+$/u),
-  ),
+  relativeUrl: AssetRelativeUrl,
   expiresAt: Schema.Number,
   sourcePath: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
@@ -108,6 +114,91 @@ export const AssetCreateUrlResult = Schema.Struct({
   mcpAppDocumentProof: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type AssetCreateUrlResult = typeof AssetCreateUrlResult.Type;
+
+export const AssetDownloadRequestId = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
+export type AssetDownloadRequestId = typeof AssetDownloadRequestId.Type;
+
+/** A host file to take out of the app. The server adds the attachment disposition. */
+export const AssetDownloadResource = Schema.Union([
+  Schema.TaggedStruct("media-file", {
+    threadId: ThreadId,
+    path: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
+  }),
+  Schema.TaggedStruct("draft-workspace-file", {
+    cwd: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
+    path: TrimmedNonEmptyString.check(Schema.isMaxLength(ASSET_PATH_MAX_LENGTH)),
+  }),
+]);
+export type AssetDownloadResource = typeof AssetDownloadResource.Type;
+
+export const AssetDownloadRequestInput = Schema.Struct({
+  resource: AssetDownloadResource,
+});
+export type AssetDownloadRequestInput = typeof AssetDownloadRequestInput.Type;
+
+/** `pending` is sent once, and only when someone has to be asked. File errors fail the stream. */
+export const AssetDownloadRequestEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("pending") }),
+  Schema.Struct({
+    type: Schema.Literal("approved"),
+    relativeUrl: AssetRelativeUrl,
+    expiresAt: Schema.Number,
+    fileName: TrimmedNonEmptyString,
+    byteLength: NonNegativeInt,
+  }),
+  Schema.Struct({ type: Schema.Literal("denied") }),
+  Schema.Struct({ type: Schema.Literal("expired") }),
+]);
+export type AssetDownloadRequestEvent = typeof AssetDownloadRequestEvent.Type;
+
+export class AssetDownloadTooManyRequestsError extends Schema.TaggedError<AssetDownloadTooManyRequestsError>()(
+  "AssetDownloadTooManyRequestsError",
+  {},
+) {
+  override get message(): string {
+    return "Too many download requests. Try again in a few minutes.";
+  }
+}
+
+/** What an approver sees. No URL, no token, no session id. */
+export const AssetDownloadRequest = Schema.Struct({
+  requestId: AssetDownloadRequestId,
+  /** What the requesting device calls itself, clamped by the server. */
+  requesterLabel: TrimmedNonEmptyString,
+  fileName: TrimmedNonEmptyString,
+  path: TrimmedNonEmptyString,
+  byteLength: NonNegativeInt,
+});
+export type AssetDownloadRequest = typeof AssetDownloadRequest.Type;
+
+export const AssetDownloadRequestsEvent = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("snapshot"),
+    requests: Schema.Array(AssetDownloadRequest),
+  }),
+  Schema.Struct({ type: Schema.Literal("upsert"), request: AssetDownloadRequest }),
+  Schema.Struct({ type: Schema.Literal("removed"), requestId: AssetDownloadRequestId }),
+]);
+export type AssetDownloadRequestsEvent = typeof AssetDownloadRequestsEvent.Type;
+
+export const AssetDownloadDecisionInput = Schema.Struct({
+  requestId: AssetDownloadRequestId,
+  decision: Schema.Literals(["approve", "deny"]),
+});
+export type AssetDownloadDecisionInput = typeof AssetDownloadDecisionInput.Type;
+
+export class AssetDownloadDecisionError extends Schema.TaggedError<AssetDownloadDecisionError>()(
+  "AssetDownloadDecisionError",
+  {
+    reason: Schema.Literals(["not_found", "own_request"]),
+  },
+) {
+  override get message(): string {
+    return this.reason === "own_request"
+      ? "A download request cannot be answered by the device that made it."
+      : "The download request is no longer waiting.";
+  }
+}
 
 export const ATTACHMENT_UPLOAD_URL_TTL_MS = 10 * 60_000;
 

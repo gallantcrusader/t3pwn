@@ -33,6 +33,7 @@ import type * as ThreadManagement from "../../../orchestration-v2/ThreadManageme
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
+import * as Swarms from "../../../swarms/SwarmService.ts";
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
 import { ThreadToolkit } from "./tools.ts";
@@ -555,6 +556,20 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message: "group requires `group` with an id and name.",
+        });
+      }
+      // Clients list a swarm's member in the swarm's folder, whatever group the thread stores.
+      if (
+        input.action === "group" &&
+        Option.isSome(
+          yield* (yield* Swarms.SwarmService)
+            .swarmOfThread(projection.thread.id)
+            .pipe(Effect.mapError(unavailable)),
+        )
+      ) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "This thread is in a swarm's folder. A swarm decides which threads are in it.",
         });
       }
       // Repeating a call, or renaming the thread's own group, is safe. Moving is the user's call.

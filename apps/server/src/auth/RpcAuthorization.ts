@@ -6,6 +6,7 @@ import {
   authScopeRequiredResponse,
   AssetCreateUrlInput,
   AuthAccessReadScope,
+  AuthAccessWriteScope,
   ServerSettingsPatch,
   ProviderInstanceMutation,
   requiredScopesForServerSettingsPatch,
@@ -253,6 +254,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.swarmsList]: AuthOrchestrationReadScope,
   [WS_METHODS.swarmsGet]: AuthOrchestrationReadScope,
   [WS_METHODS.swarmsForumSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.swarmsForumPage]: AuthOrchestrationReadScope,
+  [WS_METHODS.swarmsSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.swarmsBoardSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.swarmsBoardClaim]: AuthOrchestrationReadScope,
   [WS_METHODS.securityWorkflowsList]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.homeWidgetsSubscribe]: AuthOrchestrationReadScope,
@@ -331,6 +336,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentSessionsScan]: AuthOrchestrationReadScope,
   [WS_METHODS.agentSessionsImport]: AuthOrchestrationOperateScope,
   [WS_METHODS.assetsCreateUrl]: AuthOrchestrationReadScope,
+  [WS_METHODS.assetsRequestDownload]: AuthFilesystemReadScope,
+  [WS_METHODS.assetsSubscribeDownloadRequests]: AuthAccessWriteScope,
   [WS_METHODS.assetsPersistChatAttachments]: AuthOrchestrationOperateScope,
   [WS_METHODS.attachmentsCreateUploadUrl]: AuthOrchestrationOperateScope,
   [WS_METHODS.attachmentsDelete]: AuthOrchestrationOperateScope,
@@ -468,6 +475,10 @@ const requiredScopesForRpcCall = (
         ? AuthFilesystemReadScope
         : AuthOrchestrationReadScope,
     ];
+  }
+  // The stream carries host paths, which filesystem:read guards everywhere else.
+  if (method === WS_METHODS.assetsSubscribeDownloadRequests) {
+    return [AuthAccessWriteScope, AuthFilesystemReadScope];
   }
   if (method === WS_METHODS.serverUpdateSettings) return requiredScopesForSettingsUpdate(payload);
   // These send the credential they are given to a URL the caller names, as a saved setting would.

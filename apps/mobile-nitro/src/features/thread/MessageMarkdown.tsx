@@ -1,15 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  AssetResource,
-  EnvironmentId,
-  OrchestrationV2MessageMediaSizes,
-  OrchestrationV2ProjectedTurnItem,
-  ScopedThreadRef,
+import {
+  type AssetResource,
+  AuthFilesystemReadScope,
+  type EnvironmentId,
+  type OrchestrationV2MessageMediaSizes,
+  type OrchestrationV2ProjectedTurnItem,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { markdownImageSizeKey } from "@t3tools/shared/markdownLinks";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
+import { fileLinkDownload } from "@t3tools/client-runtime/state/asset-downloads";
 import {
   findLatestTurnChangingFile,
   type ThreadCheckpointSummary,
@@ -27,9 +29,7 @@ import {
 } from "@t3tools/client-runtime/workspace-basename-lookup";
 import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
 import { resolveMarkdownLinkPath, resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
-import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import {
-  fileBasename,
   isAbsolutePath,
   isWindowsAbsolutePath,
   resolveWorkspaceFilePath,
@@ -59,7 +59,7 @@ import { projectEnvironment } from "../../state/projects.ts";
 import { readEnvironmentPreviewTunnelOff } from "../../state/preview.ts";
 import { useOptionalAtomValue } from "../../state/optionalAtom.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { environmentSession, serverEnvironment } from "../../state/server.ts";
+import { environmentSession, serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import {
   environmentProjects,
   environmentThreadDetails,
@@ -73,6 +73,7 @@ import { imageLoaderFor, svgImageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { shareFile, shareUrl, showAlert } from "../../ui/uikit.ts";
 import { openLocalPreview } from "../browser/openLocalPreview.ts";
+import { downloadHostFile, MAX_SHARED_FILE_BYTES } from "../files/FilePreviews.tsx";
 import { openImagePreview } from "../files/openImagePreview.ts";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
 import { forgeMediaUri } from "../forge/forgeMediaSource.ts";
@@ -152,12 +153,7 @@ function threadFilePaths(
     : workspaceRoot !== null
       ? resolveWorkspaceFilePath(resolved, workspaceRoot)
       : null;
-  const name = fileBasename(fullPath ?? resolved);
-  const dot = name.lastIndexOf(".");
-  // apps/mobile offers "Save or share" only for a file it knows how to hand over.
-  const shareable =
-    fullPath !== null && dot >= 0 && hostPreviewMimeTypeFromExtension(name.slice(dot)) !== null;
-  return { open: relativePath ?? resolved, fullPath, relativePath, shareable };
+  return { open: relativePath ?? resolved, fullPath, relativePath };
 }
 
 type MessageReply = Pick<OrchestrationV2ProjectedTurnItem, "sourceThreadId" | "sourceItemId">;
@@ -505,7 +501,6 @@ export function useThreadLinkPress(
   );
 }
 
-const MAX_SHARED_FILE_BYTES = 25 * 1024 * 1024;
 const BARE_URL = /https?:\/\/[^\s<>()[\]"'`]+/g;
 
 const MENU_ICONS: Record<MessageLinkMenuItemId, string> = {
@@ -581,6 +576,7 @@ function threadLinkMenusJson(
   directory: string | null,
   workspaceRoot: string | null,
   checkpoints: ReadonlyArray<ThreadCheckpointSummary>,
+  canReadFiles: boolean,
   resolve: MessageResolver,
 ): string {
   // Bare URLs are links too: the renderer autolinks them, minus the sentence's punctuation.
@@ -610,7 +606,7 @@ function threadLinkMenusJson(
         ...paths,
         changed: latestTurnChangingLinkedFile(paths, checkpoints) !== null,
       },
-    );
+    ).filter((id) => id !== "save" || canReadFiles);
     if (ids.length === 0) continue;
     menus.push({
       url,
@@ -688,12 +684,14 @@ function runLinkMenuAction(
         threadWorkspaceRoot(threadRef),
         environmentHomeDirectory(threadRef.environmentId),
       )?.fullPath;
-      if (fullPath == null) return;
-      void refreshAssetUrl(threadRef.environmentId, {
-        _tag: "media-file",
-        threadId: threadRef.threadId,
-        path: fullPath,
-      })
+      const file = fileLinkDownload({ threadId: threadRef.threadId, fullPath });
+      if (file === null) return;
+      // Only an image or a video leaves without asking the host.
+      if (file.media === null) {
+        downloadHostFile(threadRef.environmentId, file);
+        return;
+      }
+      void refreshAssetUrl(threadRef.environmentId, file.resource)
         .then(async (url) => {
           if (url === null) return;
           // The file itself, not its link: a share target wants the document.
@@ -711,7 +709,7 @@ function runLinkMenuAction(
             shareUrl(url);
             return;
           }
-          await shareFile(new Uint8Array(await response.arrayBuffer()), fileBasename(fullPath));
+          await shareFile(new Uint8Array(await response.arrayBuffer()), file.fileName);
         })
         .catch(() => undefined);
       return;
@@ -1047,9 +1045,21 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   const checkpoints = useOptionalAtomValue(
     hasLinkMenus ? environmentThreadDetails.checkpointSummariesAtom(diffRef) : null,
   );
+  const canReadFiles = useEnvironmentScope(
+    hasLinkMenus ? threadRef.environmentId : null,
+    AuthFilesystemReadScope,
+  );
   const linkMenusJson = useMemo(() => {
     const links = hasLinkMenus
-      ? threadLinkMenusJson(text, threadRef, directory, workspaceRoot, checkpoints ?? [], m)
+      ? threadLinkMenusJson(
+          text,
+          threadRef,
+          directory,
+          workspaceRoot,
+          checkpoints ?? [],
+          canReadFiles,
+          m,
+        )
       : "";
     if (!videoLinks?.aliases.length) return links;
     // Default menus copy the rendered destination, even during streaming.
@@ -1061,7 +1071,17 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
       items.push({ id: "share-video", label: m(msg("Share link")), icon: "square.and.arrow.up" });
     }
     return joinLinksJson(JSON.stringify(videoLinks.aliases.map((url) => ({ url, items }))), links);
-  }, [hasLinkMenus, text, videoLinks, threadRef, directory, workspaceRoot, checkpoints, m]);
+  }, [
+    hasLinkMenus,
+    text,
+    videoLinks,
+    threadRef,
+    directory,
+    workspaceRoot,
+    checkpoints,
+    canReadFiles,
+    m,
+  ]);
   const onLinkMenuAction = useCallback(
     (url: string, id: string) => {
       const target = videoLinks?.targets.get(url);

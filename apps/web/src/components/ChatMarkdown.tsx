@@ -297,6 +297,11 @@ interface ChatMarkdownProps {
   mediaSizes?: OrchestrationV2MessageMediaSizes | undefined;
   workspaceMutationId?: string | null | undefined;
   onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
+  /**
+   * Opens a file where the host shows it. The host shows no thread panel, so no link opens in the
+   * thread's panel or preview, and no diff is offered: `threadRef` only resolves paths and assets.
+   */
+  onOpenFile?: ((path: string, line?: number) => void) | undefined;
   /** Keep one object per configuration (a module constant): it keys the shared parse cache. */
   extensions?: MarkdownExtensions | undefined;
   renderContextReference?: ((reference: ChatMarkdownContextReference) => ReactNode) | undefined;
@@ -773,6 +778,7 @@ function useChatMarkdownState(
     mediaSizes,
     workspaceMutationId,
     onImageExpand,
+    onOpenFile,
     renderContextReference,
     headingLevelOffset = 0,
     sourceControlMedia = false,
@@ -831,7 +837,8 @@ function useChatMarkdownState(
   const openPreview = useAtomCommand(previewEnvironment.open, {
     reportFailure: false,
   });
-  const pullRequestLinking = usePullRequestLinking(threadRef?.environmentId);
+  const panelThreadRef = onOpenFile ? undefined : threadRef;
+  const pullRequestLinking = usePullRequestLinking(panelThreadRef?.environmentId);
   const environmentId = threadRef?.environmentId ?? explicitEnvironmentId ?? null;
   const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
@@ -859,10 +866,11 @@ function useChatMarkdownState(
           environmentId === null ? undefined : readPreparedConnection(environmentId)?.httpBaseUrl,
         createAssetUrl,
         onOpenFile: threadRef
-          ? (path) =>
-              useRightPanelStore
-                .getState()
-                .openFile(threadRef, resolvePanelFilePath(threadRef, path, cwd))
+          ? (path) => {
+              const resolved = resolvePanelFilePath(threadRef, path, cwd);
+              if (onOpenFile) onOpenFile(resolved);
+              else useRightPanelStore.getState().openFile(threadRef, resolved);
+            }
           : undefined,
       });
     void resolvePreview().then(
@@ -922,7 +930,7 @@ function useChatMarkdownState(
     homeDirectory,
   } = useAtomValue(markdownServerConfigFieldsAtom(environmentId));
   const canPreviewFiles =
-    threadRef !== undefined &&
+    panelThreadRef !== undefined &&
     canOperatePreview &&
     (isPreviewSupportedInRuntime() || serverBrowser);
   const revealInFileManagerLabel =
@@ -996,11 +1004,11 @@ function useChatMarkdownState(
         : payload.html,
     );
   };
-  const openChangeRequestLink = useOpenChangeRequestLink(threadRef, pullRequestPanelRef);
+  const openChangeRequestLink = useOpenChangeRequestLink(panelThreadRef, pullRequestPanelRef);
   const startDeferredLinkOpen = () =>
-    startDeferredChangeRequestLinkOpen(pullRequestPanelRef ?? threadRef);
-  const openIssueLink = useOpenIssueLink(threadRef, pullRequestPanelRef);
-  const openDeferredMarkdownLink = useOpenLink(threadRef);
+    startDeferredChangeRequestLinkOpen(pullRequestPanelRef ?? panelThreadRef);
+  const openIssueLink = useOpenIssueLink(panelThreadRef, pullRequestPanelRef);
+  const openDeferredMarkdownLink = useOpenLink(panelThreadRef);
   const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
   const openExternalLink = (href: string) =>
     openInSystemBrowser(href).catch((cause: unknown) => {
@@ -1027,8 +1035,8 @@ function useChatMarkdownState(
     href: string,
   ): (ThreadPullRequestKey & { readonly url: string }) | null => {
     if (
-      threadRef === undefined ||
-      readThreadShell(threadRef) === null ||
+      panelThreadRef === undefined ||
+      readThreadShell(panelThreadRef) === null ||
       !pullRequestLinking.canLink(href)
     )
       return null;
@@ -1036,18 +1044,22 @@ function useChatMarkdownState(
     return parsed === undefined ? null : { ...parsed, url: href };
   };
   const linkedThreadPullRequestFor = (href: string) => {
-    if (threadRef === undefined || !pullRequestLinking.isLinked(readThreadShell(threadRef), href))
+    if (
+      panelThreadRef === undefined ||
+      !pullRequestLinking.isLinked(readThreadShell(panelThreadRef), href)
+    )
       return null;
     const parsed = sourceControlClients.parseChangeRequestUrl(href)?.link;
     return parsed === undefined ? null : { ...parsed, url: href };
   };
   const updateThreadPullRequestLink = async (href: string, linked: boolean) => {
-    if (threadRef === undefined || (!linked && linkedThreadPullRequestFor(href) === null)) return;
-    if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
-    await pullRequestLinking.changeLink(threadRef, href, linked);
+    if (panelThreadRef === undefined || (!linked && linkedThreadPullRequestFor(href) === null))
+      return;
+    if (!readEnvironmentScope(panelThreadRef.environmentId, AuthOrchestrationOperateScope)) return;
+    await pullRequestLinking.changeLink(panelThreadRef, href, linked);
   };
   const openExternalLinkInPreview = (url: string) => {
-    if (!threadRef || !canOperatePreview) {
+    if (!panelThreadRef || !canOperatePreview) {
       return Promise.resolve(
         AsyncResult.failure<void, BrowserPreviewUnavailableError>(
           Cause.fail(
@@ -1058,8 +1070,8 @@ function useChatMarkdownState(
         ),
       );
     }
-    return openUrlInPreview({ threadRef, url, openPreview }).then((result) => {
-      if (result._tag === "Success") recordVisitForThread(threadRef, url);
+    return openUrlInPreview({ threadRef: panelThreadRef, url, openPreview }).then((result) => {
+      if (result._tag === "Success") recordVisitForThread(panelThreadRef, url);
       else if (!isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         if (isBrowserSettingsReadError(error)) {
@@ -1076,8 +1088,10 @@ function useChatMarkdownState(
     });
   };
   const openMarkdownFileInPreview = (path: string) => {
-    const preparedConnection = threadRef ? readPreparedConnection(threadRef.environmentId) : null;
-    if (!threadRef || !canOperatePreview || preparedConnection === null) {
+    const preparedConnection = panelThreadRef
+      ? readPreparedConnection(panelThreadRef.environmentId)
+      : null;
+    if (!panelThreadRef || !canOperatePreview || preparedConnection === null) {
       return Promise.resolve(
         AsyncResult.failure<void, BrowserPreviewUnavailableError>(
           Cause.fail(
@@ -1089,7 +1103,7 @@ function useChatMarkdownState(
       );
     }
     return openFileInPreview({
-      threadRef,
+      threadRef: panelThreadRef,
       filePath: path,
       workspaceRoot: cwd,
       httpBaseUrl: preparedConnection.httpBaseUrl,
@@ -1186,16 +1200,21 @@ function useChatMarkdownState(
   };
   const openFileInPanel = (fileLinkMeta: MarkdownFileLinkMeta, panelPath: string) => {
     if (!threadRef) return;
-    const openAt = (path: string) =>
-      useRightPanelStore
-        .getState()
-        .openFile(threadRef, resolvePanelFilePath(threadRef, path, cwd), fileLinkMeta.line);
+    const openAt = (path: string) => {
+      const resolved = resolvePanelFilePath(threadRef, path, cwd);
+      if (onOpenFile) onOpenFile(resolved, fileLinkMeta.line);
+      else useRightPanelStore.getState().openFile(threadRef, resolved, fileLinkMeta.line);
+    };
     if (
       fileLinkMeta.workspaceLookupPath === null ||
       !cwd ||
       workspaceLinkLookupQuery(panelPath, cwd) === null
     ) {
       openAt(panelPath);
+      return;
+    }
+    if (onOpenFile) {
+      void findWorkspaceFileMatch(fileLinkMeta).then((match) => openAt(match ?? panelPath));
       return;
     }
     // Anything the user opens in this panel meanwhile, such as a file from the picker, wins.
@@ -1216,6 +1235,7 @@ function useChatMarkdownState(
   // offers no diff.
   const resolveOpenInDiff = (fileLinkMeta: MarkdownFileLinkMeta) => {
     const linkPath = fileLinkMeta.workspaceRelativePath;
+    if (onOpenFile) return null;
     if (!threadRef || linkPath === null || !cwd || cwd !== threadPanelRoot(threadRef)) return null;
     if (scopedThreadKey(rightPanelHostRef(threadRef)) !== scopedThreadKey(threadRef)) return null;
     const found = findLatestTurnChangingFile(readThreadCheckpointSummaries(threadRef), linkPath);
@@ -1364,6 +1384,8 @@ function useChatMarkdownState(
     onTaskListChange,
     onUseArtifactTemplate,
     onRunShellCommand,
+    onOpenFile,
+    panelThreadRef,
     openChangeRequestLink,
     startDeferredLinkOpen,
     openIssueLink,
@@ -1590,6 +1612,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       imageBaseDir,
       markdownFileLinkMetaByHref,
       threadRef,
+      panelThreadRef,
       openMarkdownMedia,
       openChangeRequestLink,
       startDeferredLinkOpen,
@@ -1628,7 +1651,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       return environmentId ? (
         <MarkdownThreadLink
           environmentId={environmentId}
-          threadRef={threadRef}
+          threadRef={panelThreadRef}
           link={threadLink}
           label={label}
         />
@@ -1721,13 +1744,14 @@ const CHAT_MARKDOWN_COMPONENTS = {
                     environmentId: environmentId ?? undefined,
                     projectId: threadRef ? readThreadShell(threadRef)?.projectId : undefined,
                     primaryEnvironmentId: appAtomRegistry.get(primaryEnvironmentIdAtom),
-                    lendHostProject: threadRef !== undefined,
+                    lendHostProject: panelThreadRef !== undefined,
                   });
                   if (target !== null) preloadPullRequestDetailPanel();
                 }
               : undefined;
       const canOpenInPreview =
-        canOperatePreview && Boolean(threadRef && isPreviewAvailableFor(threadRef.environmentId));
+        canOperatePreview &&
+        Boolean(panelThreadRef && isPreviewAvailableFor(panelThreadRef.environmentId));
       const linkChildren = <MarkdownLinkContext value>{children}</MarkdownLinkContext>;
       const link = (
         <a
@@ -1993,6 +2017,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       renderContextReference,
       fileLinkChip,
       resolvedTheme,
+      onOpenFile,
     } = use(ChatMarkdownRendererContext);
     const insideLink = use(MarkdownLinkContext);
     const imageExpand = insideLink ? undefined : expandMedia;
@@ -2039,7 +2064,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
                   threadId: threadRef.threadId,
                   path: filePath,
                 },
-                onOpen: () => useRightPanelStore.getState().openFile(threadRef, filePath),
+                onOpen: () =>
+                  onOpenFile
+                    ? onOpenFile(filePath)
+                    : useRightPanelStore.getState().openFile(threadRef, filePath),
                 workspaceMutationId,
               }
             : imageSource._tag === "Direct"
@@ -2176,6 +2204,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           workspaceRoot={cwd}
           workspaceMutationId={workspaceMutationId}
           onImageExpand={imageExpand}
+          onOpenFile={onOpenFile}
         />
       );
     }

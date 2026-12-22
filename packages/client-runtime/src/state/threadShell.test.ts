@@ -3,6 +3,9 @@ import {
   ProjectId,
   RunId,
   RuntimeRequestId,
+  SwarmId,
+  swarmGroupId,
+  swarmTag,
   ThreadId,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
@@ -18,7 +21,8 @@ import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { presentThreadShell } from "./models.ts";
-import { applyShellStreamEvent } from "./shellReducer.ts";
+import { applyShellStreamEvent, replaceShellArrayAt } from "./shellReducer.ts";
+import { applySwarmDirectoryEvent, EMPTY_SWARM_DIRECTORY, type SwarmDirectory } from "./swarms.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
 import { isThreadWorking } from "./threadInbox.ts";
 import { filterVisibleThreadListThreads } from "./threadList.ts";
@@ -52,6 +56,9 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
   const threadFamilyAtom = (familyEnvironmentId: EnvironmentId, threadId: ThreadId) =>
     familyAtom(JSON.stringify([familyEnvironmentId, threadId]));
   const threadGroupsEnabledAtom = Atom.family((_environmentId: EnvironmentId) => Atom.make(true));
+  const swarmDirectoryAtom = Atom.family((_environmentId: EnvironmentId) =>
+    Atom.make<SwarmDirectory>(EMPTY_SWARM_DIRECTORY),
+  );
   const catalogValueAtom = Atom.make({
     isReady: true,
     entries: new Map(
@@ -78,6 +85,7 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
     shellStateAtom,
     threadFamilyAtom,
     threadGroupsEnabledAtom,
+    swarmDirectoryAtom,
     threads: createEnvironmentThreadShellAtoms({
       catalogValueAtom,
       snapshotAtom,
@@ -86,6 +94,7 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
       threadFamilyAtom,
       hiddenThreadTagsAtom: () => Atom.make(null),
       threadGroupsEnabledAtom,
+      swarmDirectoryAtom,
     }),
   };
 }
@@ -113,6 +122,81 @@ describe("v2 thread shell lists", () => {
 
     registry.set(threadGroupsEnabledAtom(remoteEnvironmentId), true);
     expect(groups()).toEqual([group, group]);
+  });
+
+  it("lists a swarm's member threads as its folder, also while Thread groups is off", () => {
+    const { registry, threads, snapshotAtom, threadGroupsEnabledAtom, swarmDirectoryAtom } =
+      makeHarness();
+    const swarmId = SwarmId.make("3f2b8c1e-7a4d-4e9b-8c6f-1d2e3a4b5c6d");
+    const tags = [swarmTag(swarmId)];
+    const member = { ...v2ThreadShell, id: ThreadId.make("member"), tags };
+    // A member's subagent inherits the tag without joining the swarm.
+    const helper = { ...v2ThreadShell, id: ThreadId.make("helper"), tags };
+    const other = {
+      ...v2ThreadShell,
+      id: ThreadId.make("other"),
+      group: { id: "launch", name: "Launch week" },
+    };
+    const directory = (title: string) =>
+      applySwarmDirectoryEvent(undefined, {
+        type: "snapshot",
+        swarms: [
+          {
+            id: swarmId,
+            projectId: v2ThreadShell.projectId,
+            title,
+            status: "running",
+            createdAt: "2026-11-01T00:00:00.000Z",
+            members: [
+              {
+                handle: "ada",
+                ordinal: 0,
+                threadId: member.id,
+                instanceId: v2ThreadShell.providerInstanceId,
+              },
+            ],
+          },
+        ],
+      })!;
+    const listed = () => registry.get(threads.environmentThreadsAtom(environmentId));
+    const groups = () => listed().map((thread) => thread.group ?? null);
+    const folder = (name: string) => ({ id: swarmGroupId(swarmId), name });
+    registry.set(threadGroupsEnabledAtom(environmentId), false);
+    registry.set(swarmDirectoryAtom(environmentId), directory("Port the parser"));
+
+    // No loaded thread carries a swarm tag, so the directory is not read.
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [other] });
+    expect(registry.get(threads.swarmDirectoriesAtom).size).toBe(0);
+
+    const loaded = [member, helper, other];
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: loaded });
+    expect(groups()).toEqual([folder("Port the parser"), null, null]);
+    expect(registry.get(threads.swarmDirectoriesAtom).has(environmentId)).toBe(true);
+
+    // A snapshot that only moves the cursor keeps the list, so nothing built from it is rebuilt.
+    const before = listed();
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: loaded,
+      snapshotSequence: v2ShellSnapshot.snapshotSequence + 1,
+    });
+    expect(listed()).toBe(before);
+
+    // Another row's update leaves the member's row as it was.
+    const memberRow = listed()[0];
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: replaceShellArrayAt(loaded, 2, { ...other, title: "Renamed" }),
+    });
+    expect(listed()[0]).toBe(memberRow);
+    expect(listed()[2]).toMatchObject({ title: "Renamed", group: null });
+
+    registry.set(swarmDirectoryAtom(environmentId), directory("Port the lexer"));
+    expect(groups()).toEqual([folder("Port the lexer"), null, null]);
+
+    registry.set(swarmDirectoryAtom(environmentId), EMPTY_SWARM_DIRECTORY);
+    registry.set(threadGroupsEnabledAtom(environmentId), true);
+    expect(groups()).toEqual([null, null, other.group]);
   });
 
   it("hides a moved thread's copy only once its continuation is known to be archived or deleted", () => {

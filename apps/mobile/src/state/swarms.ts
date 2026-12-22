@@ -1,19 +1,25 @@
-import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
 import { createSwarmState } from "@t3tools/client-runtime/state/swarms";
-import { WS_METHODS } from "@t3tools/contracts";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { serverEnvironment } from "./server";
 
 export const {
   list: swarmsList,
+  directory: swarmDirectory,
   forum: swarmForum,
+  forumPage: swarmsForumPage,
+  forumPost: swarmForumPost,
+  forumPageAvailable: swarmForumPageAvailable,
+  boardAvailable: swarmBoardAvailable,
+  board: swarmBoard,
+  boardClaim: swarmsBoardClaim,
+  boardWrite: swarmsBoardWrite,
+  boardDelete: swarmsBoardDelete,
+  threadSwarmIdAtom,
   post: swarmsPost,
+  start: swarmsStart,
+  stop: swarmsStop,
+  resume: swarmsResume,
   delete: swarmsDelete,
-} = createSwarmState(connectionAtomRuntime);
-export const swarmsStop = createEnvironmentRpcCommand(connectionAtomRuntime, {
-  label: "environment-data:swarms:stop",
-  tag: WS_METHODS.swarmsStop,
-});
-export const swarmsResume = createEnvironmentRpcCommand(connectionAtomRuntime, {
-  label: "environment-data:swarms:resume",
-  tag: WS_METHODS.swarmsResume,
+} = createSwarmState(connectionAtomRuntime, {
+  serverConfigValueAtom: serverEnvironment.configValueAtom,
 });

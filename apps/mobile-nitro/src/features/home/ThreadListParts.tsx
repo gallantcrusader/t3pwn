@@ -1,5 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
+import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { swarmAgentToneLabel, swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
 import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
   resolveThreadListSnoozeMenuSelection,
@@ -8,6 +11,8 @@ import {
   type ThreadListGroupHeading,
 } from "@t3tools/client-runtime/state/thread-list";
 import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
+import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
+import { SwarmId, swarmIdFromGroupId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
@@ -17,7 +22,10 @@ import { Platform } from "nitro-ui-core";
 import { useRef } from "react";
 import { Text, View } from "nitro-ui-renderer";
 
-import { useMessages } from "../../i18n/messages.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
+import { selectSplitDetail, useSplitRole } from "../../navigation/splitView.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
+import { swarmsResume, swarmsStop } from "../../state/swarms.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -28,6 +36,7 @@ import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme, type Theme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
+import { SwarmAgentStrip } from "../swarms/SwarmParts.tsx";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import { runThreadGroupHeadingAction, ungroupThreadGroup } from "./threadGroupActions.ts";
 import { chooseCustomSnooze } from "./threadListActions.ts";
@@ -99,6 +108,9 @@ const GROUP_MENU_ACTION_IDS = {
   wake: "group:wake",
   snooze: "group:snooze",
   snoozeCustom: "snooze:custom",
+  swarmForum: "swarm:forum",
+  swarmStop: "swarm:stop",
+  swarmResume: "swarm:resume",
 } as const;
 const GROUP_HEADER_MIN_HEIGHT = Platform.OS === "android" ? 48 : 44;
 const GROUP_CHEVRON_LAYOUT = { width: 20, alignItems: "flex-start" as const };
@@ -123,7 +135,8 @@ const GROUP_PRESSABLE_LAYOUT = {
 
 /**
  * apps/mobile's ThreadListGroupHeader: toggles a group's rows, and long press or ⋯ pins, settles,
- * snoozes or edits it.
+ * snoozes or edits it. A swarm's folder shows its agents in place of the count, and its menu opens
+ * the forum and stops or resumes the swarm; the swarm owns the folder, so it has no Edit or Ungroup.
  */
 export function ThreadGroupHeader(props: {
   readonly heading: ThreadListGroupHeading;
@@ -138,12 +151,22 @@ export function ThreadGroupHeader(props: {
   readonly canSnooze: boolean;
   /** The snooze presets of the heading's first machine. */
   readonly snoozePresetSettings: ReadonlyArray<SnoozePresetSetting> | undefined;
+  /** A swarm folder's machine's providers, for its agents' marks. */
+  readonly providers?: ReadonlyArray<ThreadListProvider> | undefined;
   readonly onToggle: () => void;
   readonly sidebarPane?: boolean;
 }) {
   const theme = useTheme();
   const m = useMessages();
   const { heading } = props;
+  const { swarm } = heading;
+  const swarmId = swarmIdFromGroupId(heading.group.id);
+  const swarmFolder = swarmId !== undefined;
+  // A swarm's threads are all on one machine.
+  const environmentId = heading.environmentIds[0]!;
+  const canStopSwarm = useAtomValue(swarmsStop.permissionAtom(environmentId));
+  const canResumeSwarm = useAtomValue(swarmsResume.permissionAtom(environmentId));
+  const splitRole = useSplitRole();
   const sidebarPane = props.sidebarPane === true;
   const titleColor = sidebarPane ? theme.drawerForeground : theme.foreground;
   const mutedColor = sidebarPane ? theme.drawerForegroundMuted : theme.muted;
@@ -176,21 +199,49 @@ export function ThreadGroupHeader(props: {
       disabled: !props.canSettle,
     },
   ];
-  const editEntries: ReadonlyArray<MenuEntry> = [
-    {
-      id: GROUP_MENU_ACTION_IDS.edit,
-      title: m(msg("Edit group")),
-      systemImage: "pencil",
-      disabled: !props.canEdit,
-    },
-    {
-      id: GROUP_MENU_ACTION_IDS.ungroup,
-      title: m(msg("Ungroup threads")),
-      systemImage: "list.bullet.indent",
-      disabled: !props.canEdit,
-      destructive: true,
-    },
-  ];
+  const swarmEntries: ReadonlyArray<MenuEntry> = swarmFolder
+    ? [
+        {
+          id: GROUP_MENU_ACTION_IDS.swarmForum,
+          title: m(msg("Open forum")),
+          systemImage: "bubble.left.and.bubble.right",
+        },
+        ...(swarm === null
+          ? []
+          : [
+              swarm.status === "running"
+                ? {
+                    id: GROUP_MENU_ACTION_IDS.swarmStop,
+                    title: m(msg("Stop swarm")),
+                    systemImage: "stop.fill",
+                    disabled: !canStopSwarm,
+                  }
+                : {
+                    id: GROUP_MENU_ACTION_IDS.swarmResume,
+                    title: m(msg("Resume swarm")),
+                    systemImage: "play.fill",
+                    disabled: !canResumeSwarm,
+                  },
+            ]),
+      ]
+    : [];
+  const editEntries: ReadonlyArray<MenuEntry> = swarmFolder
+    ? []
+    : [
+        {
+          id: GROUP_MENU_ACTION_IDS.edit,
+          title: m(msg("Edit group")),
+          systemImage: "pencil",
+          disabled: !props.canEdit,
+        },
+        {
+          id: GROUP_MENU_ACTION_IDS.ungroup,
+          title: m(msg("Ungroup threads")),
+          systemImage: "list.bullet.indent",
+          disabled: !props.canEdit,
+          destructive: true,
+        },
+      ];
   const wakeEntry: MenuEntry = {
     id: GROUP_MENU_ACTION_IDS.wake,
     title: m(msg("Wake group")),
@@ -199,13 +250,14 @@ export function ThreadGroupHeader(props: {
   };
   // The long-press menu lists the snooze presets in a submenu.
   const contextMenuItems = (): ReadonlyArray<MenuEntry> => {
-    if (snoozed) return [...leadingEntries, wakeEntry, ...editEntries];
+    if (snoozed) return [...swarmEntries, ...leadingEntries, wakeEntry, ...editEntries];
     const presets = resolveThreadListSnoozePresets(
       { secondary: "snooze", now: new Date().toISOString(), presets: props.snoozePresetSettings },
       m,
     );
     shownSnoozePresets.current = presets;
     return [
+      ...swarmEntries,
       ...leadingEntries,
       {
         id: GROUP_MENU_ACTION_IDS.snooze,
@@ -232,6 +284,7 @@ export function ThreadGroupHeader(props: {
   };
   // The ⋯ menu has no submenus, so its Snooze group asks for a custom time, as the selection bar's More menu does.
   const overflowMenuItems: ReadonlyArray<MenuItem> = [
+    ...swarmEntries,
     ...leadingEntries,
     snoozed
       ? wakeEntry
@@ -251,7 +304,40 @@ export function ThreadGroupHeader(props: {
     ...(entry.disabled === undefined ? {} : { disabled: entry.disabled }),
     ...(entry.destructive === undefined ? {} : { destructive: entry.destructive }),
   }));
+  const setSwarmRunning = async (running: boolean) => {
+    if (swarmId === undefined) return;
+    const input = { swarmId: SwarmId.make(swarmId) };
+    const result = await (running
+      ? runAtomCommand(
+          appAtomRegistry,
+          swarmsResume,
+          { environmentId, input: { ...input, creationSource: "mobile" } },
+          { reportFailure: false },
+        )
+      : runAtomCommand(
+          appAtomRegistry,
+          swarmsStop,
+          { environmentId, input },
+          { reportFailure: false },
+        ));
+    if (result._tag === "Success") return;
+    alert(
+      running ? mNow(msg("Could not resume the swarm")) : mNow(msg("Could not stop the swarm")),
+      swarmFailureMessage(squashAtomCommandFailure(result), mNow),
+    );
+  };
   const handleMenuAction = (id: string) => {
+    if (id === GROUP_MENU_ACTION_IDS.swarmForum && swarmId !== undefined) {
+      selectSplitDetail<DetailRoutes, "Swarm">(navigation, splitRole, "Swarm", {
+        environmentId,
+        swarmId: SwarmId.make(swarmId),
+      });
+      return;
+    }
+    if (id === GROUP_MENU_ACTION_IDS.swarmStop && canStopSwarm) return void setSwarmRunning(false);
+    if (id === GROUP_MENU_ACTION_IDS.swarmResume && canResumeSwarm) {
+      return void setSwarmRunning(true);
+    }
     if (id === GROUP_MENU_ACTION_IDS.edit) navigation.push("ThreadGroupEdit", heading.group);
     if (id === GROUP_MENU_ACTION_IDS.ungroup) void ungroupThreadGroup(heading.group);
     if (id === GROUP_MENU_ACTION_IDS.pin && props.canPin) {
@@ -313,7 +399,11 @@ export function ThreadGroupHeader(props: {
               color={mutedColor}
             />
           </View>
-          {heading.group.icon ? <ThreadGroupIcon icon={heading.group.icon} size={18} /> : null}
+          {swarmFolder ? (
+            <Icon name="person.2" size={16} color={heading.active ? titleColor : mutedColor} />
+          ) : heading.group.icon ? (
+            <ThreadGroupIcon icon={heading.group.icon} size={18} />
+          ) : null}
           <Text
             fontSize={14}
             fontWeight="medium"
@@ -324,7 +414,7 @@ export function ThreadGroupHeader(props: {
           >
             {heading.group.name}
           </Text>
-          {heading.dot !== null ? (
+          {heading.dot !== null && swarm === null ? (
             <View
               layout={GROUP_DOT_LAYOUT}
               style={{ background: FOLDER_DOT_COLOR[heading.dot](theme), cornerRadius: 3 }}
@@ -346,16 +436,24 @@ export function ThreadGroupHeader(props: {
               </Text>
             </View>
           ) : null}
-          <Text
-            fontSize={12}
-            color={mutedColor}
-            textAlign="center"
-            numberOfLines={1}
-            iosRenderer="core-text"
-            layout={GROUP_COUNT_LAYOUT}
-          >
-            {countLabel}
-          </Text>
+          {swarm === null ? (
+            <Text
+              fontSize={12}
+              color={mutedColor}
+              textAlign="center"
+              numberOfLines={1}
+              iosRenderer="core-text"
+              layout={GROUP_COUNT_LAYOUT}
+            >
+              {countLabel}
+            </Text>
+          ) : (
+            <SwarmAgentStrip
+              agents={swarm.agents}
+              providers={props.providers}
+              surface={sidebarPane ? theme.drawer : theme.screen}
+            />
+          )}
         </Pressable>
       </ContextMenu>
       <View layout={GROUP_OVERFLOW_LAYOUT}>
@@ -363,7 +461,19 @@ export function ThreadGroupHeader(props: {
         <MenuOverlay
           items={overflowMenuItems}
           onSelect={handleMenuAction}
-          accessibilityTitle={m(msg`Group actions for ${{ name: heading.group.name }}`)}
+          accessibilityTitle={
+            swarm === null
+              ? m(msg`Group actions for ${{ name: heading.group.name }}`)
+              : // Nitro views carry no accessibility label, so the menu button reads the agents.
+                [
+                  m(msg`Swarm actions for ${{ name: heading.group.name }}`),
+                  ...swarm.agents.map((agent) =>
+                    m(
+                      msg`${{ handle: agent.handle }}: ${{ state: swarmAgentToneLabel(agent.tone, m) }}`,
+                    ),
+                  ),
+                ].join(", ")
+          }
         />
       </View>
     </View>

@@ -1,5 +1,5 @@
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import type { ChatAttachment, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ChatAttachment, EnvironmentId } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { videoMimeType } from "@t3tools/shared/video";
@@ -19,7 +19,7 @@ import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { shareUrl } from "../../ui/uikit.ts";
 import { MediaMenu, shareMediaUrl } from "../files/FilePreviews.tsx";
-import { openAttachment } from "../files/openAttachment.ts";
+import { type AttachmentScope, openAttachment } from "../files/openAttachment.ts";
 import { VideoFilePreview } from "../files/VideoFilePreview.tsx";
 import { VoiceMessage } from "./AttachmentStrip.tsx";
 import { cachedImageDimensions, displaySize, rememberImageDimensions } from "./ViewedImages.tsx";
@@ -57,7 +57,7 @@ function attachmentResource(attachment: ChatAttachment) {
 /** The thumbnails a message draws, by attachment id, so the viewer opens from and closes into them. */
 type ThumbnailViews = Map<string, NativeView>;
 
-function useOpenAttachment(threadRef: ScopedThreadRef) {
+function useOpenAttachment(threadRef: AttachmentScope) {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   return (
     attachment: ChatAttachment,
@@ -74,7 +74,7 @@ function useOpenAttachment(threadRef: ScopedThreadRef) {
  * a lone image; otherwise it fills `size` (collage cells).
  */
 export function AttachmentImage(props: {
-  readonly threadRef: ScopedThreadRef;
+  readonly threadRef: AttachmentScope;
   readonly attachment: ChatAttachment;
   readonly gallery: ReadonlyArray<ChatAttachment>;
   readonly views: ThumbnailViews;
@@ -183,7 +183,7 @@ function MediaBorder(props: { readonly radius: number }) {
  * images share one collage; otherwise each stands alone, an image at its own shape.
  */
 export function UserMessageMedia(props: {
-  readonly threadRef: ScopedThreadRef;
+  readonly threadRef: AttachmentScope;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly maxWidth: number;
 }) {
@@ -279,7 +279,7 @@ export function UserMessageMedia(props: {
  * its viewer. `download` adds the share button apps/mobile gives a message of only files.
  */
 export function AttachmentFileCard(props: {
-  readonly threadRef: ScopedThreadRef;
+  readonly threadRef: AttachmentScope;
   readonly attachment: ChatAttachment;
   readonly maxWidth: number;
   readonly download?: boolean;

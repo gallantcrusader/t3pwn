@@ -3,6 +3,7 @@ import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./gi
 import {
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
+  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
@@ -142,6 +143,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.swarmsDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.swarmsResume]: AuthOrchestrationOperateScope,
   [WS_METHODS.swarmsPost]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsBoardWrite]: AuthOrchestrationOperateScope,
+  [WS_METHODS.swarmsBoardDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsMerge]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsUnmerge]: AuthOrchestrationOperateScope,
   [WS_METHODS.findingsStartWorkflow]: AuthOrchestrationOperateScope,
@@ -164,6 +167,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // A guest link hands thread access to someone outside, like a pairing link.
   [WS_METHODS.guestShareCreate]: AuthAccessWriteScope,
+  // Approving releases a host file to another session, like handing out a link.
+  [WS_METHODS.assetsDecideDownloadRequest]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   // A link lets every agent here reach the other environment: Settings' bar.
@@ -207,6 +212,9 @@ export function clientRpcRequiredScopes(
   }
   if (method === WS_METHODS.guestShareCreate) {
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];
+  }
+  if (method === WS_METHODS.assetsDecideDownloadRequest) {
+    return [AuthAccessWriteScope, AuthFilesystemReadScope];
   }
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {

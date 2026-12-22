@@ -4234,6 +4234,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             m,
             mediaLibraryKind,
             latestTurnChangingFile(target, diffThreadRef(reply), checkpoints) !== null,
+            readEnvironmentScope(props.environmentId, AuthFilesystemReadScope),
           )
         : undefined;
     },

@@ -1,5 +1,10 @@
-import type { ClientSettings } from "@t3tools/contracts";
+import { isProviderSendTurnSupportedImageMimeType, type ClientSettings } from "@t3tools/contracts";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
+import {
+  classifyComposerAttachmentFile,
+  composerFileAttachmentMimeType,
+  normalizeComposerImageFileMimeType,
+} from "../chat/composerAttachmentFiles";
 
 /** Whether a key press in the forum's message box sends the post, by the chat composer's rules. */
 export function swarmPostSendsOnKey(
@@ -21,4 +26,22 @@ export function swarmPostSendsOnKey(
   // An on-screen keyboard's Enter is a new line; its send is the button.
   if (options.softwareKeyboardOpen && !modified) return false;
   return modified || !composerRequiresModifier(options.sendShortcut, options.body);
+}
+
+/**
+ * How the forum uploads a picked file. It has no chat intake to convert pictures, so only a gif,
+ * jpeg, png or webp goes as an image attachment; any other picture goes as a file.
+ */
+export function swarmUploadFile(file: File): {
+  readonly image: boolean;
+  readonly file: File;
+  readonly mimeType: string;
+} {
+  if (classifyComposerAttachmentFile(file) === "image") {
+    const normalized = normalizeComposerImageFileMimeType(file);
+    if (isProviderSendTurnSupportedImageMimeType(normalized.type)) {
+      return { image: true, file: normalized, mimeType: normalized.type };
+    }
+  }
+  return { image: false, file, mimeType: composerFileAttachmentMimeType(file) };
 }

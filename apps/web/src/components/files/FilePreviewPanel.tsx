@@ -99,7 +99,7 @@ import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewCommentContext";
 import { assetEnvironment } from "~/state/assets";
-import { useFileDownload } from "./useFileDownload";
+import { useAssetDownload, useFileDownload } from "./useFileDownload";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
@@ -418,11 +418,7 @@ export function WorkspaceBrowserPreview(props: {
       isLocalFile={isLocalFile}
       threadRef={props.threadRef}
       pdfActions={
-        <WorkspacePdfSaveAction
-          environmentId={props.environmentId}
-          resource={resource}
-          name={props.title}
-        />
+        <WorkspacePdfSaveAction environmentId={props.environmentId} resource={resource} />
       }
     />
   );
@@ -431,41 +427,18 @@ export function WorkspaceBrowserPreview(props: {
 function WorkspacePdfSaveAction(props: {
   readonly environmentId: EnvironmentId;
   readonly resource: AssetResource;
-  readonly name: string;
 }) {
-  const m = useMessages();
   const gt = useGT();
-  const [saving, setSaving] = useState(false);
-  const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, props.resource);
+  const download = useAssetDownload(props.environmentId);
+  const { resource } = props;
+  if (
+    download === null ||
+    (resource._tag !== "media-file" && resource._tag !== "draft-workspace-file")
+  ) {
+    return null;
+  }
   return (
-    <FileSurfaceAction
-      label={saving ? gt`Preparing file…` : gt`Save file`}
-      disabled={saving}
-      onPress={() => {
-        setSaving(true);
-        void (async () => {
-          const url = await refreshAssetUrl();
-          if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
-          const response = await fetch(url);
-          if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
-          // Blob downloads keep desktop's custom app scheme from navigating to an external browser.
-          const downloadUrl = URL.createObjectURL(await response.blob());
-          setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
-          const anchor = document.createElement("a");
-          anchor.href = downloadUrl;
-          anchor.download = props.name.split(/[\\/]/).at(-1) || props.name;
-          anchor.click();
-        })()
-          .catch((cause: unknown) =>
-            toastManager.add({
-              type: "error",
-              title: gt`Could not save file`,
-              description: thrownErrorMessage(cause, m) ?? gt`Please try again.`,
-            }),
-          )
-          .finally(() => setSaving(false));
-      }}
-    >
+    <FileSurfaceAction label={gt`Save file`} onPress={() => download(resource)}>
       <DownloadIcon className="size-3.5" />
     </FileSurfaceAction>
   );
@@ -2395,7 +2368,7 @@ function largeFileResource(
   threadRef: ScopedThreadRef,
   absolutePath: string,
   draftCwd: string | null,
-): AssetResource {
+): Extract<AssetResource, { _tag: "media-file" | "draft-workspace-file" }> {
   return draftCwd === null
     ? {
         _tag: "media-file",
@@ -2434,11 +2407,7 @@ function LargeFileActions(props: {
       }),
   });
   const isCopied = hasCopied && copiedPath === props.absolutePath;
-  const [saving, setSaving] = useState(false);
-  const refreshAssetUrl = useAssetUrlRefresh(
-    props.environmentId,
-    largeFileResource(props.threadRef, props.absolutePath, props.draftCwd),
-  );
+  const download = useAssetDownload(props.environmentId);
   const showError = (cause: unknown) => {
     toastManager.add({
       type: "error",
@@ -2461,29 +2430,16 @@ function LargeFileActions(props: {
       >
         {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
       </FileSurfaceAction>
-      <FileSurfaceAction
-        label={saving ? gt`Preparing file…` : gt`Save file`}
-        disabled={saving}
-        onPress={() => {
-          setSaving(true);
-          void (async () => {
-            const url = await refreshAssetUrl();
-            if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
-            const downloadUrl = URL.createObjectURL(await response.blob());
-            setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
-            const anchor = document.createElement("a");
-            anchor.href = downloadUrl;
-            anchor.download = props.name.split(/[\\/]/).at(-1) || props.name;
-            anchor.click();
-          })()
-            .catch(showError)
-            .finally(() => setSaving(false));
-        }}
-      >
-        <DownloadIcon className="size-3.5" />
-      </FileSurfaceAction>
+      {download ? (
+        <FileSurfaceAction
+          label={gt`Save file`}
+          onPress={() =>
+            download(largeFileResource(props.threadRef, props.absolutePath, props.draftCwd))
+          }
+        >
+          <DownloadIcon className="size-3.5" />
+        </FileSurfaceAction>
+      ) : null}
     </>
   );
 }

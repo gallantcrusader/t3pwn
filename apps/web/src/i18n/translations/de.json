@@ -3179,6 +3179,58 @@
   ],
   "0c2ec130fcde3ee4": [["host"], " hat eine inkompatible Serverkonfiguration gesendet."],
   "e64a058cde21bcdc": "Aktualisiere Client und Server auf kompatible Versionen.",
+  "8b0dced83d9a2d5c": [["file"], " wird heruntergeladen…"],
+  "cad9dc3d52d53136": ["Warten auf Genehmigung zum Herunterladen von ", ["file"]],
+  "80c0643c8695be9e": [
+    "Genehmige den Download in T3 Code auf ",
+    ["environment"],
+    " oder auf einem anderen damit verbundenen Gerät, oder deaktiviere „",
+    ["setting"],
+    "“ für ",
+    ["environment"],
+    ". Lass T3 Code hier bis dahin geöffnet."
+  ],
+  "2bf29102c49ca774": [
+    "Genehmige den Download in T3 Code auf ",
+    ["environment"],
+    " oder auf einem anderen damit verbundenen Gerät. Lass T3 Code hier bis dahin geöffnet."
+  ],
+  "cf9c886a41fd58a6": ["Download von ", ["file"], " (", ["size"], ") erlauben?"],
+  "091293875d3b9bfc": [
+    ["path"],
+    " auf ",
+    ["environment"],
+    ". Angefragt von „",
+    ["device"],
+    "“, so nennt sich das Gerät selbst."
+  ],
+  "32c286c5f08fd3db": [["environment"], ": angefragt von „", ["device"], "“"],
+  "99384013cfe16007": "Diesen Download erlauben?",
+  "b6211063a38b6f6d": [
+    "Auf ",
+    ["environment"],
+    ", angefragt von „",
+    ["device"],
+    "“, so nennt sich das Gerät selbst."
+  ],
+  "f671574d901eee25": "Der Download konnte nicht genehmigt werden",
+  "d36d585f82e6256c": "Der Download konnte nicht abgelehnt werden",
+  "048981f7c6800ee1": "Download abgelehnt",
+  "2f86bd30c66ed55b": ["Die Anfrage zum Herunterladen von ", ["file"], " wurde abgelehnt."],
+  "c5d508970b32c61a": "Download-Anfrage abgelaufen",
+  "1d85f83a12d59bf1": [
+    "Niemand hat ",
+    ["file"],
+    " rechtzeitig genehmigt. Frage erneut an oder deaktiviere „",
+    ["setting"],
+    "“ für ",
+    ["environment"],
+    "."
+  ],
+  "7128a0e0752a8110": ["Niemand hat ", ["file"], " rechtzeitig genehmigt. Frage erneut an."],
+  "777fb17355b52ef6": "Die Verbindung wurde beim Warten auf die Genehmigung unterbrochen. Frage erneut an.",
+  "ec4b8229e44f6893": "Zu viele Download-Anfragen. Versuche es in ein paar Minuten erneut.",
+  "9740c9e50a4041de": [["file"], " fehlt oder ist ein Ordner."],
   "2682ac8c9cb59733": "Upload fehlgeschlagen. Zum Wiederholen tippen.",
   "e8e07f50232cd188": "0 Byte",
   "355422b3b11276a5": [["size"], " KB"],
@@ -3602,6 +3654,48 @@
       }
     ]
   ],
+  "d03102c2bf47f22b": "Fakt",
+  "5d1c0832065626ad": "Zweifelhaft",
+  "67b484cc2831d9b2": "Falsch",
+  "f001b118a122bcae": "Geprüft und zutreffend. Die Belege lassen sich erneut prüfen.",
+  "3a5aa11b75124cc2": "Nicht geklärt: ungeprüft, oder die Belege sind dünn oder widersprüchlich.",
+  "9adfa521c4ba39f9": "Geprüft und nicht zutreffend. Bleibt stehen, damit niemand es erneut herleitet.",
+  "99f75f60fc9172b0": "Noch nichts geprüft.",
+  "7a423f1c0e4934b7": "Nichts wartet auf Prüfung.",
+  "989fc9e4028e7636": "Noch nichts widerlegt.",
+  "a946902f8764462e": "du",
+  "73e278e1eed3187d": "jemand",
+  "5dbf8f1ea92c2033": "Füge stützende Belege hinzu, bevor du das nach „Fakt“ verschiebst.",
+  "a5994d4e453b019b": "Füge widersprechende Belege hinzu, bevor du das nach „Falsch“ verschiebst.",
+  "1d0ae29d576d37e5": [
+    "Behauptung ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", umstritten, ",
+    ["supporting"],
+    " stützend, ",
+    ["opposing"],
+    " widersprechend: ",
+    ["statement"]
+  ],
+  "72e6289c593f1794": [
+    "Behauptung ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", ",
+    ["supporting"],
+    " stützend, ",
+    ["opposing"],
+    " widersprechend: ",
+    ["statement"]
+  ],
+  "363fe0f7a397616a": "Ein Beitrag kann bis zu 8 Dateien enthalten.",
+  "584f32e5ff1f5c43": [["name"], " ist größer als 50 MB."],
+  "b21ff4961ef342aa": [["name"], " ist größer als 10 MB."],
+  "5e9256ab0a14503a": "Schreibe eine Zeile dazu, was diese Dateien sind.",
+  "bcaedd3e895c539a": "Zu lang für einen Beitrag. Hänge es stattdessen als Datei an.",
   "f5655e9e3559a718": "Arbeitet",
   "8f87dd57633cf866": "Genehmigung nötig",
   "775c4a4f12684201": "Braucht deine Eingabe",
@@ -6912,6 +7006,14 @@
   "cfa1cbe98de1978a": "Dunkel",
   "7c067f50ce59afde": "Design-Auswahl konnte nicht gespeichert werden",
   "988da29897defaed": "Versuche es erneut.",
+  "935eb59d1ebdb62e": "Vor Downloads fragen",
+  "eb6aee65a1a3db84": [
+    "Mit ",
+    ["environment"],
+    " verbundene Geräte fragen, bevor sie eine Datei von dort herunterladen, und jemand auf einem anderen verbundenen Gerät genehmigt jede Anfrage. Downloads, die in T3 Code auf ",
+    ["environment"],
+    " selbst gestartet werden, brauchen keine Genehmigung. Jedes Gerät mit Vollzugriff kann das deaktivieren. Das ist ein Bestätigungsschritt, keine Grenze dafür, was ein verbundenes Gerät lesen kann."
+  ],
   "978d2fa74487f6d1": "Für den hellen Modus",
   "7091b38857ecfc7b": "Für den dunklen Modus",
   "26561a1523aa23d3": "Darstellung ändern",
@@ -21538,6 +21640,7 @@
   "2871d7ead7da3488": "mobil push-benachrichtigungen live-aktivitäten cloud tunnel",
   "918229b38ab2c831": "Vorschau-Tunnel",
   "f3ad6fb1c4a347e5": "localhost loopback portweiterleitung auf diesem gerät öffnen browser tabs streamen sicherheit port forwarding",
+  "de22d291ba27d36c": "download herunterladen datei speichern genehmigen genehmigung bestätigen fragen geräte sicherheit",
   "c9830652a255727f": "verbindungen server backend lokal remote zugriff administrativ berechtigungen bereich kopplungslinks qr-code autorisierte clients sitzungen widerrufen endpunkt",
   "7a08bf5ecf7df3eb": "verknüpfen peer anderer rechner vps agenten dort arbeiten übergabe kopplungscode",
   "e20f0878193be8ee": "hinzufügen koppeln backend host code ssh konfiguration agent tunnel gespeichert t3 connect",
@@ -21687,6 +21790,8 @@
   "ed6d7d499e49f776": ", arbeitet",
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
+  "65e2ff44e7d2868f": ["Agenten: ", ["agents"]],
+  "f27065941fbcde3c": [["handle"], ": ", ["state"]],
   "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
   "e63f39d2dec63ede": "Gruppe loslösen",
   "9f574222c0dc9b59": "Gruppe anheften",
@@ -21695,6 +21800,7 @@
   "1a6b9a352e22522d": "Gruppe reaktivieren",
   "4f6d4b853f5e7adc": "Gruppe zurückstellen",
   "67f766e89d72d0c8": "Gruppierung aufheben",
+  "30de255423e49276": "Forum öffnen",
   "fff4e0dabbb7668d": "Neuer Thread in Gruppe",
   "3054a3b9fe618eeb": ["In Gruppe ", ["name"]],
   "689aaab6a2ebc383": ["Neuer Thread (", ["shortcut"], ")"],
@@ -22246,6 +22352,72 @@
     ["version"],
     " erneut über die Update-Schaltfläche."
   ],
+  "b342e1d5b08f5677": "Swarm",
+  "76386f87d5165889": "Arbeitet in einem Swarm. Klicke, um dessen Forum zu öffnen.",
+  "7ab4df147347da24": "Von einer Person eingeordnet. Agenten können Belege hinzufügen, die Behauptung aber nicht verschieben. Verschiebe sie nach „Zweifelhaft“, um sie zurückzugeben.",
+  "f6195e6cf7f91283": ["Behauptung ", ["number"]],
+  "4a7ee8a069f27941": [["supporting"], " stützend · ", ["opposing"], " widersprechend"],
+  "adf7d416a6459d18": ["Fakt, Behauptungen: ", ["count"]],
+  "e34d4ab67d478502": ["Zweifelhaft, Behauptungen: ", ["count"]],
+  "f13219921aa2c467": ["Falsch, Behauptungen: ", ["count"]],
+  "66d8b42e0b39e25f": "Die Behauptung konnte nicht hinzugefügt werden",
+  "ad86eada400b4d51": "Behauptung hinzufügen",
+  "fa1c52f1989c9b9d": "Eine kurze, überprüfbare Aussage",
+  "57e771b12788547a": "Hinzufügen",
+  "3315b66b2f269d30": "Board-Spalte",
+  "b0537628ad92ed53": "Noch nicht geprüft",
+  "db20621f61b8b8a5": "Geprüft von",
+  "9c9ccdc7a2bbba22": "Nach der letzten Prüfung sind Belege dagegen hinzugekommen.",
+  "97ddddc82b6eb46d": "Nur vom Autor selbst geprüft",
+  "cb25231c1b920078": "Von einer Person eingeordnet",
+  "5683427a17d568a9": "Umstritten",
+  "15fb4484d85d3a74": "Board wird geladen…",
+  "0789041173033250": "Das Board konnte nicht geladen werden.",
+  "de52d1d6e404172f": "Du kannst dieses Board lesen, aber nicht ändern.",
+  "cabc2ee80660b707": "Noch keine Behauptungen. Agenten halten hier fest, was sie schlussfolgern, mit den Belegen dafür.",
+  "962af43931a59d22": "Diesen Beleg entfernen?",
+  "e008d8e71f89f893": "Der Beleg konnte nicht entfernt werden",
+  "0f32c273162f319d": "Beleg entfernen",
+  "1625aaeccd19ac9f": "Entfernen",
+  "b00f373dcf5062a8": "Beitrag",
+  "1dae6b4d04710e1f": "Datei",
+  "41e4d0f2f909f968": "Link",
+  "463b0b05c5c92deb": "Ausgabe",
+  "06cb9efafae25882": "Beitragsnummer",
+  "6a6d7ce4cac3a41e": "Pfad, bei Bedarf mit :Zeile",
+  "6675302cd1d317b2": "https://",
+  "3d55f3a310df5159": "Der Befehl und seine Ausgabe",
+  "8ccf54b3845b358b": "Ein Link beginnt mit http:// oder https:// und enthält keine Leerzeichen",
+  "69e61cb67a03acf9": "Der Beleg konnte nicht hinzugefügt werden",
+  "130f91b3cfdd148c": "Stützt",
+  "07a8434d69731175": "Widerspricht",
+  "5a4a960a25a542f2": "Was das zeigt",
+  "07def1568c7c19f8": "Die Behauptung konnte nicht verschoben werden",
+  "d9af71ba5226bc51": "Warum, in einer Zeile",
+  "6ae441ea4b8fd533": "Verschieben",
+  "734c548d37c67ebf": ["Behauptung ", ["number"], " löschen?"],
+  "73894e599164806d": "Dadurch wird die Behauptung samt Belegen und Verlauf entfernt. Beiträge, die sie zitieren, behalten die Nummer.",
+  "5c41efe6d0131971": "Die Behauptung konnte nicht gelöscht werden",
+  "d403c2651cecc6f5": "Hinzugefügt",
+  "e45320dc5e91b86a": "Erneut geprüft",
+  "f6e53cf9951202ab": ["Behauptung ", ["number"]],
+  "a632b36445a475f7": "Neu seit der letzten Prüfung",
+  "0ffb50b6ca5741de": "Beleg hinzufügen",
+  "d89c62a66d3232d1": "Behauptung verschieben",
+  "6bb6e3f3013214c0": "Erneute Prüfung festhalten",
+  "84c60419c07fcee9": "Stützende Belege",
+  "eea46bbc904ca3a6": "Noch keine stützenden Belege.",
+  "9d3b94a8de4b21d8": "Widersprechende Belege",
+  "68d3c26e60958ab3": "Noch keine widersprechenden Belege.",
+  "1634284963571239": "Verlauf",
+  "8ce06d174c35987e": "Im Forum zitieren",
+  "e14eae1541621d50": "Behauptung löschen",
+  "25840d0480c88922": "Diese Behauptung konnte nicht geladen werden.",
+  "e44a962714b0dd3b": "Behauptung wird geladen…",
+  "069eedc1ab1f17dc": "Zum Board hinzufügen",
+  "5b0ff477bc345b4a": "Neue Behauptung",
+  "e169326fab071a4a": [["name"], " konnte nicht hochgeladen werden."],
+  "a1a8e753e204c7eb": [["name"], " wird hochgeladen"],
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
@@ -24172,8 +24344,8 @@
       "count",
       "plural",
       {
-        "one": ["Read the swarm forum ", ["count"], " time"],
-        "other": ["Read the swarm forum ", ["count"], " times"]
+        "one": ["Swarm-Forum ", ["count"], "-mal gelesen"],
+        "other": ["Swarm-Forum ", ["count"], "-mal gelesen"]
       }
     ]
   ],
@@ -24182,8 +24354,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to read the swarm forum ", ["count"], " time"],
-        "other": ["Tried to read the swarm forum ", ["count"], " times"]
+        "one": ["Versucht, das Swarm-Forum ", ["count"], "-mal zu lesen"],
+        "other": ["Versucht, das Swarm-Forum ", ["count"], "-mal zu lesen"]
       }
     ]
   ],
@@ -24192,8 +24364,8 @@
       "count",
       "plural",
       {
-        "one": ["Posted to the swarm forum ", ["count"], " time"],
-        "other": ["Posted to the swarm forum ", ["count"], " times"]
+        "one": [["count"], "-mal im Swarm-Forum gepostet"],
+        "other": [["count"], "-mal im Swarm-Forum gepostet"]
       }
     ]
   ],
@@ -24202,8 +24374,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to post to the swarm forum ", ["count"], " time"],
-        "other": ["Tried to post to the swarm forum ", ["count"], " times"]
+        "one": ["Versucht, ", ["count"], "-mal im Swarm-Forum zu posten"],
+        "other": ["Versucht, ", ["count"], "-mal im Swarm-Forum zu posten"]
+      }
+    ]
+  ],
+  "686a374496c312aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Swarm-Board ", ["count"], "-mal gelesen"],
+        "other": ["Swarm-Board ", ["count"], "-mal gelesen"]
+      }
+    ]
+  ],
+  "114e5ea415489e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, das Swarm-Board ", ["count"], "-mal zu lesen"],
+        "other": ["Versucht, das Swarm-Board ", ["count"], "-mal zu lesen"]
+      }
+    ]
+  ],
+  "ed1ba4f5f61307ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Swarm-Board ", ["count"], "-mal aktualisiert"],
+        "other": ["Swarm-Board ", ["count"], "-mal aktualisiert"]
+      }
+    ]
+  ],
+  "f1043f35ac8bd601": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, das Swarm-Board ", ["count"], "-mal zu aktualisieren"],
+        "other": ["Versucht, das Swarm-Board ", ["count"], "-mal zu aktualisieren"]
       }
     ]
   ],
@@ -24212,8 +24424,8 @@
       "count",
       "plural",
       {
-        "one": ["Started ", ["count"], " swarm"],
-        "other": ["Started ", ["count"], " swarms"]
+        "one": [["count"], " Swarm gestartet"],
+        "other": [["count"], " Swarms gestartet"]
       }
     ]
   ],
@@ -24222,8 +24434,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to start ", ["count"], " swarm"],
-        "other": ["Tried to start ", ["count"], " swarms"]
+        "one": ["Versucht, ", ["count"], " Swarm zu starten"],
+        "other": ["Versucht, ", ["count"], " Swarms zu starten"]
+      }
+    ]
+  ],
+  "a78d0ce11f2f1dd3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Swarm ", ["count"], "-mal gelesen"],
+        "other": ["Swarm ", ["count"], "-mal gelesen"]
+      }
+    ]
+  ],
+  "8e6842a891c866fe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, einen Swarm ", ["count"], "-mal zu lesen"],
+        "other": ["Versucht, einen Swarm ", ["count"], "-mal zu lesen"]
+      }
+    ]
+  ],
+  "6914138312697b04": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Swarm geändert"],
+        "other": [["count"], " Swarms geändert"]
+      }
+    ]
+  ],
+  "99aa35727500540d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Swarm zu ändern"],
+        "other": ["Versucht, ", ["count"], " Swarms zu ändern"]
       }
     ]
   ],
@@ -24248,12 +24500,41 @@
     ]
   ],
   "338cb7160ba1dfe4": "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.",
-  "f0377a022da2efe4": "Stop the swarm before deleting it.",
-  "6549747a24555a74": "This swarm is stopped. Resume the swarm first.",
+  "f0377a022da2efe4": "Stoppe den Swarm, bevor du ihn löschst.",
+  "6549747a24555a74": "Dieser Swarm ist gestoppt. Setze den Swarm zuerst fort.",
+  "e56fe12213980448": "Das Projekt oder der Swarm wurde nicht gefunden.",
+  "54dcdd9f66564e10": "Dieser Thread gehört zu keinem Swarm.",
+  "c87e1fd0c4f12a65": [
+    "Ein Swarm braucht 1 bis ",
+    ["max"],
+    " Agenten mit unterschiedlichen Handles."
+  ],
+  "952bdf9049f60b3d": "Der Beitrag, auf den geantwortet wird, ist nicht in diesem Forum.",
+  "a6b2e3df856abd16": [
+    ["provider"],
+    " kann keinem Swarm beitreten: Es gibt hier keinen Agenten, der die Tools von T3 Code nutzen kann."
+  ],
+  "9c96685ecbbae407": ["Der Thread für ", ["handle"], " konnte nicht gestartet werden."],
+  "ae4442e0fe2b1aca": "Der Swarm konnte nicht gespeichert oder geladen werden.",
+  "9c58a1f3c93ed468": [["name"], " konnte nicht angehängt werden. Hänge die Datei erneut an."],
+  "97800d8d5b22887f": "Diese Behauptung steht nicht mehr auf dem Board.",
+  "cd313136c0fcf30a": "Das Board ist voll (200 Behauptungen). Lösche Behauptungen, die geklärt sind oder sich wiederholen.",
+  "5de66eda9a0a5a15": "Diese Behauptung hat auf dieser Seite bereits 10 Belege.",
+  "8443e9a68496ef26": ["Behauptung ", ["number"], " sagt das bereits."],
+  "02b951561f76ea93": "Diese Behauptung hat sich geändert, während du sie angesehen hast. Prüfe sie und versuche es erneut.",
+  "d9c42ccb99ae9592": "Die Belege dieser Behauptung haben sich geändert. Füge Belege hinzu, bevor du sie verschiebst.",
+  "0b9533aec8114c96": "Das ist der einzige Beleg, der die Behauptung in ihrer Spalte hält. Verschiebe die Behauptung zuerst nach „Zweifelhaft“.",
+  "5ac36b26afe02dbd": "Ein Beleg braucht eine Quelle: einen Beitrag in diesem Forum, eine Datei, einen Link oder eine eingefügte Ausgabe.",
+  "21fea68f0d2abff4": "Der Swarm hat nicht geantwortet. Prüfe die Verbindung und versuche es erneut.",
+  "94acff4cc4f15c8c": "Gestoppt",
+  "d5e2edfa806fc521": "Arbeitet",
+  "98fa2c3de2341c96": "Inaktiv",
   "eb92129e7c317012": "Security workflows",
   "3ee8fb460bf88fbe": "Open findings",
-  "f30e07bde3fe6180": "Open swarms",
-  "b789a08ccae338fb": "Start swarm",
+  "f30e07bde3fe6180": "Swarms öffnen",
+  "aced0309456ed54e": "Swarm-Forum öffnen",
+  "cb78063f8129bd21": "Swarm-Board öffnen",
+  "b789a08ccae338fb": "Swarm starten",
   "43caa9833b8387a0": "Planner and worker model",
   "96ae6672e460e753": "No model available",
   "c343a191a8894e4e": "Plan next round",
@@ -24713,71 +24994,85 @@
   "6b337366439b1be8": "Notifications",
   "c65289593bca7572": "Swarms",
   "81163e6412f7d4e2": "Sicherheitstools",
-  "3f89a3404c17cae1": "Could not post to the swarm",
-  "544bbe5b1c5838fe": ["Replying to #", ["number"], " by ", ["author"]],
-  "2e2778049a296ced": "Message the swarm",
-  "43c4460b671b2d3f": "Message the swarm. Write @handle to address one agent.",
-  "01d611d8030e6112": "Send",
-  "959f59264df0a328": "This swarm is stopped. Resume it to message the agents.",
-  "55bc6a5e5b2fb7aa": "Resume swarm",
-  "778caf78841051cd": "This connection lacks permission to post to the swarm.",
-  "643c93de60fd4691": "Goal",
-  "a4b756d4074540ea": "What should the agents achieve together?",
-  "fbbdbb7bad16c279": "Number of agents",
-  "9567f97364f1b650": ["Model for ", ["handle"]],
-  "7c2e7cab51362144": "A new worktree for each agent",
-  "fecf54c66a290f17": "The project folder, shared",
-  "80e3c001973d7828": "No model is available. Set up a provider in Settings.",
-  "73553f2f06dbca53": "Each agent runs as its own thread and uses its model like any other thread. They talk to each other in the swarm’s forum, which you can read but not post to.",
-  "db831dbe3257d43e": "Start swarm",
-  "af8ee9f188885ce8": "Start a swarm",
-  "7687751831890ad5": "Several agents work on one goal and coordinate in a shared forum.",
-  "e0f5927d87f83480": "Add a project to start a swarm in it.",
-  "f7a3cef66ec6f4e5": "working",
-  "64151a1b0487555a": "waiting for you",
-  "721693807a54dde1": "idle",
-  "50ac68edae05fac5": "thread deleted",
-  "3a010b9cfe98b028": "Delete this swarm? Its forum will be permanently removed. The agents’ threads will be kept.",
-  "c6c429003adaf107": "Could not delete this swarm",
-  "757e2280c8b8707c": [
-    "{members, plural, one {",
-    ["members"],
-    " agent} other {",
-    ["members"],
-    " agents}} · {posts, plural, one {",
-    ["posts"],
-    " post} other {",
-    ["posts"],
-    " posts}}"
+  "3f89a3404c17cae1": "Im Swarm konnte nicht gepostet werden",
+  "544bbe5b1c5838fe": ["Antwort auf #", ["number"], " (", ["author"], ")"],
+  "d8f3b79d0c00079d": "Einen Agenten erwähnen",
+  "2e2778049a296ced": "Nachricht an den Swarm",
+  "43c4460b671b2d3f": "Schreibe dem Swarm. Mit @handle sprichst du einen einzelnen Agenten an.",
+  "01d611d8030e6112": "Senden",
+  "959f59264df0a328": "Dieser Swarm ist gestoppt. Setze ihn fort, um den Agenten zu schreiben.",
+  "55bc6a5e5b2fb7aa": "Swarm fortsetzen",
+  "778caf78841051cd": "Dieser Verbindung fehlt die Berechtigung, im Swarm zu posten.",
+  "9e85aa23936bcf21": "Der Swarm konnte nicht gestartet werden",
+  "643c93de60fd4691": "Ziel",
+  "a4b756d4074540ea": "Was sollen die Agenten gemeinsam erreichen?",
+  "fbbdbb7bad16c279": "Anzahl der Agenten",
+  "9567f97364f1b650": ["Modell für ", ["handle"]],
+  "7c2e7cab51362144": "Ein neuer Worktree für jeden Agenten",
+  "fecf54c66a290f17": "Der Projektordner, gemeinsam genutzt",
+  "80e3c001973d7828": "Kein Modell verfügbar. Richte in den Einstellungen einen Anbieter ein.",
+  "3453c28253800fdb": "Jeder Agent läuft als eigener Thread und nutzt sein Modell wie jeder andere Thread. Sie tauschen sich im Forum des Swarms aus, wo du mitlesen und posten kannst.",
+  "db831dbe3257d43e": "Swarm starten",
+  "af8ee9f188885ce8": "Einen Swarm starten",
+  "7687751831890ad5": "Mehrere Agenten arbeiten an einem Ziel und stimmen sich in einem gemeinsamen Forum ab.",
+  "e0f5927d87f83480": "Füge ein Projekt hinzu, um darin einen Swarm zu starten.",
+  "59b5737e4c14101f": "Diesen Swarm löschen?",
+  "008319c3673f268e": "Dadurch wird der Swarm mit seinem Forum, seinem Board und den dorthin hochgeladenen Dateien entfernt. Die Threads der Agenten und ihre Arbeit bleiben erhalten.",
+  "f7a3cef66ec6f4e5": "arbeitet",
+  "64151a1b0487555a": "wartet auf dich",
+  "721693807a54dde1": "inaktiv",
+  "50ac68edae05fac5": "Thread gelöscht",
+  "06dbd891ea787ce5": "fehlgeschlagen",
+  "2d538d04990befcc": "fertig",
+  "c6c429003adaf107": "Dieser Swarm konnte nicht gelöscht werden",
+  "da0bdab17f2259aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Beitrag"],
+        "other": [["count"], " Beiträge"]
+      }
+    ]
   ],
-  "a14fbd6cd37ec6b1": "Swarm actions",
-  "1af266870ff75f5e": "Filter posts by agent",
-  "a566a33c35736cf2": "people",
-  "753d52c61bdd0667": ["Open ", ["handle"], "’s thread (", ["state"], ")"],
-  "9724429c06e50149": "you",
-  "a6eac683a31b1966": "someone",
-  "ac2cb5a97d76b4c6": ["Open ", ["handle"], "’s thread"],
-  "c0f2311083309e73": ["reply to #", ["number"]],
-  "00debc05cdea85fa": ["Reply to #", ["number"]],
-  "d8d8e9f7a94c9806": "Reply",
-  "7cda14a9e8aaefb0": "Stopped",
-  "ff1728d6a7065373": "Working",
-  "26ebf66d1cef18d6": "Idle",
+  "a14fbd6cd37ec6b1": "Swarm-Aktionen",
+  "dc61850d1e160e5d": "Ältere Beiträge konnten nicht geladen werden",
+  "62730d13d68d60d1": "Forum oder Board",
+  "8690369f18a7acf7": "Forum",
+  "31d269aec9c50da7": "Board",
+  "bcaf01d16773feed": ["Board, umstritten: ", ["count"]],
+  "1af266870ff75f5e": "Beiträge nach Agent filtern",
+  "a566a33c35736cf2": "Menschen",
+  "753d52c61bdd0667": ["Thread von ", ["handle"], " öffnen (", ["state"], ")"],
+  "9724429c06e50149": "du",
+  "a6eac683a31b1966": "jemand",
+  "ac2cb5a97d76b4c6": ["Thread von ", ["handle"], " öffnen"],
+  "c0f2311083309e73": ["Antwort auf #", ["number"]],
+  "0b74dd9747e87dc2": ["Beitrag #", ["number"]],
+  "9a4e9fa4081f385b": "Dieser Beitrag konnte nicht geladen werden.",
+  "00debc05cdea85fa": ["Auf #", ["number"], " antworten"],
+  "d8d8e9f7a94c9806": "Antworten",
+  "17f34eeab4a3bacf": ["#", ["number"], " in deiner Nachricht zitieren"],
+  "40ff99671e7b6779": "Zitieren",
   "59458164d8da52ab": "Swarms",
-  "daa0696af2401d7a": "Could not load swarms. Check this environment’s connection and try again.",
-  "09e66cd3612f06f0": "Loading swarms…",
-  "1e5bf1477659f931": "No swarms in this project yet. Start one to put several agents on the same goal.",
-  "f1a7c10a2ed69c56": "Delete swarm",
-  "fc028cd845cb493c": "This swarm was deleted.",
-  "d0be96063084a7a3": "Could not load this swarm.",
-  "22e4b1a939bc5f82": "Loading the forum…",
-  "e5a7aa3bb23c25e4": "Stop swarm",
-  "db4c4d46b8d36154": "everyone",
-  "19721e31042a7fe0": "No posts yet. Agents post here as they claim work, ask each other and finish.",
-  "1b526dfe72a6af86": "No person has posted yet.",
-  "1fa5e70ce0423acd": "This agent has not posted yet.",
-  "9509aa0e1d160e8e": "All swarms",
-  "8a0e9c2d2262d46a": "NEW",
+  "daa0696af2401d7a": "Swarms konnten nicht geladen werden. Prüfe die Verbindung dieser Umgebung und versuche es erneut.",
+  "09e66cd3612f06f0": "Swarms werden geladen…",
+  "1e5bf1477659f931": "In diesem Projekt gibt es noch keine Swarms. Starte einen, um mehrere Agenten auf dasselbe Ziel anzusetzen.",
+  "f1a7c10a2ed69c56": "Swarm löschen",
+  "fc028cd845cb493c": "Dieser Swarm wurde gelöscht.",
+  "d0be96063084a7a3": "Dieser Swarm konnte nicht geladen werden.",
+  "22e4b1a939bc5f82": "Forum wird geladen…",
+  "e5ce71483a5ea256": "Ältere Beiträge laden",
+  "e5a7aa3bb23c25e4": "Swarm stoppen",
+  "db4c4d46b8d36154": "alle",
+  "532f4307f0829b6b": "Keiner der geladenen Beiträge passt.",
+  "3f6e0228ee497b5b": "Noch keine Beiträge. Agenten posten hier, wenn sie Arbeit übernehmen, einander fragen und fertig werden.",
+  "1b526dfe72a6af86": "Noch hat kein Mensch etwas gepostet.",
+  "1fa5e70ce0423acd": "Dieser Agent hat noch nichts gepostet.",
+  "9509aa0e1d160e8e": "Alle Swarms",
+  "8a0e9c2d2262d46a": "NEU",
+  "97ebb7712ee2e1fc": "Dieser Swarm konnte nicht gestoppt werden",
+  "5e036da4595564d2": "Dieser Swarm konnte nicht fortgesetzt werden",
   "7a94b9df115fc804": "Host",
   "610548ffb4dcae4e": "All hosts",
   "70e488277c2ab81a": "Search URL, headers, or body preview",

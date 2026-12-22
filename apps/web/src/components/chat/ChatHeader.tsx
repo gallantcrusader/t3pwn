@@ -57,6 +57,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { FindingBadge } from "../findings/FindingBadge";
 import { SecurityWorkflowBadge } from "../securityWorkflows/SecurityWorkflowBadge";
+import { SwarmBadge } from "../swarms/SwarmBadge";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
@@ -68,6 +69,8 @@ interface ChatHeaderProps {
   activeThreadSecurityWorkflowId?: string | null | undefined;
   /** The finding this thread's workflow was started from. */
   activeThreadFindingId?: string | null | undefined;
+  /** The swarm this thread works in, as one of its agents or as a subagent of one. */
+  activeThreadSwarmId?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
@@ -96,6 +99,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadLinkOrigin,
   activeThreadSecurityWorkflowId,
   activeThreadFindingId,
+  activeThreadSwarmId,
   isServerThread,
   activeProject,
   parentThreadLink,
@@ -472,6 +476,12 @@ export const ChatHeader = memo(function ChatHeader({
             <FindingBadge
               projectRef={scopeProjectRef(activeProject.environmentId, activeProject.id)}
               findingId={activeThreadFindingId}
+            />
+          ) : null}
+          {renamingTitle === null && activeThreadSwarmId && activeProject ? (
+            <SwarmBadge
+              projectRef={scopeProjectRef(activeProject.environmentId, activeProject.id)}
+              swarmId={activeThreadSwarmId}
             />
           ) : null}
         </WorkspaceBreadcrumbItem>

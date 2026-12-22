@@ -1,4 +1,4 @@
-import type { AssetResource } from "@t3tools/contracts";
+import type { AssetDownloadResource, AssetResource } from "@t3tools/contracts";
 import {
   AssetAttachmentNotFoundError,
   AssetSourceControlMediaUrlValidationError,
@@ -151,6 +151,8 @@ const AssetClaimsSchema = Schema.Union([
     kind: Schema.Literal("media-file-exact"),
     filePath: Schema.String,
     download: Schema.optionalKey(Schema.Boolean),
+    /** Any file type, served as bytes to read with no download disposition. */
+    raw: Schema.optionalKey(Schema.Boolean),
     device: Schema.String,
     inode: Schema.String,
     expiresAt: Schema.Number,
@@ -417,6 +419,7 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
     readonly workspaceRoot: string | undefined;
     readonly resource: AssetResource;
     readonly expiresAt: number;
+    readonly downloadDisposition?: boolean | undefined;
   }) {
     const path = yield* Path.Path;
     // Resolving a network path makes Windows sign in to its host with the
@@ -450,10 +453,10 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
         checkedPath: input.requestedPath,
       });
     }
-    const download =
+    const anyFileType =
       (input.resource._tag === "media-file" || input.resource._tag === "draft-workspace-file") &&
       input.resource.disposition === "attachment";
-    if (!download && hostPreviewMimeTypeFromExtension(path.extname(canonicalFile)) === null) {
+    if (!anyFileType && hostPreviewMimeTypeFromExtension(path.extname(canonicalFile)) === null) {
       return yield* new AssetPreviewTypeValidationError({ resource: input.resource });
     }
     const wantsDimensions = HEADER_IMAGE_EXTENSIONS.has(path.extname(canonicalFile).toLowerCase());
@@ -468,6 +471,7 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
               (dimensions) => ({
                 identity: { device: file.info.dev.toString(), inode: file.info.ino.toString() },
                 fileRevision: mediaFileRevision(file.info),
+                byteLength: Number(file.info.size),
                 dimensions,
               }),
             ),
@@ -488,13 +492,18 @@ const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMe
         version: 1 as const,
         kind: "media-file-exact" as const,
         filePath: canonicalFile,
-        ...(download ? { download: true } : {}),
+        ...(anyFileType
+          ? input.downloadDisposition === false
+            ? { raw: true }
+            : { download: true }
+          : {}),
         ...opened.identity,
         expiresAt: input.expiresAt,
       },
       fileName: path.basename(canonicalFile),
       fileRevision: opened.fileRevision,
       imageDimensions: opened.dimensions,
+      byteLength: opened.byteLength,
     };
   },
 );
@@ -505,6 +514,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
     readonly requestedPath: string;
     readonly resource: AssetResource;
     readonly expiresAt: number;
+    readonly downloadDisposition?: boolean | undefined;
   }) {
     const path = yield* Path.Path;
     const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
@@ -601,6 +611,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
         fileName: path.basename(resolved.relativePath),
         imageDimensions,
         fileRevision: undefined,
+        byteLength: undefined,
       };
     }
     const revisions = yield* WorkspacePreviewRevisions.WorkspacePreviewRevisions;
@@ -619,16 +630,23 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
         workspaceRoot: canonicalWorkspaceRoot,
         entryRelativePath: resolved.relativePath,
       }),
+      byteLength: undefined,
     };
   },
 );
 
-export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (input: {
+// Shared by the two exported mints, which own the span.
+const issueAsset = Effect.fnUntraced(function* (input: {
   readonly resource: AssetResource;
   readonly workspaceRoot?: string;
   readonly projectFaviconPath?: string;
   /** Where a cloned project's checkout stands, while the clone tracker still knows it. */
   readonly projectCheckout?: "pending" | "cloned";
+  /**
+   * False when the session has to ask before it downloads: an `attachment` mint then serves the
+   * bytes of any file type for reading, without the download disposition.
+   */
+  readonly downloadDisposition?: boolean;
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -639,6 +657,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   let sourcePath: string | undefined;
   let imageDimensions: ImageDimensions | null = null;
   let fileRevision: string | undefined;
+  let byteLength: number | undefined;
 
   switch (input.resource._tag) {
     case "media-file": {
@@ -665,11 +684,13 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         workspaceRoot: input.workspaceRoot,
         resource: input.resource,
         expiresAt,
+        downloadDisposition: input.downloadDisposition,
       });
       claims = finalized.claims;
       fileName = finalized.fileName;
       imageDimensions = finalized.imageDimensions;
       fileRevision = finalized.fileRevision;
+      byteLength = finalized.byteLength;
       break;
     }
     case "workspace-file": {
@@ -711,11 +732,13 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
           workspaceRoot: draftWorkspaceRoot,
           resource: input.resource,
           expiresAt,
+          downloadDisposition: input.downloadDisposition,
         });
         claims = finalized.claims;
         fileName = finalized.fileName;
         imageDimensions = finalized.imageDimensions;
         fileRevision = finalized.fileRevision;
+        byteLength = finalized.byteLength;
         break;
       }
       const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(draftWorkspaceRoot).pipe(
@@ -732,11 +755,13 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         requestedPath: input.resource.path,
         resource: input.resource,
         expiresAt,
+        downloadDisposition: input.downloadDisposition,
       });
       claims = finalized.claims;
       fileName = finalized.fileName;
       imageDimensions = finalized.imageDimensions;
       fileRevision = finalized.fileRevision;
+      byteLength = finalized.byteLength;
       break;
     }
     case "attachment": {
@@ -998,12 +1023,51 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
           )
       : undefined;
   return {
-    relativeUrl: `${ASSET_ROUTE_PREFIX}/${token}/${encodeURIComponent(fileName)}`,
-    expiresAt,
-    ...(sourcePath !== undefined ? { sourcePath } : {}),
-    ...(imageDimensions !== null ? { imageDimensions } : {}),
-    ...(fileRevision !== undefined ? { fileRevision } : {}),
-    ...(mcpAppDocumentProof !== undefined ? { mcpAppDocumentProof } : {}),
+    url: {
+      relativeUrl: `${ASSET_ROUTE_PREFIX}/${token}/${encodeURIComponent(fileName)}`,
+      expiresAt,
+      ...(sourcePath !== undefined ? { sourcePath } : {}),
+      ...(imageDimensions !== null ? { imageDimensions } : {}),
+      ...(fileRevision !== undefined ? { fileRevision } : {}),
+      ...(mcpAppDocumentProof !== undefined ? { mcpAppDocumentProof } : {}),
+    },
+    claims,
+    fileName,
+    byteLength,
+  };
+});
+
+export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (
+  input: Parameters<typeof issueAsset>[0],
+) {
+  return (yield* issueAsset(input)).url;
+});
+
+/** Mints the download URL of a host file and reports the file it is bound to. */
+export const issueAssetDownload = Effect.fn("AssetAccess.issueAssetDownload")(function* (input: {
+  readonly resource: AssetDownloadResource;
+  readonly workspaceRoot?: string | undefined;
+}) {
+  const resource = { ...input.resource, disposition: "attachment" as const };
+  const issued = yield* issueAsset({
+    resource,
+    ...(input.workspaceRoot !== undefined ? { workspaceRoot: input.workspaceRoot } : {}),
+  });
+  // Both resources end as an exact-file grant. The wire trims the name and path an approver reads,
+  // so a name with whitespace at either end would be shown as a different file's.
+  if (
+    issued.claims.kind !== "media-file-exact" ||
+    issued.byteLength === undefined ||
+    issued.fileName !== issued.fileName.trim()
+  ) {
+    return yield* new AssetWorkspaceAssetNotFoundError({ resource });
+  }
+  return {
+    url: issued.url,
+    filePath: issued.claims.filePath,
+    fileName: issued.fileName,
+    byteLength: issued.byteLength,
+    identity: `${issued.claims.device}:${issued.claims.inode}`,
   };
 });
 
@@ -1142,9 +1206,10 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       Effect.orElseSucceed(() => null),
     );
     if (canonicalFile !== claims.filePath) return null;
-    const mimeType = claims.download
-      ? "application/octet-stream"
-      : hostPreviewMimeTypeFromExtension(path.extname(canonicalFile));
+    const mimeType =
+      claims.download || claims.raw
+        ? "application/octet-stream"
+        : hostPreviewMimeTypeFromExtension(path.extname(canonicalFile));
     if (!mimeType) return null;
     const file = yield* openMediaFile(canonicalFile, claims).pipe(
       Effect.tapError((cause) =>

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
-import { AssetCreateUrlResult, AttachmentCreateUploadUrlResult } from "./assets.ts";
+import {
+  AssetCreateUrlResult,
+  AssetDownloadRequestEvent,
+  AttachmentCreateUploadUrlResult,
+} from "./assets.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS, WsRpcGroup } from "./rpc.ts";
 
@@ -10,11 +14,18 @@ describe("WebSocket RPC contracts", () => {
   it("only accepts asset and upload URLs on their own server routes", () => {
     const decodeAsset = Schema.decodeUnknownExit(AssetCreateUrlResult);
     const decodeUpload = Schema.decodeUnknownExit(AttachmentCreateUploadUrlResult);
+    const decodeDownload = Schema.decodeUnknownExit(AssetDownloadRequestEvent);
     const expiresAt = 10_000;
+    const approved = { type: "approved", expiresAt, fileName: "my file.ipa", byteLength: 4 };
 
     expect(
       Exit.isSuccess(
         decodeAsset({ relativeUrl: "/api/assets/token.sig/my%20file.png", expiresAt }),
+      ),
+    ).toBe(true);
+    expect(
+      Exit.isSuccess(
+        decodeDownload({ ...approved, relativeUrl: "/api/assets/token.sig/my%20file.ipa" }),
       ),
     ).toBe(true);
     expect(
@@ -35,6 +46,7 @@ describe("WebSocket RPC contracts", () => {
       "/api/assets/token/../../../other",
     ]) {
       expect(Exit.isFailure(decodeAsset({ relativeUrl, expiresAt }))).toBe(true);
+      expect(Exit.isFailure(decodeDownload({ ...approved, relativeUrl }))).toBe(true);
       expect(
         Exit.isFailure(decodeUpload({ relativeUrl, expiresAt, attachmentId: "attachment" })),
       ).toBe(true);

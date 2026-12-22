@@ -1,10 +1,12 @@
 import { msg } from "gt-i18n";
-import { useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { LiquidGlassView } from "nitro-ui-glass";
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import { ComposerEditor, type ComposerEditorHandle } from "../../ui/ComposerEditor.tsx";
+import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
@@ -189,6 +191,86 @@ export function TextButton(props: {
 
 const COMPOSER_MIN_HEIGHT = 52;
 const SEND_SIZE = 40;
+const INPUT_MAX_HEIGHT = 140;
+const keepText = (edit: { readonly text: string }) => edit.text;
+
+type PasteImages = (
+  fileURLs: ReadonlyArray<string>,
+  loading: boolean,
+  providerFailed: boolean,
+) => void;
+
+// The plain input's type size, with the insets that make one line as tall as the send button.
+const EDITOR_FONT_SIZE = 17;
+const EDITOR_LINE_HEIGHT = 22;
+const EDITOR_INSET = (SEND_SIZE - EDITOR_LINE_HEIGHT) / 2;
+const NO_CHIPS = [] as const;
+const ignore = () => undefined;
+
+function setEditorText(editor: ComposerEditorHandle | null, text: string) {
+  editor?.setDocument({ text, selectionStart: text.length, selectionEnd: text.length }, NO_CHIPS);
+}
+
+/**
+ * The comment box's input as the chat composer's native editor, which reports pasted and dropped
+ * images where the plain input cannot. It does not size itself, so its measured text sets its
+ * height.
+ */
+function PasteEditor(props: {
+  readonly placeholder: string;
+  readonly disabled: boolean;
+  readonly onAttach: (editor: ComposerEditorHandle) => () => void;
+  readonly onChangeText: (text: string) => void;
+  readonly onSubmit: () => void;
+  readonly onPasteImages: PasteImages;
+}) {
+  const m = useMessages();
+  const theme = useTheme();
+  const { uiFonts } = useAppearanceTypography();
+  const sendTitle = m(msg("Send"));
+  const [textHeight, setTextHeight] = useState(EDITOR_LINE_HEIGHT);
+  const height = textHeight + 2 * EDITOR_INSET;
+  return (
+    <View
+      layout={{ flex: 1, height: Math.min(INPUT_MAX_HEIGHT, height) }}
+      style={{ opacity: props.disabled ? 0.5 : 1 }}
+    >
+      <ComposerEditor
+        placeholder={props.placeholder}
+        textColor={theme.foreground}
+        placeholderColor={theme.secondary}
+        fontSize={EDITOR_FONT_SIZE}
+        font={uiFonts.regular}
+        lineHeight={EDITOR_LINE_HEIGHT}
+        contentInsetVertical={EDITOR_INSET}
+        editable={!props.disabled}
+        scrollEnabled={height > INPUT_MAX_HEIGHT}
+        enterBehavior="newline"
+        submitTitle={sendTitle}
+        alternateSubmitTitle={sendTitle}
+        textPasteThresholdBytes={0}
+        maxInputChars={0}
+        onAttach={(editor) => {
+          const detach = props.onAttach(editor);
+          return () => {
+            detach();
+            // A paste still being read is lost with the editor, so its owner stops waiting for it.
+            props.onPasteImages([], false, false);
+          };
+        }}
+        onChange={(state) => props.onChangeText(state.text)}
+        onSelectionChange={ignore}
+        onSubmit={props.onSubmit}
+        onPasteImages={props.onPasteImages}
+        onContentSizeChange={(_width, measured, viewWidth) =>
+          // Before the editor has its width it wraps every character, so that height means nothing.
+          setTextHeight(viewWidth < 3 * EDITOR_FONT_SIZE ? EDITOR_LINE_HEIGHT : measured)
+        }
+        layout={{ flex: 1 }}
+      />
+    </View>
+  );
+}
 
 /**
  * A glass comment box pinned to the screen's bottom; inside a `KeyboardInset` it rides the
@@ -199,16 +281,56 @@ export function CommentComposer(props: {
   /** Defaults to the bottom safe area. */
   readonly bottomInset?: number;
   readonly onSend: (body: string) => Promise<string | null>;
+  /** Drawn above the box, e.g. what the comment replies to. */
+  readonly banner?: ReactNode;
+  /** Keeps the draft but takes no typing and sends nothing. */
+  readonly disabled?: boolean;
+  /** Drawn inside the box before the text, e.g. an attach button. */
+  readonly leading?: ReactNode;
+  /** Drawn between the banner and the box, e.g. the files the comment will carry. */
+  readonly above?: ReactNode;
+  /**
+   * With `onChangeText`, the owner keeps the draft, so it can outlive the screen and take text
+   * from elsewhere. Without them the box keeps its own.
+   */
+  readonly text?: string;
+  readonly onChangeText?: (text: string) => void;
+  /** Holds the send while typing goes on, e.g. until a picked file has been copied in. */
+  readonly sendBlocked?: boolean;
+  /**
+   * Takes images pasted or dropped into the box: the files' URLs, whether more of the same paste
+   * are still being read, and whether any were lost. With it the box is the chat composer's editor.
+   */
+  readonly onPasteImages?: PasteImages;
 }) {
   const theme = useTheme();
   const sides = useSafeArea("left", "right");
   const bottomInset = useBottomInset();
   const input = useRef<TextInputRef>(null);
-  const draftRef = useRef("");
-  const [draft, setDraft] = useState("");
+  const editor = useRef<ComposerEditorHandle>(null);
+  const { text, onChangeText } = props;
+  const draftRef = useRef(text ?? "");
+  const [ownDraft, setOwnDraft] = useState("");
+  const draft = text ?? ownDraft;
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canSend = draft.trim() !== "" && !sending;
+  const disabled = props.disabled === true;
+  const canSend = draft.trim() !== "" && !sending && !disabled && props.sendBlocked !== true;
+  const setDraft = (next: string) => {
+    draftRef.current = next;
+    if (onChangeText === undefined) setOwnDraft(next);
+    else onChangeText(next);
+  };
+
+  // The native input holds its own text, so text its owner changed (a cited post, a mention) is
+  // written into it, and the box takes focus for the typing that follows.
+  useLayoutEffect(() => {
+    if (text === undefined || text === draftRef.current) return;
+    draftRef.current = text;
+    input.current?.setText(text);
+    setEditorText(editor.current, text);
+    if (text !== "") (input.current ?? editor.current)?.focus();
+  }, [text]);
 
   const send = () => {
     if (!canSend) return;
@@ -222,10 +344,10 @@ export function CommentComposer(props: {
         return;
       }
       if (draftRef.current !== body) return;
-      draftRef.current = "";
       setDraft("");
       input.current?.setText("");
-      input.current?.blur();
+      setEditorText(editor.current, "");
+      (input.current ?? editor.current)?.blur();
     });
   };
 
@@ -249,6 +371,8 @@ export function CommentComposer(props: {
           {error}
         </Text>
       )}
+      {props.banner}
+      {props.above}
       <LiquidGlassView
         style={{
           cornerRadius: COMPOSER_MIN_HEIGHT / 2,
@@ -264,31 +388,49 @@ export function CommentComposer(props: {
           flexDirection: "row",
           alignItems: "flex-end",
           minHeight: COMPOSER_MIN_HEIGHT,
-          paddingLeft: 14,
+          paddingLeft: props.leading == null ? 14 : 6,
           paddingRight: 6,
           paddingTop: 6,
           paddingBottom: 6,
           gap: 8,
         }}
       >
-        <TextInput
-          ref={input}
-          multiline
-          defaultValue={draft}
-          placeholder={props.placeholder}
-          onTextChanged={(change) => {
-            draftRef.current = change.text;
-            setDraft(change.text);
-          }}
-          layout={{
-            flex: 1,
-            height: undefined,
-            minHeight: SEND_SIZE,
-            maxHeight: 140,
-            paddingTop: 10,
-            paddingBottom: 9,
-          }}
-        />
+        {props.leading}
+        {props.onPasteImages === undefined ? (
+          <TextInput
+            ref={input}
+            multiline
+            defaultValue={draft}
+            placeholder={props.placeholder}
+            onTextChanged={(change) => setDraft(change.text)}
+            isUserInteractionEnabled={!disabled}
+            {...(disabled ? { onBeforeTextChange: keepText } : {})}
+            style={{ opacity: disabled ? 0.5 : 1 }}
+            layout={{
+              flex: 1,
+              height: undefined,
+              minHeight: SEND_SIZE,
+              maxHeight: INPUT_MAX_HEIGHT,
+              paddingTop: 10,
+              paddingBottom: 9,
+            }}
+          />
+        ) : (
+          <PasteEditor
+            placeholder={props.placeholder}
+            disabled={disabled}
+            onAttach={(handle) => {
+              editor.current = handle;
+              setEditorText(handle, draftRef.current);
+              return () => {
+                if (editor.current === handle) editor.current = null;
+              };
+            }}
+            onChangeText={setDraft}
+            onSubmit={send}
+            onPasteImages={props.onPasteImages}
+          />
+        )}
         <Pressable
           onPress={send}
           layout={{

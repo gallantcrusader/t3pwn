@@ -34,7 +34,7 @@ import {
   type ThreadListThreadRow,
   type ThreadListVariant,
 } from "@t3tools/client-runtime/state/thread-list";
-import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
+import { isSwarmGroup, type ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
 import {
   providerInstanceNameLabel,
@@ -847,7 +847,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
       content={{
         tone,
         environmentId: thread.environmentId,
-        title: thread.title,
+        title: outline?.title ?? thread.title,
         titleColor: card.muteTitle ? tone.muted : tone.foreground,
         titleDimmed: thread.titleRegeneration != null,
         searchQuery: context.titleQuery,
@@ -1473,7 +1473,8 @@ function ThreadListRowView(props: ThreadRowData) {
       offersLinkedEnvironments(config) &&
       thread.handoff?.state !== "departed" &&
       thread.handoff?.state !== "departing";
-    const canGroupThreads = canOperate && config?.settings.threadGroupsEnabled === true;
+    const canGroupThreads =
+      canOperate && config?.settings.threadGroupsEnabled === true && !isSwarmGroup(thread.group);
     const threadGroups = canGroupThreads
       ? appAtomRegistry.get(environmentThreadShells.listedThreadGroupsAtom)
       : [];

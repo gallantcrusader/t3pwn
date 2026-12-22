@@ -1,13 +1,20 @@
-import { swarmMemberColor } from "@t3tools/client-runtime/state/swarms";
+import {
+  swarmMemberColor,
+  swarmMemberTone,
+  type SwarmAgentTone,
+} from "@t3tools/client-runtime/state/swarms";
 import type { SwarmMemberState } from "@t3tools/contracts";
 import { UserIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 
-const STATE_DOT: Record<SwarmMemberState, string> = {
-  working: "bg-success",
-  waiting: "bg-warning",
-  idle: "bg-muted-foreground/50",
-  missing: "bg-destructive",
+// The colors thread rows and project folders give the same states. Idle and missing draw no dot.
+export const SWARM_TONE_DOT_CLASS_NAME: Record<SwarmAgentTone, string | null> = {
+  working: "bg-info",
+  attention: "bg-warning",
+  failed: "bg-error",
+  done: "bg-success",
+  idle: null,
+  missing: null,
 };
 
 /** A member's coloured initial; the dot shows what its thread is doing. */
@@ -20,18 +27,23 @@ export function SwarmAvatar({
   readonly ordinal: number;
   readonly state?: SwarmMemberState | undefined;
 }) {
+  const tone = state === undefined ? undefined : swarmMemberTone(state);
+  const dot = tone === undefined ? null : SWARM_TONE_DOT_CLASS_NAME[tone];
   return (
     <span
       aria-hidden
-      className="relative inline-flex size-5 shrink-0 items-center justify-center rounded-full text-2xs leading-none font-semibold text-white uppercase"
+      className={cn(
+        "relative inline-flex size-5 shrink-0 items-center justify-center rounded-full text-2xs leading-none font-semibold text-white uppercase",
+        tone === "missing" && "opacity-40",
+      )}
       style={{ backgroundColor: swarmMemberColor(ordinal) }}
     >
       {handle.slice(0, 1)}
-      {state === undefined ? null : (
+      {dot === null ? null : (
         <span
           className={cn(
             "absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-background",
-            STATE_DOT[state],
+            dot,
           )}
         />
       )}

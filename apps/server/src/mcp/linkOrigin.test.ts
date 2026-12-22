@@ -31,6 +31,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
@@ -719,6 +720,20 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       yield* Fiber.join(lateClaim);
       assert.isDefined(joinedGroup);
       assert.deepEqual(yield* groupOf(parent), joinedGroup);
+      // A swarm decides what its folder holds: an agent takes a member out of a group, never into one.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO swarms (id, project_id, command_id, goal, status, created_at, updated_at)
+        VALUES ('swarm-1', ${projectId}, 'start:swarm-1', 'Port it.', 'running', '2026-10-18', '2026-10-18')`;
+      yield* sql`INSERT INTO swarm_members (swarm_id, handle, thread_id, model_selection_json, ordinal)
+        VALUES ('swarm-1', 'ada', ${parent}, '{}', 0)`;
+      const intoGroup = yield* call(agent(true), "t3_thread_group", {
+        action: "group",
+        group: joinedGroup,
+      });
+      assert.include(JSON.stringify(intoGroup.content), "This thread is in a swarm's folder.");
+      yield* call(agent(true), "t3_thread_group", { action: "ungroup" });
+      assert.equal(yield* groupOf(parent), null);
+      yield* sql`DELETE FROM swarms WHERE id = 'swarm-1'`;
       yield* setGroup(parent, shared);
 
       // Off again: the threads keep their group, and no result shows it.

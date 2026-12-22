@@ -9,6 +9,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { swarmLookup, type SwarmDirectory } from "@t3tools/client-runtime/state/swarms";
 import {
   resolveOlderSettledScopes,
   type ThreadListProjectFolders,
@@ -20,6 +21,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
+import type { ThreadListProvider } from "../../state/thread-list-environments";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   buildThreadListItems,
@@ -185,6 +187,10 @@ export function useThreadList(input: {
   readonly pendingOrder: LayoutInput["pendingOrder"];
   readonly shelfPreferencesLoaded: boolean;
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  /** `environmentThreadShells.swarmDirectoriesAtom`: the swarms whose folders the list draws. */
+  readonly swarmDirectories?: ReadonlyMap<EnvironmentId, SwarmDirectory>;
+  /** Names each swarm agent's provider, which orders a folder's agent strip. */
+  readonly providersByEnvironmentId?: ReadonlyMap<EnvironmentId, ReadonlyArray<ThreadListProvider>>;
   readonly workingShelfEnabled: boolean;
   readonly workingShelfExpanded: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
@@ -289,6 +295,21 @@ export function useThreadList(input: {
     visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
   });
   const { isListed, unloadedCount } = olderSettledShelf;
+  const { swarmDirectories, providersByEnvironmentId } = input;
+  const swarms = useMemo(
+    () =>
+      swarmDirectories === undefined
+        ? undefined
+        : swarmLookup({
+            directories: swarmDirectories,
+            threads,
+            driverKindOf: (environmentId, instanceId) =>
+              providersByEnvironmentId
+                ?.get(environmentId)
+                ?.find((provider) => provider.instanceId === instanceId)?.driver,
+          }),
+    [swarmDirectories, threads, providersByEnvironmentId],
+  );
   const layout = useMemo(
     () =>
       buildThreadListItems({
@@ -316,6 +337,7 @@ export function useThreadList(input: {
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         toggledGroupKeys: input.toggledGroupKeys,
+        swarms,
         isListedSettled: isListed,
         unloadedSettledCount: unloadedCount(
           threads.filter(
@@ -350,6 +372,7 @@ export function useThreadList(input: {
       input.settledShelfExpanded,
       input.selectedThreadKey,
       input.toggledGroupKeys,
+      swarms,
       isListed,
       unloadedCount,
       scopes,

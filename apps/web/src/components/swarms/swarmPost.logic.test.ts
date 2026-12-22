@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { swarmPostSendsOnKey } from "./swarmPost.logic";
+import { swarmPostSendsOnKey, swarmUploadFile } from "./swarmPost.logic";
 
 const enter = {
   key: "Enter",
@@ -44,4 +44,20 @@ it.each([
   ],
 ] as const)("%s", (_name, event, opts, sends) => {
   expect(swarmPostSendsOnKey(event, opts)).toBe(sends);
+});
+
+it.each([
+  ["a png uploads as an image", "shot.png", "image/png", true, "image/png"],
+  [
+    "a picture providers cannot read uploads as a file",
+    "photo.heic",
+    "image/heic",
+    false,
+    "image/heic",
+  ],
+  ["an svg uploads as a file", "logo.svg", "image/svg+xml", false, "image/svg+xml"],
+  ["a log uploads as a file", "test.log", "", false, "application/octet-stream"],
+] as const)("%s", (_name, fileName, type, image, mimeType) => {
+  const upload = swarmUploadFile(new File(["x"], fileName, { type }));
+  expect({ image: upload.image, mimeType: upload.mimeType }).toEqual({ image, mimeType });
 });

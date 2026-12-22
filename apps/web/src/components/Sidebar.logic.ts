@@ -22,6 +22,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
 import {
+  swarmIdFromGroupId,
   type ContextMenuItem,
   type EnvironmentId,
   type ProjectId,
@@ -366,6 +367,16 @@ export function resolveSidebarDropTarget(
             (inGroup(after, before.group) || before.group === own)
           ? before.group
           : null;
+  // A swarm's folder holds its own agents only. No thread is dragged into it, and none out of it
+  // within Pinned and Active; a parked agent comes back to the list still in its folder.
+  if (active.kind === "thread" && group !== own) {
+    const listed = active.section === "pinned" || active.section === "active";
+    if (
+      swarmIdFromGroupId(group) !== undefined ||
+      (listed && swarmIdFromGroupId(own) !== undefined)
+    )
+      return null;
+  }
   const loose = (item: SidebarListItem | undefined) =>
     item?.kind === "thread" && item.group === undefined;
   const below = moved

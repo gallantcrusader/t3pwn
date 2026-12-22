@@ -31,6 +31,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
+import * as Swarms from "../../../swarms/SwarmService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -90,6 +91,7 @@ const ThreadGroupTool = Tool.make("t3_thread_group", {
     action: Schema.Literals(["group", "ungroup"]),
     group: Schema.optional(ThreadGroup),
   }),
+  dependencies: [...commandTool.dependencies, Swarms.SwarmService],
 })
   .annotate(Tool.Title, "Group a thread")
   .annotate(Tool.Strict, true)

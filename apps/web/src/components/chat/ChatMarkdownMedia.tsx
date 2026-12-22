@@ -447,6 +447,8 @@ export function assetMediaActionsSource(input: {
   readonly downloadable?: boolean | undefined;
   /** The file may not exist yet: keep only actions that do not read it. */
   readonly pending?: boolean | undefined;
+  /** Opens the file where the caller shows files, in place of the thread's right panel. */
+  readonly onOpenFile?: ((path: string) => void) | undefined;
 }): MediaActionSource {
   const { environmentId, resource } = input;
   const path =
@@ -475,9 +477,9 @@ export function assetMediaActionsSource(input: {
       ? {
           onOpenFile: () => {
             const target = { environmentId, threadId: resource.threadId };
-            useRightPanelStore
-              .getState()
-              .openFile(target, resolvePanelFilePath(target, relativePath, input.workspaceRoot));
+            const resolved = resolvePanelFilePath(target, relativePath, input.workspaceRoot);
+            if (input.onOpenFile) input.onOpenFile(resolved);
+            else useRightPanelStore.getState().openFile(target, resolved);
           },
         }
       : {}),
@@ -508,6 +510,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
   readonly workspaceRoot?: string | undefined;
   readonly workspaceMutationId?: string | null | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
+  readonly onOpenFile?: ((path: string) => void) | undefined;
 }) {
   const gt = useGT();
   const resource = props.resource;
@@ -565,6 +568,7 @@ export const ChatMarkdownAssetImage = memo(function ChatMarkdownAssetImage(props
     originalUrl: props.originalUrl,
     downloadable: fallbackSrc === undefined,
     pending: props.pending,
+    onOpenFile: props.onOpenFile,
   });
 
   if (props.kind === "video") {

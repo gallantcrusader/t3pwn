@@ -12,6 +12,8 @@ export type AppLink =
   | { readonly kind: "usage" }
   | { readonly kind: "workflows" }
   | { readonly kind: "workflow-run"; readonly environmentId: string; readonly runId: string }
+  | { readonly kind: "swarm"; readonly environmentId: string; readonly swarmId: string }
+  | { readonly kind: "swarm-start"; readonly environmentId: string; readonly projectId: string }
   | { readonly kind: "new-chat"; readonly promptSearch?: string }
   | {
       readonly kind: "thread";
@@ -226,6 +228,17 @@ export function parseAppLink(href: string): AppLink | null {
       const runId = decode(segments[2]);
       if (!environmentId || !runId || segments.length !== 3) return null;
       return { kind: "workflow-run", environmentId, runId };
+    }
+    case "swarms": {
+      const environmentId = decode(segments[1]);
+      if (segments.length === 4 && segments[2] === "start") {
+        const projectId = decode(segments[3]);
+        if (!environmentId || !projectId) return null;
+        return { kind: "swarm-start", environmentId, projectId };
+      }
+      const swarmId = decode(segments[2]);
+      if (!environmentId || !swarmId || segments.length !== 3) return null;
+      return { kind: "swarm", environmentId, swarmId };
     }
     case "threads": {
       const environmentId = decode(segments[1]);

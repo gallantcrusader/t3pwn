@@ -135,6 +135,8 @@ export function ZipArchiveView(props: {
   readonly name: string;
   readonly url: string | null;
   readonly sizeBytes?: number;
+  /** Saves the archive in place of sharing `url`, for a host file whose download may ask. */
+  readonly onSave?: () => void;
 }) {
   const [revision, setRevision] = useState(0);
   const [loadAnyway, setLoadAnyway] = useState(false);
@@ -144,6 +146,7 @@ export function ZipArchiveView(props: {
       name={props.name}
       url={props.url}
       {...(props.sizeBytes === undefined ? {} : { sizeBytes: props.sizeBytes })}
+      {...(props.onSave === undefined ? {} : { onSave: props.onSave })}
       limit={loadAnyway ? Infinity : ARCHIVE_MAX_BYTES}
       onLoadAnyway={() => setLoadAnyway(true)}
       onRetry={() => setRevision((value) => value + 1)}
@@ -155,6 +158,7 @@ function ZipArchiveSession(props: {
   readonly name: string;
   readonly url: string | null;
   readonly sizeBytes?: number;
+  readonly onSave?: () => void;
   readonly limit: number;
   readonly onLoadAnyway: () => void;
   readonly onRetry: () => void;
@@ -380,7 +384,7 @@ function ZipArchiveSession(props: {
             <Button
               label={m(msg("Save ZIP"))}
               tone={state.retry || state.canLoadAnyway ? "secondary" : "primary"}
-              onPress={() => shareUrl(props.url!)}
+              onPress={props.onSave ?? (() => shareUrl(props.url!))}
             />
           ) : null}
         </View>

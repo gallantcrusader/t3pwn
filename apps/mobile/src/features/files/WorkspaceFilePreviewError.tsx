@@ -8,15 +8,31 @@ import { useEnvironmentPresentation } from "../../state/presentation";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 
-export function WorkspaceFilePreviewError(props: {
-  readonly environmentId: EnvironmentId | null;
-  readonly reason: AssetUrlFailureReason;
-  readonly onRetry: () => void;
-}) {
-  const { environmentId, onRetry } = props;
+export function WorkspaceFilePreviewError(
+  props: { readonly environmentId: EnvironmentId | null } & (
+    | { readonly reason: AssetUrlFailureReason; readonly onRetry: () => void }
+    | { readonly reason: "binary"; readonly onSave: (() => void) | undefined }
+  ),
+) {
+  const { environmentId } = props;
   const gt = useGT();
   const environment = useEnvironmentPresentation(environmentId);
   const retryEnvironment = useRetryEnvironment();
+
+  if (props.reason === "binary") {
+    return (
+      <View className="flex-1 items-center justify-center bg-sheet px-6">
+        <EmptyState
+          title={gt`No preview for this file`}
+          detail={gt`Save or share it to open it in another app.`}
+          actionLabel={gt`Save or share`}
+          onAction={props.onSave}
+        />
+      </View>
+    );
+  }
+
+  const { onRetry } = props;
   const retryConnection = () => {
     if (environmentId !== null) void retryEnvironment(environmentId);
     onRetry();
@@ -50,7 +66,7 @@ export function WorkspaceFilePreviewError(props: {
         title={gt`Preview unavailable`}
         detail={gt`This file may be missing, unsupported, or unavailable on this environment.`}
         actionLabel={gt`Try again`}
-        onAction={props.onRetry}
+        onAction={onRetry}
       />
     </View>
   );

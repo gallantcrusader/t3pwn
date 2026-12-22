@@ -46,7 +46,14 @@ import {
   adjacentGroupMembers,
   placePinnedGroups,
 } from "@t3tools/client-runtime/state/thread-groups";
-import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  swarmGroupId,
+  ThreadId,
+} from "@t3tools/contracts";
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
@@ -703,6 +710,43 @@ describe("Working shelf (beta)", () => {
         expect(resolveSidebarDropTarget(collapsed("three"), "below", "heading:A")).toMatchObject({
           group: "A",
           activeOrder: ["above", "below", "one", "two", "three"],
+        });
+      });
+
+      it("keeps a swarm's folder to its own agents, which still reorder and move as a block", () => {
+        const swarm = swarmGroupId("3f2b8c1e-7a4d-4e9b-8c6f-1d2e3a4b5c6d");
+        const items: readonly SidebarListItem[] = [
+          marker("pinned-header"),
+          marker("pinned-divider"),
+          heading(swarm),
+          member("m1", swarm),
+          member("m2", swarm),
+          heading("G"),
+          member("g1", "G"),
+          row("a", "active"),
+          marker("settled-header"),
+          { kind: "thread", key: "s1", section: "settled", group: swarm },
+        ];
+        for (const [drag, over] of [
+          ["a", "m2"],
+          ["g1", "m2"],
+          ["a", `heading:${swarm}`],
+          ["m2", "g1"],
+          ["m1", "a"],
+        ] as const) {
+          expect(resolveSidebarDropTarget(items, drag, over), `${drag} on ${over}`).toBeNull();
+        }
+        expect(resolveSidebarDropTarget(items, "m1", "m2")).toMatchObject({
+          group: swarm,
+          activeOrder: ["m2", "m1", "g1", "a"],
+        });
+        expect(resolveSidebarDropTarget(items, "heading:G", `heading:${swarm}`)).toMatchObject({
+          activeOrder: ["g1", "m1", "m2", "a"],
+        });
+        // A settled agent reopens by drag and keeps its folder.
+        expect(resolveSidebarDropTarget(items, "s1", "m2")).toMatchObject({
+          section: "active",
+          group: swarm,
         });
       });
 

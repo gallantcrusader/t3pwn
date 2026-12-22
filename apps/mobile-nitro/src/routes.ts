@@ -11,6 +11,7 @@ import type {
   PullRequestReviewPosition,
   PullRequestSummary,
   SourceControlProviderKind,
+  SwarmId,
   ThreadId,
   ThreadGroup,
   TurnItemId,
@@ -57,6 +58,12 @@ export type AddProjectRoutes = {
 };
 
 /** Screens a tab pushes onto its own stack, so the tab bar stays (in the iPhone Duo's rail). */
+interface AttachmentFileInfo {
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+}
+
 export type DetailRoutes = AddProjectRoutes & {
   /** A new-thread draft (`state/newChat.ts`); its first message creates the thread. */
   NewChat: undefined;
@@ -202,19 +209,23 @@ export type DetailRoutes = AddProjectRoutes & {
     /** A 1-based line the source opens at, selected, as a markdown file link names it. */
     readonly line?: number;
   };
-  /** A file attached to one of the thread's messages. */
-  ThreadAttachment: {
-    readonly environmentId: EnvironmentId;
-    readonly threadId: ThreadId;
-    readonly attachment: {
-      readonly name: string;
-      readonly mimeType: string;
-      readonly sizeBytes: number;
-    } & (
-      | { readonly id: string }
-      | { readonly messageId: MessageId; readonly recordingIndex: number }
-    );
-  };
+  /**
+   * A stored attachment, or a voice recording of one of the thread's messages. A stored one opens
+   * by its id alone, so a swarm post's upload needs no thread; a recording is found in its thread.
+   */
+  ThreadAttachment: { readonly environmentId: EnvironmentId } & (
+    | {
+        readonly threadId?: ThreadId;
+        readonly attachment: AttachmentFileInfo & { readonly id: string };
+      }
+    | {
+        readonly threadId: ThreadId;
+        readonly attachment: AttachmentFileInfo & {
+          readonly messageId: MessageId;
+          readonly recordingIndex: number;
+        };
+      }
+  );
   VideoPreview: { readonly url: string; readonly name: string; readonly mimeType: string };
   /** One image or a multi-image swipe gallery full screen, like apps/mobile's image preview. */
   ImagePreview: {
@@ -292,6 +303,33 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly kind: "labels" | "assignee";
     readonly scopes: ReadonlyArray<IssueCandidatesTarget>;
   };
+  /** One swarm's forum, or its evidence board with `view`. */
+  Swarm: {
+    readonly environmentId: EnvironmentId;
+    readonly swarmId: SwarmId;
+    readonly view?: "board";
+  };
+  /** One claim of a swarm's board. `evidencePost` opens the Add evidence form on that post. */
+  SwarmClaim: {
+    readonly environmentId: EnvironmentId;
+    readonly swarmId: SwarmId;
+    readonly claim: number;
+    readonly evidencePost?: number;
+  };
+  /** One forum post, opened from a chip that cites it. */
+  SwarmPost: {
+    readonly environmentId: EnvironmentId;
+    readonly swarmId: SwarmId;
+    readonly number: number;
+  };
+  /** "Add to board" on a post: a new claim or one on the board takes the post as evidence. */
+  SwarmClaimPicker: {
+    readonly environmentId: EnvironmentId;
+    readonly swarmId: SwarmId;
+    readonly post: number;
+  };
+  /** The form that starts a swarm in a project. */
+  SwarmStart: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId };
   /** Standalone Workflows runs list across connected environments. */
   Workflows: undefined;
   /** apps/mobile's WorkflowRun: one workflow run; `title` names it until the run loads. */

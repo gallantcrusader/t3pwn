@@ -1,5 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthEnvironmentMaintainScope, sessionGrantsScope } from "@t3tools/contracts";
+import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import { downloadSettingCopy } from "@t3tools/client-runtime/state/asset-downloads";
+import {
+  atomCommandFailureMessage,
+  isAtomCommandInterrupted,
+  runAtomCommand,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  AuthEnvironmentMaintainScope,
+  type EnvironmentId,
+  sessionGrantsScope,
+} from "@t3tools/contracts";
 import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -8,15 +19,19 @@ import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { View } from "nitro-ui-renderer";
 
-import { useMessages } from "../../i18n/messages.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
+import { canTurnOffDownloadApproval } from "../../state/assetDownloads.ts";
 import { environmentPresentations } from "../../state/environments.ts";
-import { environmentSession } from "../../state/server.ts";
+import { appAtomRegistry } from "../../state/registry.ts";
+import { environmentSession, serverEnvironment } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { alert } from "../../ui/uikit.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
 import { ProvidersSection, RoutesSection, ServerUpdateSection } from "./EnvironmentSections.tsx";
 import { ConnectionEnvironmentRow, setEnvironmentPinned } from "./EnvironmentRows.tsx";
+import { managedSettingReason, resolveMobileSettingsTargets } from "./scopedServerSettings.ts";
 
 /** apps/mobile's environment detail page: connection, routes, T3 Code updates and providers. */
 export function EnvironmentScreen() {
@@ -91,6 +106,58 @@ export function EnvironmentScreen() {
       {presentation.serverConfig !== null && !outdated ? (
         <ProvidersSection environmentId={environmentId} />
       ) : null}
+      {connected &&
+      presentation.serverConfig?.environment.capabilities.downloadApproval === true ? (
+        <DownloadsSection
+          environmentId={environmentId}
+          environmentLabel={entry.target.label}
+          serverConfig={presentation.serverConfig}
+        />
+      ) : null}
     </SettingsPage>
+  );
+}
+
+/** Whether other devices ask before taking a file off this environment. */
+function DownloadsSection(props: {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly serverConfig: EnvironmentServerConfig;
+}) {
+  const { environmentId } = props;
+  const m = useMessages();
+  const writable = useAtomValue(canTurnOffDownloadApproval(environmentId));
+  const managed = managedSettingReason(
+    resolveMobileSettingsTargets(
+      [{ environmentId, label: props.environmentLabel, serverConfig: props.serverConfig }],
+      null,
+    ),
+    ["requireDownloadApproval"],
+    m,
+  );
+  const copy = downloadSettingCopy(props.environmentLabel, m);
+  return (
+    <GroupedSection
+      title={m(msg("Downloads"))}
+      {...(managed === undefined ? {} : { footer: managed })}
+    >
+      <ToggleRow
+        title={copy.label}
+        description={copy.description}
+        value={props.serverConfig.settings.requireDownloadApproval}
+        disabled={!writable}
+        onChange={(requireDownloadApproval) =>
+          void runAtomCommand(
+            appAtomRegistry,
+            serverEnvironment.updateSettings,
+            { environmentId, input: { patch: { requireDownloadApproval } } },
+            { reportFailure: false },
+          ).then((result) => {
+            if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+            alert(mNow(msg("Could not save settings")), atomCommandFailureMessage(result, mNow));
+          })
+        }
+      />
+    </GroupedSection>
   );
 }

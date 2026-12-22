@@ -244,6 +244,10 @@
       "types": "./src/connectDeviceNotices.ts",
       "default": "./src/connectDeviceNotices.ts"
     },
+    "./approval-prompt-queue": {
+      "types": "./src/approvalPromptQueue.ts",
+      "default": "./src/approvalPromptQueue.ts"
+    },
     "./host-pressure-dismissals": {
       "types": "./src/hostPressureDismissals.ts",
       "default": "./src/hostPressureDismissals.ts"
@@ -336,6 +340,10 @@
       "types": "./src/state/assets.ts",
       "default": "./src/state/assets.ts"
     },
+    "./state/asset-downloads": {
+      "types": "./src/state/assetDownloads.ts",
+      "default": "./src/state/assetDownloads.ts"
+    },
     "./state/target-assets": {
       "types": "./src/state/targetAssets.ts",
       "default": "./src/state/targetAssets.ts"
@@ -427,6 +435,14 @@
     "./state/swarms": {
       "types": "./src/state/swarms.ts",
       "default": "./src/state/swarms.ts"
+    },
+    "./state/swarmBoard": {
+      "types": "./src/state/swarmBoard.ts",
+      "default": "./src/state/swarmBoard.ts"
+    },
+    "./state/swarmPosts": {
+      "types": "./src/state/swarmPosts.ts",
+      "default": "./src/state/swarmPosts.ts"
     },
     "./state/thread-stream": {
       "types": "./src/state/threadStream.ts",

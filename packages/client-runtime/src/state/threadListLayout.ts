@@ -7,6 +7,7 @@ import {
   threadGroupIcons,
   threadGroupCollapsed,
   threadGroups,
+  isSwarmGroup,
   threadGroupPullRequestCount,
   pinnedThreadsByGroup,
   threadGroupPinTargets,
@@ -24,6 +25,13 @@ import { mSource, msg, type M } from "gt-i18n";
 
 import { formatCompactRelativeElapsed, relativeTimeElapsedMs } from "../relativeTime.ts";
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
+import {
+  swarmHeading,
+  swarmHeadingsEqual,
+  swarmThreadTitle,
+  type SwarmHeading,
+  type SwarmLookup,
+} from "./swarms.ts";
 import { createInboxReturnTracker } from "./threadInbox.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
@@ -583,6 +591,8 @@ export interface ThreadListGroupHeading {
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
   /** `<environment id>:<thread id>` of the threads under the heading, also while collapsed. */
   readonly threadKeys: ReadonlyArray<string>;
+  /** Set when the group is a swarm's folder and its swarm is loaded: the strip of its agents. */
+  readonly swarm: SwarmHeading | null;
 }
 
 export type ThreadGroupHeadingAction = "pin" | "settle" | "snooze" | "wake";
@@ -618,7 +628,7 @@ function snoozeBlockedReason(thread: EnvironmentThreadShell) {
 
 /** Which of a group heading's menu items this connection may use on every machine under it. */
 export function threadGroupHeadingPermissions(input: {
-  readonly heading: Pick<ThreadListGroupHeading, "environmentIds">;
+  readonly heading: Pick<ThreadListGroupHeading, "environmentIds" | "group">;
   readonly canOperate: (environmentId: EnvironmentId) => boolean;
   /** Settle, snooze and their undo, which a triage-only connection may also do. */
   readonly canTriage: (environmentId: EnvironmentId) => boolean;
@@ -629,7 +639,8 @@ export function threadGroupHeadingPermissions(input: {
   const every = (allowed: (environmentId: EnvironmentId) => boolean) =>
     input.heading.environmentIds.every(allowed);
   return {
-    canEdit: every(input.canOperate),
+    // Rename, icon and Ungroup. A swarm owns its folder, so it offers none of them.
+    canEdit: !isSwarmGroup(input.heading.group) && every(input.canOperate),
     canPin: every((id) => input.canOperate(id) && input.pinningEnvironmentIds.has(id)),
     canSettle: every((id) => input.canTriage(id) && input.settlementEnvironmentIds.has(id)),
     canSnooze: every((id) => input.canTriage(id) && input.snoozeEnvironmentIds.has(id)),
@@ -698,7 +709,8 @@ export function threadGroupHeadingsEqual(a: ThreadListGroupHeading, b: ThreadLis
     a.pullRequestCount === b.pullRequestCount &&
     a.sharedWakeAt === b.sharedWakeAt &&
     a.environmentIds.join("\n") === b.environmentIds.join("\n") &&
-    a.threadKeys.join("\n") === b.threadKeys.join("\n")
+    a.threadKeys.join("\n") === b.threadKeys.join("\n") &&
+    swarmHeadingsEqual(a.swarm, b.swarm)
   );
 }
 
@@ -716,6 +728,8 @@ export function layoutThreadGroupSection(input: {
   readonly startIndex: number;
   readonly toggledGroupKeys: ReadonlySet<string> | undefined;
   readonly selectedThreadKey: string | null;
+  /** Fills a swarm folder's heading with its agents, and its rows with their handles. */
+  readonly swarms?: SwarmLookup | undefined;
 }) {
   const { threads, section } = input;
   const groups = threadGroups(threads);
@@ -748,6 +762,15 @@ export function layoutThreadGroupSection(input: {
       if (last) ends.add(last);
       if (selected) activeIds.add(group.id);
       const icon = input.groupIcons.get(group.id);
+      const environmentId = members[0]!.environmentId;
+      const swarm = swarmHeading(input.swarms, environmentId, group);
+      if (swarm !== null) {
+        for (const member of members) {
+          const row = outlines.get(member);
+          const title = swarmThreadTitle(input.swarms, member);
+          if (row !== undefined && title !== member.title) outlines.set(member, { ...row, title });
+        }
+      }
       headings.push({
         index: input.startIndex + shown.length,
         heading: {
@@ -766,6 +789,7 @@ export function layoutThreadGroupSection(input: {
               : null,
           environmentIds: [...new Set(members.map((member) => member.environmentId))].sort(),
           threadKeys: members.map((member) => `${member.environmentId}:${member.id}`),
+          swarm,
         },
       });
     }
@@ -1275,6 +1299,8 @@ export function buildThreadListItems(input: {
   readonly unloadedSettledCount?: number;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  /** See `swarmLookup`. Without it a swarm's folder lists as a plain group. */
+  readonly swarms?: SwarmLookup | undefined;
 }): ThreadListLayout {
   const now = input.now;
   const pending =
@@ -1411,6 +1437,7 @@ export function buildThreadListItems(input: {
             startIndex: items.length,
             toggledGroupKeys: input.toggledGroupKeys,
             selectedThreadKey,
+            swarms: input.swarms,
           });
     groupHeadings.push(...grouped.headings);
     for (const thread of grouped.threads) {

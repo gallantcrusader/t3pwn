@@ -1,4 +1,5 @@
 import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
+import { fileLinkDownload } from "@t3tools/client-runtime/state/asset-downloads";
 import { useAtomValue } from "@effect/atom-react";
 import { ProjectReadFileError, type AssetResource, type ScopedThreadRef } from "@t3tools/contracts";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
@@ -24,7 +25,7 @@ import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 
-import { useMessages } from "../../i18n/messages.ts";
+import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import {
   SplitInspector,
   type SplitInspectorConfig,
@@ -40,6 +41,7 @@ import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { addReviewComment } from "../../state/reviewComments.ts";
 import { Button } from "../../ui/Button.tsx";
+import { DownloadActivityNotice } from "../../ui/DownloadActivityNotice.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { type MenuItem, NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -58,7 +60,7 @@ import { MessageMarkdown } from "../thread/MessageMarkdown.tsx";
 import { AudioFilePreview } from "./AudioFilePreview.tsx";
 import { DelimitedFilePreview } from "./DelimitedFilePreview.tsx";
 import { EpubFilePreview } from "./EpubFilePreview.tsx";
-import { FittedImage, urlMenuItems } from "./FilePreviews.tsx";
+import { downloadHostFile, FittedImage, urlMenuItems } from "./FilePreviews.tsx";
 import { HtmlFilePreview } from "./HtmlFilePreview.tsx";
 import { ThreadFilesInspectorPane } from "./FilesScreen.tsx";
 import { PdfFilePreview } from "./PdfFilePreview.tsx";
@@ -115,6 +117,26 @@ function workspaceAssetResource(
     threadId: threadRef.threadId,
     path: resolveWorkspaceFilePath(path, cwd),
   };
+}
+
+/**
+ * "Save or share" for a file that is not an image or a video. It takes the file itself through
+ * the host's download approval, in place of sharing the signed URL the screen shows it from.
+ */
+function downloadMenuItems(
+  url: string | null,
+  resolve: MessageResolver,
+  download: () => void,
+): MenuItem[] {
+  return [
+    {
+      id: "share",
+      title: resolve(msg("Save or share")),
+      icon: "square.and.arrow.up",
+      onPress: download,
+    },
+    ...urlMenuItems(url, resolve).filter((item) => item.id !== "share"),
+  ];
 }
 
 /**
@@ -244,6 +266,13 @@ function AssetFile(props: FileProps & { readonly view: AssetViewKind }) {
     props.threadRef.environmentId,
     workspaceAssetResource(props.threadRef, props.cwd, props.path),
   );
+  const download =
+    props.view === "image" || props.view === "video"
+      ? null
+      : fileLinkDownload({
+          threadId: props.threadRef.threadId,
+          fullPath: resolveWorkspaceFilePath(props.path, props.cwd),
+        });
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       <NavigationBar
@@ -265,11 +294,11 @@ function AssetFile(props: FileProps & { readonly view: AssetViewKind }) {
               icon: "doc.on.doc",
               onPress: () => copyText(props.path),
             },
-            ...urlMenuItems(
-              url,
-              m,
-              props.view === "image" || props.view === "video" ? { name: props.title } : undefined,
-            ),
+            ...(download === null
+              ? urlMenuItems(url, m, { name: props.title })
+              : downloadMenuItems(url, m, () =>
+                  downloadHostFile(props.threadRef.environmentId, download),
+                )),
           ],
         }}
       />
@@ -284,8 +313,15 @@ function AssetFile(props: FileProps & { readonly view: AssetViewKind }) {
       ) : props.view === "epub" ? (
         <EpubFilePreview url={url} name={props.title} />
       ) : (
-        <ZipArchiveView name={props.title} url={url} />
+        <ZipArchiveView
+          name={props.title}
+          url={url}
+          {...(download === null
+            ? {}
+            : { onSave: () => downloadHostFile(props.threadRef.environmentId, download) })}
+        />
       )}
+      <DownloadActivityNotice />
     </View>
   );
 }
@@ -420,15 +456,16 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
     : slash;
   const fileDirectory = separator > 0 ? absolutePath.slice(0, separator) : cwd;
 
+  const readFailure = fileResult._tag === "Failure" ? Cause.squash(fileResult.cause) : null;
+  const binary = isProjectReadFileError(readFailure) && readFailure.failure === "binary_file";
   const fileError =
-    fileResult._tag === "Failure"
-      ? (() => {
-          const error = Cause.squash(fileResult.cause);
-          return isProjectReadFileError(error) && error.failure === "binary_file"
-            ? m(msg("This file contains binary data and cannot be shown as text."))
-            : formatQueryError(fileResult.cause);
-        })()
-      : null;
+    fileResult._tag === "Failure" && !binary ? formatQueryError(fileResult.cause) : null;
+  const link = fileLinkDownload({ threadId: threadRef.threadId, fullPath: absolutePath });
+  // An SVG counts as an image, and this screen has no share action for images it shows as text.
+  const download =
+    link === null || link.media !== null
+      ? null
+      : () => downloadHostFile(threadRef.environmentId, link);
 
   const menu: MenuItem[] = [
     ...(hasRenderedView
@@ -465,7 +502,7 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
       icon: "doc.on.doc",
       onPress: () => copyText(path),
     },
-    ...(previewsHtml ? urlMenuItems(htmlUrl, m) : []),
+    ...(download === null ? [] : downloadMenuItems(previewsHtml ? htmlUrl : null, m, download)),
     ...(file === null
       ? []
       : [
@@ -480,6 +517,27 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
   const refresh = () => appAtomRegistry.refresh(fileAtom);
 
   const body = (() => {
+    if (binary && file === null) {
+      return (
+        <View layout={{ alignItems: "center", gap: 16 }}>
+          <ListMessage
+            icon="doc"
+            title={m(msg("No preview for this file"))}
+            detail={m(msg("Save or share it to open it in another app."))}
+          />
+          {download === null ? null : (
+            <View>
+              <Button
+                label={m(msg("Save or share"))}
+                icon="square.and.arrow.up"
+                tone="primary"
+                onPress={download}
+              />
+            </View>
+          )}
+        </View>
+      );
+    }
     if (fileError !== null && file === null) {
       return (
         <ListMessage
@@ -649,6 +707,7 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
           </Text>
         </View>
       ) : null}
+      <DownloadActivityNotice />
     </View>
   );
 }

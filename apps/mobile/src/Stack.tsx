@@ -154,7 +154,13 @@ import { SettingsProjectOverviewRouteScreen } from "./features/settings/Settings
 import { UsageLimitAccountScreen } from "./features/usage/UsageLimitsPooled";
 import { UsageRouteScreen } from "./features/usage/UsageRouteScreen";
 import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
+import { SwarmClaimRouteScreen } from "./features/swarms/SwarmClaimRouteScreen";
 import { SwarmRouteScreen } from "./features/swarms/SwarmRouteScreen";
+import { SwarmClaimPickSheet, SwarmPostSheet } from "./features/swarms/SwarmSheets";
+import {
+  SwarmStartModelRouteScreen,
+  SwarmStartRouteScreen,
+} from "./features/swarms/SwarmStartRouteScreen";
 import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
 import { SettingsNotificationsRouteScreen } from "./features/settings/SettingsNotificationsRouteScreen";
@@ -232,6 +238,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   Swarm: msg({ context: "page title for one swarm of agents" })`Swarm`,
+  SwarmStart: msg("Start swarm"),
   SettingsLegal: msg("Legal"),
   ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
   Connections: msg("Environments"),
@@ -834,6 +841,27 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: SwarmRouteScreen,
       linking: { path: "swarms/:environmentId/:swarmId" },
       options: pageRoute(),
+    }),
+    SwarmClaim: createNativeStackScreen({
+      screen: SwarmClaimRouteScreen,
+      options: pageRoute(),
+    }),
+    SwarmPost: createNativeStackScreen({
+      screen: SwarmPostSheet,
+      options: sheetRoute({ detent: 0.6, androidFit: true }),
+    }),
+    SwarmClaimPick: createNativeStackScreen({
+      screen: SwarmClaimPickSheet,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    SwarmStart: createNativeStackScreen({
+      screen: SwarmStartRouteScreen,
+      linking: { path: "swarms/:environmentId/start/:projectId" },
+      options: pageRoute(),
+    }),
+    SwarmStartModel: createNativeStackScreen({
+      screen: SwarmStartModelRouteScreen,
+      options: THREAD_SETTINGS_ROUTE,
     }),
     WorkflowStep: createNativeStackScreen({
       screen: WorkflowStepSheet,

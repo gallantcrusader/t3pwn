@@ -3,7 +3,7 @@ import { randomUUID } from "../lib/utils";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
+import { isSwarmGroup, threadGroupName } from "@t3tools/client-runtime/state/thread-groups";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import type { ThreadGroup } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -67,14 +67,21 @@ export function ungrouped(threads: readonly Thread[]): GroupChange[] {
   return threads.flatMap((thread) => (thread.group ? [{ thread, group: null }] : []));
 }
 
+/** Whether menus offer group items for `threads`. A swarm's agent stays in its swarm's folder. */
+export function canRegroupThreads(threads: readonly Thread[]): boolean {
+  return threads.every(
+    (thread) =>
+      readEnvironmentThreadGroupsEnabled(thread.environmentId) && !isSwarmGroup(thread.group),
+  );
+}
+
 /**
  * The groups a menu offers for `threads`, by name: each unsettled group that does not hold all
  * of them.
- * Null when a thread's machine has Thread groups off, so the menu has no group items.
+ * Null when the menu has no group items: see `canRegroupThreads`.
  */
 export function joinableGroups(threads: readonly Thread[]): ThreadGroup[] | null {
-  if (!threads.every((thread) => readEnvironmentThreadGroupsEnabled(thread.environmentId)))
-    return null;
+  if (!canRegroupThreads(threads)) return null;
   return appAtomRegistry
     .get(environmentThreadShells.listedThreadGroupsAtom)
     .filter((group) => threads.some((thread) => thread.group?.id !== group.id));

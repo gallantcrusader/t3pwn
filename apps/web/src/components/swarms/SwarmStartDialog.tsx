@@ -1,12 +1,25 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
+  SWARM_START_DRAFT,
+  swarmFailureMessage,
+  swarmStartInput,
+  swarmStartModels,
+  swarmStartReady,
+  withSwarmAgentCount,
+} from "@t3tools/client-runtime/state/swarms";
+import {
+  clampManagedRuntimeMode,
   CommandId,
+  managedRuntimeModeDenial,
   SWARM_DEFAULT_HANDLES,
+  SWARM_GOAL_MAX_LENGTH,
   SWARM_MAX_MEMBERS,
   type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import { useNavigate } from "@tanstack/react-router";
@@ -38,6 +51,7 @@ import {
 } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
+import { toastManager } from "../ui/toast";
 import { useSwarmStartDialog } from "./dialogStore";
 import { SwarmAvatar } from "./SwarmAvatar";
 
@@ -74,41 +88,38 @@ function StartForm({
   const entries = providerInstanceEntriesFor(providers, settings, project.id);
   const managedPolicy = useManagedPolicy(environmentId);
   const fallback = scheduledTaskDefaultModel({ settings, providers, managedPolicy }, project);
-  const [goal, setGoal] = useState("");
-  // null follows the project's default model, so a default that loads late still applies.
-  const [chosen, setChosen] = useState<ReadonlyArray<ModelSelection | null>>([null, null, null]);
-  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode | null>(null);
-  const [workspace, setWorkspace] = useState<"worktree" | "root">("worktree");
+  const [draft, setDraft] = useState(SWARM_START_DRAFT);
   const [pending, setPending] = useState(false);
   const start = useAtomCommand(swarmsStart);
   const canStart = useAtomValue(swarmsStart.permissionAtom(environmentId));
-  const selections = chosen.map((selection) => selection ?? fallback);
-  const mode = runtimeMode ?? settings.defaultRuntimeMode;
-  const ready = goal.trim() !== "" && selections.every((selection) => selection !== null);
+  const selections = swarmStartModels(draft, fallback);
+  const requestedMode = draft.runtimeMode ?? settings.defaultRuntimeMode;
+  const mode = clampManagedRuntimeMode(managedPolicy, requestedMode) ?? requestedMode;
+  const ready = swarmStartReady(draft, fallback);
 
   const submit = async () => {
-    if (!ready || pending) return;
-    setPending(true);
-    const result = await start({
-      environmentId,
-      input: {
-        commandId: CommandId.make(randomUUID()),
-        projectId: project.id,
-        goal,
-        members: selections.flatMap((modelSelection) =>
-          modelSelection === null ? [] : [{ modelSelection }],
-        ),
-        runtimeMode: mode,
-        interactionMode: "default",
-        ...(workspace === "root" ? { workspaceStrategy: { type: "root" as const } } : {}),
-      },
+    if (pending) return;
+    const input = swarmStartInput(draft, {
+      commandId: CommandId.make(randomUUID()),
+      projectId: project.id,
+      runtimeMode: mode,
+      fallback,
     });
+    if (input === null) return;
+    setPending(true);
+    const result = await start({ environmentId, input });
     setPending(false);
     if (AsyncResult.isSuccess(result)) {
       close();
       await navigate({
         to: "/swarms",
         search: { env: environmentId, project: project.id, swarm: result.value.id },
+      });
+    } else if (!isAtomCommandInterrupted(result)) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not start the swarm`,
+        description: swarmFailureMessage(squashAtomCommandFailure(result), m),
       });
     }
   };
@@ -117,22 +128,17 @@ function StartForm({
     <div className="space-y-4">
       <Field label={gt({ context: "what a swarm of agents should achieve" })`Goal`}>
         <Textarea
-          value={goal}
-          maxLength={4000}
+          value={draft.goal}
+          maxLength={SWARM_GOAL_MAX_LENGTH}
           placeholder={gt`What should the agents achieve together?`}
-          onChange={(event) => setGoal(event.target.value)}
+          onChange={(event) => setDraft({ ...draft, goal: event.target.value })}
         />
       </Field>
       <Field label={gt`Agents`}>
         <Select
-          value={String(chosen.length)}
+          value={String(draft.models.length)}
           onValueChange={(next) => {
-            if (next === null) return;
-            const count = Number(next);
-            // A new agent starts on the model of the one before it.
-            setChosen(
-              Array.from({ length: count }, (_, index) => chosen[index] ?? chosen.at(-1) ?? null),
-            );
+            if (next !== null) setDraft(withSwarmAgentCount(draft, Number(next)));
           }}
         >
           <SelectTrigger aria-label={gt`Number of agents`}>
@@ -177,11 +183,12 @@ function StartForm({
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                   triggerAriaLabel={gt`Model for ${{ handle: handle }}`}
                   onInstanceModelChange={(instanceId, model) =>
-                    setChosen(
-                      chosen.map((current, at) =>
+                    setDraft({
+                      ...draft,
+                      models: draft.models.map((current, at) =>
                         at === index ? createModelSelection(instanceId, model) : current,
                       ),
-                    )
+                    })
                   }
                 />
               )}
@@ -193,31 +200,36 @@ function StartForm({
         <Select
           value={mode}
           onValueChange={(next) => {
-            if (next !== null) setRuntimeMode(next);
+            if (next !== null) setDraft({ ...draft, runtimeMode: next });
           }}
         >
           <SelectTrigger aria-label={gt`Permissions`}>
             <SelectValue>{m(runtimeModeConfig[mode].label)}</SelectValue>
           </SelectTrigger>
           <SelectPopup>
-            {runtimeModeOptions.map((option) => (
-              <SelectItem key={option} value={option}>
-                {m(runtimeModeConfig[option].label)}
-              </SelectItem>
-            ))}
+            {runtimeModeOptions
+              .filter(
+                (option) =>
+                  option === mode || managedRuntimeModeDenial(managedPolicy, option) === undefined,
+              )
+              .map((option) => (
+                <SelectItem key={option} value={option}>
+                  {m(runtimeModeConfig[option].label)}
+                </SelectItem>
+              ))}
           </SelectPopup>
         </Select>
       </Field>
       <Field label={gt`Workspace`}>
         <Select
-          value={workspace}
+          value={draft.workspace}
           onValueChange={(next) => {
-            if (next !== null) setWorkspace(next);
+            if (next !== null) setDraft({ ...draft, workspace: next });
           }}
         >
           <SelectTrigger aria-label={gt`Workspace`}>
             <SelectValue>
-              {workspace === "worktree"
+              {draft.workspace === "worktree"
                 ? gt`A new worktree for each agent`
                 : gt`The project folder, shared`}
             </SelectValue>
@@ -231,7 +243,7 @@ function StartForm({
       <p className="text-sm text-muted-foreground">
         <T>
           Each agent runs as its own thread and uses its model like any other thread. They talk to
-          each other in the swarm’s forum, which you can read but not post to.
+          each other in the swarm’s forum, where you can read along and post.
         </T>
       </p>
       <Button disabled={!ready || !canStart || pending} onClick={() => void submit()}>

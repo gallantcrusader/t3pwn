@@ -89,6 +89,7 @@ import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { threadSwarmIdAtom } from "../state/swarms";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
@@ -1330,6 +1331,9 @@ export default function ChatView(props: ChatViewProps) {
   );
   const browserAvailable = isPreviewSupportedInRuntime() || activeEnvironmentServerBrowser;
   const activeThreadShell = serverThread;
+  const activeThreadSwarmId = useAtomValue(
+    threadSwarmIdAtom(activeThreadShell?.environmentId, activeThreadShell?.source.tags),
+  );
   const limitRecoveryRun =
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
       ? (activeThreadShell?.latestRun ?? null)
@@ -4227,6 +4231,7 @@ export default function ChatView(props: ChatViewProps) {
                 activeThreadShell?.source.tags,
               )}
               activeThreadFindingId={findingIdFromTags(activeThreadShell?.source.tags)}
+              activeThreadSwarmId={activeThreadSwarmId}
               activeProject={activeProject ?? null}
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}

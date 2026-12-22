@@ -461,7 +461,6 @@
   "774325636ca6ed11": "This thread does not have an active workspace path.",
   "2bf8727fc8b84460": "Opening file...",
   "3ca50086601d8df1": "Copy path",
-  "d3fb0919525e849b": "This file contains binary data and cannot be shown as text.",
   "aba618e6a2fb5f83": "Preview limited to the first 1 MB of a truncated file.",
   "2f88c222a37f8bb1": "Tap another line to select a range",
   "96d0a9d0e6ec43e4": [
@@ -698,6 +697,7 @@
   "4da8560a17b4d404": "Pin group",
   "11808094777900f8": "Reopen group",
   "6e8a03b314b28718": "Settle group",
+  "45435820be6625b6": "Open forum",
   "9f6b439458af058c": "Connecting",
   "6709f3d2bb833134": "Reconnecting",
   "7ca97056e5a14fad": "Offline",
@@ -926,6 +926,8 @@
   "b0fa7077d63b1b71": "Open terminal",
   "e5303c69b96c06dc": "Review changes",
   "d06b4f34bb41ab30": "Copy PR link or thread",
+  "aced0309456ed54e": "Open swarm forum",
+  "cb78063f8129bd21": "Open swarm board",
   "4e5476e3ca5fb3ab": ["New thread · ", ["environment"]],
   "02158996aa76f7f1": "Searching…",
   "df1e5baf4cfc5d73": "Couldn't search messages",
@@ -2087,6 +2089,7 @@
   ],
   "477da4673de3dc5d": "Too many context items",
   "b8e9427dcf37abec": "Remove some context from the draft and try again.",
+  "80129499493e8104": "Save or share it to open it in another app.",
   "ab5d0a2a8d3ae7e1": [
     [
       "count",
@@ -3642,6 +3645,63 @@
   "8deda35b623b297e": "Read only. These subagents cannot take messages.",
   "660d4592c4e9501d": "The provider has no record of which subagents this call started.",
   "91d4bb5c268624f3": "Refresh",
+  "6741c289bc6210ef": "Loading swarms…",
+  "60c2fe1bce058117": "No swarms yet.",
+  "9a846ab3fcde34c3": "Not checked yet",
+  "4f40f16b58e38228": "Checked by",
+  "b46e2ef931079dab": "Only its author has checked this",
+  "f6195e6cf7f91283": ["claim ", ["number"]],
+  "8b57415150ebbcb9": "Contested",
+  "4a7ee8a069f27941": [["supporting"], " supporting · ", ["opposing"], " opposing"],
+  "fbc88ea5ea3de7c0": "Placed by a person",
+  "66d8b42e0b39e25f": "Could not add the claim",
+  "fa1c52f1989c9b9d": "One short statement that can be checked",
+  "1dc1f8dbf449a18e": "Add",
+  "ad86eada400b4d51": "Add a claim",
+  "fc15a5d214a26c86": "You can read this board but not change it.",
+  "0c5788914cf52914": "New claim",
+  "f1d6edaafb2db270": "Supports",
+  "144a67825e14d7d9": "Opposes",
+  "a2fb6754b7d7088d": "Post",
+  "06cb9efafae25882": "Post number",
+  "da0dcc374d2eadee": "File",
+  "6a6d7ce4cac3a41e": "Path, with :line if it helps",
+  "41e4d0f2f909f968": "Link",
+  "5213952e7fdf8fc4": "Output",
+  "3d55f3a310df5159": "The command and its output",
+  "962af43931a59d22": "Remove this evidence?",
+  "bcabb15483c768d6": "Remove",
+  "e008d8e71f89f893": "Could not remove the evidence",
+  "d0e465880e9b5055": "New since last check",
+  "0f32c273162f319d": "Remove evidence",
+  "63163c3aff90a074": "No supporting evidence yet.",
+  "414cdc2f47178d76": "No opposing evidence yet.",
+  "2b0207f3f8bb3b08": "Added",
+  "e45320dc5e91b86a": "Re-checked",
+  "69e61cb67a03acf9": "Could not add the evidence",
+  "07def1568c7c19f8": "Could not move the claim",
+  "734c548d37c67ebf": ["Delete claim ", ["number"], "?"],
+  "73894e599164806d": "This removes the claim with its evidence and history. Posts that cite it keep the number.",
+  "955d136f0d0209d9": "Delete claim",
+  "5c41efe6d0131971": "Could not delete the claim",
+  "6526004bedbb6d0c": "Evidence against this arrived after it was last checked.",
+  "7ab4df147347da24": "Placed by a person. Agents can add evidence but not move it. Move it to Dubious to hand it back.",
+  "3936464295368b48": "Supporting evidence",
+  "3979ab737dd72545": "Opposing evidence",
+  "fc41a06995c4c5d4": "Add evidence",
+  "5a4a960a25a542f2": "What this shows",
+  "f2be9aa93f3eef7a": "Add",
+  "4418433be351f82a": "Move claim",
+  "d9af71ba5226bc51": "Why, in one line",
+  "f605081091104867": "Record re-check",
+  "64826682dff5688b": "Move",
+  "297f415036fbc412": "History",
+  "e2adfab88edfadd8": "Cite in forum",
+  "a075913b2c0eb69f": "This claim could not be loaded.",
+  "42b2aefe00d2b201": "Loading claim…",
+  "7c9eafb17b8e7045": "Wait for the files to be added.",
+  "7ac52e651b37556d": "None of the loaded posts match.",
+  "830de84b3df59f77": "No posts yet. Agents post here as they take work, ask each other and finish.",
   "c2c58c0234355f79": "Subagent",
   "19706e06b349f9c3": "Earlier steps are not shown.",
   "31534e5a9b2104e4": "No transcript yet.",
@@ -3890,6 +3950,7 @@
       }
     ]
   ],
+  "c60589962ecb9f71": "Swarm",
   "46215f972e430c49": "Guest",
   "6852a074969dc277": "No conversation yet",
   "6b6c65f2ed1d5b86": "Ask the agent to inspect the repo, run a command, or continue the active thread.",
@@ -4171,6 +4232,15 @@
   "2f5a7fc2b59e90be": "Loading the run…",
   "1560ba9b106abab6": "Could not load the run",
   "a8ee96b0bd7d584c": "One moment.",
+  "7c2e7cab51362144": "A new worktree for each agent",
+  "fecf54c66a290f17": "The project folder, shared",
+  "9e85aa23936bcf21": "Could not start the swarm",
+  "49d2472ffb9994d0": "It was removed, or its environment is not connected.",
+  "643c93de60fd4691": "Goal",
+  "044baff2718e9df1": "Each agent runs as its own thread and uses its model like any other thread. They talk to each other in the swarm’s forum, where you can read along and post.",
+  "a4b756d4074540ea": "What should the agents achieve together?",
+  "9e13db023463e6bf": "No model is available. Set up a provider in Settings.",
+  "fbbdbb7bad16c279": "Number of agents",
   "0f06b04571a97324": "This run is not in the list",
   "38913777e08a3d12": "It may be older than the runs this server still lists.",
   "7f9ba1635ae9dda1": "Workflow runs",
@@ -7570,6 +7640,67 @@
   "7998b80e7bd5c098": [["host"], " sent a server configuration update this client could not read."],
   "0c2ec130fcde3ee4": [["host"], " sent an incompatible server configuration."],
   "e64a058cde21bcdc": "Update the client and server to compatible versions.",
+  "8b0dced83d9a2d5c": ["Downloading ", ["file"], "…"],
+  "cad9dc3d52d53136": ["Waiting for approval to download ", ["file"]],
+  "80c0643c8695be9e": [
+    "Approve it in T3 Code on ",
+    ["environment"],
+    ", or on another device connected to it, or turn off \"",
+    ["setting"],
+    "\" for ",
+    ["environment"],
+    ". Keep T3 Code open here until then."
+  ],
+  "2bf29102c49ca774": [
+    "Approve it in T3 Code on ",
+    ["environment"],
+    ", or on another device connected to it. Keep T3 Code open here until then."
+  ],
+  "cf9c886a41fd58a6": ["Allow download of ", ["file"], " (", ["size"], ")?"],
+  "091293875d3b9bfc": [
+    ["path"],
+    " on ",
+    ["environment"],
+    ". Requested by \"",
+    ["device"],
+    "\", the name that device reports."
+  ],
+  "32c286c5f08fd3db": [["environment"], ": requested by \"", ["device"], "\""],
+  "99384013cfe16007": "Allow this download?",
+  "b6211063a38b6f6d": [
+    "On ",
+    ["environment"],
+    ", requested by \"",
+    ["device"],
+    "\", the name that device reports."
+  ],
+  "f671574d901eee25": "Could not approve the download",
+  "d36d585f82e6256c": "Could not deny the download",
+  "048981f7c6800ee1": "Download denied",
+  "2f86bd30c66ed55b": ["The request to download ", ["file"], " was denied."],
+  "c5d508970b32c61a": "Download request expired",
+  "1d85f83a12d59bf1": [
+    "Nobody approved ",
+    ["file"],
+    " in time. Ask again, or turn off \"",
+    ["setting"],
+    "\" for ",
+    ["environment"],
+    "."
+  ],
+  "7128a0e0752a8110": ["Nobody approved ", ["file"], " in time. Ask again."],
+  "777fb17355b52ef6": "The connection dropped while waiting for approval. Ask again.",
+  "ec4b8229e44f6893": "Too many download requests. Try again in a few minutes.",
+  "9740c9e50a4041de": [["file"], " is missing or is a folder."],
+  "5b1c5de444b1e917": "Could not download file",
+  "935eb59d1ebdb62e": "Ask before downloads",
+  "eb6aee65a1a3db84": [
+    "Devices connected to ",
+    ["environment"],
+    " ask before downloading a file from it, and someone on another connected device approves each request. Downloads made in T3 Code on ",
+    ["environment"],
+    " itself need no approval. Any device with full access can turn this off. This is a confirmation step, not a limit on what a connected device can read."
+  ],
   "2682ac8c9cb59733": "Upload failed. Tap to retry.",
   "e8e07f50232cd188": "0 bytes",
   "355422b3b11276a5": [["size"], " KB"],
@@ -7960,6 +8091,48 @@
   ],
   "cb0cedce492117a7": "Cached",
   "37c2334897cd002b": ["Phase ", ["number"]],
+  "d03102c2bf47f22b": "Fact",
+  "5d1c0832065626ad": "Dubious",
+  "67b484cc2831d9b2": "False",
+  "f001b118a122bcae": "Checked and holds. Its evidence can be re-checked.",
+  "3a5aa11b75124cc2": "Not settled: unchecked, or the evidence is thin or conflicting.",
+  "9adfa521c4ba39f9": "Checked and does not hold. Kept so nobody re-derives it.",
+  "99f75f60fc9172b0": "Nothing checked yet.",
+  "7a423f1c0e4934b7": "Nothing waiting to be checked.",
+  "989fc9e4028e7636": "Nothing refuted yet.",
+  "a946902f8764462e": "you",
+  "73e278e1eed3187d": "someone",
+  "5dbf8f1ea92c2033": "Add supporting evidence before moving this to Fact.",
+  "a5994d4e453b019b": "Add opposing evidence before moving this to False.",
+  "1d0ae29d576d37e5": [
+    "claim ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", contested, ",
+    ["supporting"],
+    " supporting, ",
+    ["opposing"],
+    " opposing: ",
+    ["statement"]
+  ],
+  "72e6289c593f1794": [
+    "claim ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", ",
+    ["supporting"],
+    " supporting, ",
+    ["opposing"],
+    " opposing: ",
+    ["statement"]
+  ],
+  "363fe0f7a397616a": "A post takes up to 8 files.",
+  "584f32e5ff1f5c43": [["name"], " is larger than 50 MB."],
+  "b21ff4961ef342aa": [["name"], " is larger than 10 MB."],
+  "5e9256ab0a14503a": "Add a line saying what these files are.",
+  "bcaedd3e895c539a": "Too long for one post. Attach it as a file instead.",
   "8d8b53f61fcb4f53": [
     [
       "count",
@@ -7967,6 +8140,16 @@
       {
         "one": [["count"], " agent"],
         "other": [["count"], " agents"]
+      }
+    ]
+  ],
+  "da0bdab17f2259aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " post"],
+        "other": [["count"], " posts"]
       }
     ]
   ],
@@ -12348,6 +12531,8 @@
   "71f9ecae9e2b676f": "co-authors",
   "b97458947ebf9019": "clone into host folders",
   "a9030c9eba6d00fd": "link machine",
+  "27a84fea027fc757": "ask before downloads",
+  "69f0c1a5b9243d40": "download approval",
   "1760c55a7a195c2c": "clone cache",
   "356b52cd742988fa": "background compaction",
   "e35396ecf826c594": "Could not import shared content",
@@ -13562,8 +13747,12 @@
   "016a8894ec3445da": "Ungroup threads",
   "dabce79473702a2b": "Wake group",
   "eb14d290369ac632": "Snooze group…",
+  "ff1229364b8cb865": "Could not resume the swarm",
+  "e5b00d4f0343b35f": "Could not stop the swarm",
   "4c8a1ee83d5e3939": "Could not snooze group",
   "0d3c18666db35887": ["Group actions for ", ["name"]],
+  "0c59d06efbe02a22": ["Swarm actions for ", ["name"]],
+  "7c8a5ad79b42e6f8": [["handle"], ": ", ["state"]],
   "f5deed8066f7edd5": "Move to group",
   "56b266bf0bdd0a1c": "Add to group",
   "f5abe37d221769d7": "New group…",
@@ -13610,10 +13799,12 @@
   "0b27c2ea7684e0ce": [["project"], ", failed"],
   "14f5d6a341385b4b": [["project"], ", done"],
   "330909a8f9f827e3": [["project"], ", working"],
+  "66b9ee4798f80380": ["Swarm ", ["name"]],
   "ef49c6f22f633457": "Pinned",
   "aeb972e11dbabcdc": "Other environments",
   "58781dc210c29b9b": "Pin",
   "7e5ae6b7615b70f6": "Pinned environments come first in environment pickers.",
+  "569796ca2e9db910": "Downloads",
   "5ad6230195833b32": ["Unpin ", ["environment"]],
   "d386d27d93fd803a": ["Pin ", ["environment"]],
   "3f48a92617b7e6ce": "Pinned",
@@ -14645,6 +14836,46 @@
       }
     ]
   ],
+  "686a374496c312aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the swarm board ", ["count"], " time"],
+        "other": ["Read the swarm board ", ["count"], " times"]
+      }
+    ]
+  ],
+  "114e5ea415489e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the swarm board ", ["count"], " time"],
+        "other": ["Tried to read the swarm board ", ["count"], " times"]
+      }
+    ]
+  ],
+  "ed1ba4f5f61307ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the swarm board ", ["count"], " time"],
+        "other": ["Updated the swarm board ", ["count"], " times"]
+      }
+    ]
+  ],
+  "f1043f35ac8bd601": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the swarm board ", ["count"], " time"],
+        "other": ["Tried to update the swarm board ", ["count"], " times"]
+      }
+    ]
+  ],
   "2b7b6cee27e4cdb0": [
     [
       "count",
@@ -14662,6 +14893,46 @@
       {
         "one": ["Tried to start ", ["count"], " swarm"],
         "other": ["Tried to start ", ["count"], " swarms"]
+      }
+    ]
+  ],
+  "a78d0ce11f2f1dd3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read a swarm ", ["count"], " time"],
+        "other": ["Read a swarm ", ["count"], " times"]
+      }
+    ]
+  ],
+  "8e6842a891c866fe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read a swarm ", ["count"], " time"],
+        "other": ["Tried to read a swarm ", ["count"], " times"]
+      }
+    ]
+  ],
+  "6914138312697b04": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Changed ", ["count"], " swarm"],
+        "other": ["Changed ", ["count"], " swarms"]
+      }
+    ]
+  ],
+  "99aa35727500540d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to change ", ["count"], " swarm"],
+        "other": ["Tried to change ", ["count"], " swarms"]
       }
     ]
   ],
@@ -14688,7 +14959,37 @@
   "338cb7160ba1dfe4": "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.",
   "f0377a022da2efe4": "Stop the swarm before deleting it.",
   "6549747a24555a74": "This swarm is stopped. Resume the swarm first.",
+  "e56fe12213980448": "The project or swarm was not found.",
+  "54dcdd9f66564e10": "This thread is not in a swarm.",
+  "c87e1fd0c4f12a65": ["A swarm needs 1 to ", ["max"], " agents with distinct handles."],
+  "952bdf9049f60b3d": "The post this replies to is not in this forum.",
+  "a6b2e3df856abd16": [
+    ["provider"],
+    " cannot join a swarm: it has no agent here that can use T3 Code's tools."
+  ],
+  "9c96685ecbbae407": ["The thread for ", ["handle"], " could not be started."],
+  "ae4442e0fe2b1aca": "The swarm could not be saved or loaded.",
+  "9c58a1f3c93ed468": [["name"], " could not be attached. Attach it again."],
+  "97800d8d5b22887f": "That claim is no longer on the board.",
+  "cd313136c0fcf30a": "The board is full (200 claims). Delete claims that are settled or repeated.",
+  "5de66eda9a0a5a15": "This claim already has 10 evidence items on that side.",
+  "8443e9a68496ef26": ["Claim ", ["number"], " already says this."],
+  "02b951561f76ea93": "This claim changed while you were looking. Check it and try again.",
+  "d9c42ccb99ae9592": "This claim's evidence changed. Add evidence before moving it.",
+  "0b9533aec8114c96": "This is the only evidence that keeps the claim in its column. Move the claim to Dubious first.",
+  "5ac36b26afe02dbd": "Evidence needs a source: a post in this forum, a file, a link or pasted output.",
+  "21fea68f0d2abff4": "The swarm did not respond. Check the connection and try again.",
+  "f7a3cef66ec6f4e5": "working",
+  "64151a1b0487555a": "waiting for you",
+  "721693807a54dde1": "idle",
+  "50ac68edae05fac5": "thread deleted",
+  "06dbd891ea787ce5": "failed",
+  "2d538d04990befcc": "done",
   "cacd6599ff600acf": "Swarm",
+  "f6e53cf9951202ab": ["Claim ", ["number"]],
+  "0b74dd9747e87dc2": ["Post #", ["number"]],
+  "898123df35e92d3e": "Add to board",
+  "b789a08ccae338fb": "Start swarm",
   "45c7dfe4584885c4": "Recurring assessments",
   "d2f9a8dca91816c9": "Could not update the recurring assessment",
   "ee29435a561b86a5": "Not scheduled",
@@ -14759,38 +15060,76 @@
   "d5e2edfa806fc521": "Working",
   "98fa2c3de2341c96": "Idle",
   "0384674f4c08aa6b": ["Swarms · ", ["project"]],
-  "15276fddc0d823c3": [
-    ["status"],
-    " · {members, plural, one {",
-    ["members"],
-    " agent} other {",
-    ["members"],
-    " agents}} · {posts, plural, one {",
-    ["posts"],
-    " post} other {",
-    ["posts"],
-    " posts}}"
-  ],
+  "39b65d5bf9b0b5f6": "Could not load swarms. Refresh to try again.",
   "09e66cd3612f06f0": "Loading swarms…",
   "c27228b1d25591d4": "Could not load swarms. Refresh to try again.",
-  "2cc5b1572c19cadf": "No swarms. Start one from the web or desktop app.",
+  "eb3025c7f3239a02": "No swarms yet.",
+  "adf7d416a6459d18": ["Fact, ", ["count"], " claims"],
+  "e34d4ab67d478502": ["Dubious, ", ["count"], " claims"],
+  "f13219921aa2c467": ["False, ", ["count"], " claims"],
+  "3315b66b2f269d30": "Board column",
+  "b0537628ad92ed53": "Not checked yet",
+  "db20621f61b8b8a5": "Checked by",
+  "97ddddc82b6eb46d": "Only its author has checked this",
+  "cb25231c1b920078": "Placed by a person",
+  "de52d1d6e404172f": "You can read this board but not change it.",
+  "cabc2ee80660b707": "No claims yet. Agents put what they conclude here, with the evidence for it.",
+  "15fb4484d85d3a74": "Loading the board…",
+  "0789041173033250": "The board could not be loaded.",
+  "8f7f62095dd48552": "Remove",
+  "81fb686b34071585": "Supports",
+  "22075a8b14efcb76": "Opposes",
+  "b00f373dcf5062a8": "Post",
+  "9a92406421ac4f88": "Link",
+  "463b0b05c5c92deb": "Output",
+  "c6ba32f6cb83dfb7": "Move",
+  "69eb1f4ca64b759d": "Added",
+  "bfde08d5a85d40b8": "Re-checked",
+  "a632b36445a475f7": "New since last check",
+  "eea46bbc904ca3a6": "No supporting evidence yet.",
+  "68d3c26e60958ab3": "No opposing evidence yet.",
+  "9c9ccdc7a2bbba22": "Evidence against this arrived after it was last checked.",
+  "e169326fab071a4a": ["Could not upload ", ["name"], "."],
   "9724429c06e50149": "you",
   "a6eac683a31b1966": "someone",
+  "9d565eeef47ae807": ["#", ["number"], " ", ["author"], ": ", ["line"]],
+  "0b482d480330e586": ["claim ", ["number"], " · ", ["column"], ": ", ["statement"]],
+  "fa5e6116d5aa694b": "This post could not be loaded.",
   "ac2cb5a97d76b4c6": ["Open ", ["handle"], "’s thread"],
+  "33d9a969b1099920": "The board could not be loaded.",
+  "f0d7ca3bd90e0348": "Loading the board…",
+  "c4696b19e10df36f": "No claims yet. Agents put what they conclude here, with the evidence for it.",
+  "bf55f8bb8cb07867": "No person has posted yet.",
+  "d2028f9010e396fb": "This agent has not posted yet.",
+  "8989143b18a4aff1": "Load older posts",
   "c0f2311083309e73": ["reply to #", ["number"]],
   "4c8a4072d70f70f4": "NEW",
   "00debc05cdea85fa": ["Reply to #", ["number"]],
+  "17f34eeab4a3bacf": ["Cite #", ["number"], " in your message"],
+  "40ff99671e7b6779": "Cite",
+  "31d269aec9c50da7": "Board",
+  "62730d13d68d60d1": "Forum or board",
+  "bd1e4c433713ec04": "Forum",
+  "bcaf01d16773feed": ["Board, ", ["count"], " contested"],
   "d8d8e9f7a94c9806": "Reply",
+  "3058455cb1a4ecd5": "Cite",
+  "dc61850d1e160e5d": "Could not load older posts",
   "3f89a3404c17cae1": "Could not post to the swarm",
+  "014b636134068637": "This connection lacks permission to post to the swarm.",
+  "1fa675bbee53428f": "This swarm is stopped. Resume it to message the agents.",
   "544bbe5b1c5838fe": ["Replying to #", ["number"], " by ", ["author"]],
   "10f20fe7ed18a8e2": "Cancel reply",
+  "d8f3b79d0c00079d": "Mention an agent",
+  "27c2a7471ea6ece9": "This swarm was deleted.",
   "2e2778049a296ced": "Message the swarm",
   "43c4460b671b2d3f": "Message the swarm. Write @handle to address one agent.",
   "01d611d8030e6112": "Send",
   "9f89e0c9297cad9b": "Resume swarm",
   "c6c429003adaf107": "Could not delete this swarm",
+  "236510b8d7189149": "Board",
+  "b89f3ad624f3917c": "Forum",
   "59b5737e4c14101f": "Delete this swarm?",
-  "3eb5a8f3fc5d666d": "Its forum will be permanently removed. The agents’ threads will be kept.",
+  "008319c3673f268e": "This removes the swarm with its forum, its board and the files uploaded to it. The agents' threads and their work stay.",
   "078e10711a0e27a5": "Delete swarm",
   "7f9a4fece6b6ea39": "Stop swarm",
   "e70fe9ca3b045b59": "everyone",
@@ -14799,10 +15138,14 @@
   "6d5d3d03362773ff": "Could not load this swarm",
   "959f59264df0a328": "This swarm is stopped. Resume it to message the agents.",
   "778caf78841051cd": "This connection lacks permission to post to the swarm.",
-  "19721e31042a7fe0": "No posts yet. Agents post here as they claim work, ask each other and finish.",
+  "532f4307f0829b6b": "None of the loaded posts match.",
+  "3f6e0228ee497b5b": "No posts yet. Agents post here as they take work, ask each other and finish.",
   "1b526dfe72a6af86": "No person has posted yet.",
   "1fa5e70ce0423acd": "This agent has not posted yet.",
   "fc028cd845cb493c": "This swarm was deleted.",
+  "9a4e9fa4081f385b": "This post could not be loaded.",
+  "5b0ff477bc345b4a": "New claim",
+  "26a31a9d9b8fe209": "Number of agents",
   "fe15b609bf5b1c93": [
     "Revision ",
     ["revision"],

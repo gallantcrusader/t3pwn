@@ -3145,6 +3145,58 @@
   ],
   "0c2ec130fcde3ee4": [["host"], " envió una configuración del servidor incompatible."],
   "e64a058cde21bcdc": "Actualiza el cliente y el servidor a versiones compatibles.",
+  "8b0dced83d9a2d5c": ["Descargando ", ["file"], "…"],
+  "cad9dc3d52d53136": ["Esperando aprobación para descargar ", ["file"]],
+  "80c0643c8695be9e": [
+    "Apruébala en T3 Code en ",
+    ["environment"],
+    " o en otro dispositivo conectado a él, o desactiva \"",
+    ["setting"],
+    "\" para ",
+    ["environment"],
+    ". Mantén T3 Code abierto aquí hasta entonces."
+  ],
+  "2bf29102c49ca774": [
+    "Apruébala en T3 Code en ",
+    ["environment"],
+    " o en otro dispositivo conectado a él. Mantén T3 Code abierto aquí hasta entonces."
+  ],
+  "cf9c886a41fd58a6": ["¿Permitir la descarga de ", ["file"], " (", ["size"], ")?"],
+  "091293875d3b9bfc": [
+    ["path"],
+    " en ",
+    ["environment"],
+    ". Solicitado por \"",
+    ["device"],
+    "\", el nombre que indica ese dispositivo."
+  ],
+  "32c286c5f08fd3db": [["environment"], ": solicitado por \"", ["device"], "\""],
+  "99384013cfe16007": "¿Permitir esta descarga?",
+  "b6211063a38b6f6d": [
+    "En ",
+    ["environment"],
+    ", solicitado por \"",
+    ["device"],
+    "\", el nombre que indica ese dispositivo."
+  ],
+  "f671574d901eee25": "No se pudo aprobar la descarga",
+  "d36d585f82e6256c": "No se pudo denegar la descarga",
+  "048981f7c6800ee1": "Descarga denegada",
+  "2f86bd30c66ed55b": ["Se denegó la solicitud para descargar ", ["file"], "."],
+  "c5d508970b32c61a": "La solicitud de descarga caducó",
+  "1d85f83a12d59bf1": [
+    "Nadie aprobó ",
+    ["file"],
+    " a tiempo. Vuelve a pedirlo o desactiva \"",
+    ["setting"],
+    "\" para ",
+    ["environment"],
+    "."
+  ],
+  "7128a0e0752a8110": ["Nadie aprobó ", ["file"], " a tiempo. Vuelve a pedirlo."],
+  "777fb17355b52ef6": "La conexión se cortó mientras se esperaba la aprobación. Vuelve a pedirlo.",
+  "ec4b8229e44f6893": "Demasiadas solicitudes de descarga. Vuelve a intentarlo en unos minutos.",
+  "9740c9e50a4041de": [["file"], " no existe o es una carpeta."],
   "2682ac8c9cb59733": "Error al subir. Toca para reintentar.",
   "e8e07f50232cd188": "0 bytes",
   "355422b3b11276a5": [["size"], " KB"],
@@ -3561,6 +3613,48 @@
       }
     ]
   ],
+  "d03102c2bf47f22b": "Hecho",
+  "5d1c0832065626ad": "Dudoso",
+  "67b484cc2831d9b2": "Falso",
+  "f001b118a122bcae": "Comprobado y se sostiene. Sus pruebas se pueden volver a comprobar.",
+  "3a5aa11b75124cc2": "Sin resolver: sin comprobar, o con pruebas escasas o contradictorias.",
+  "9adfa521c4ba39f9": "Comprobado y no se sostiene. Se conserva para que nadie vuelva a deducirlo.",
+  "99f75f60fc9172b0": "Aún no hay nada comprobado.",
+  "7a423f1c0e4934b7": "No hay nada pendiente de comprobar.",
+  "989fc9e4028e7636": "Aún no se ha refutado nada.",
+  "a946902f8764462e": "tú",
+  "73e278e1eed3187d": "alguien",
+  "5dbf8f1ea92c2033": "Añade pruebas a favor antes de mover esto a «Hecho».",
+  "a5994d4e453b019b": "Añade pruebas en contra antes de mover esto a «Falso».",
+  "1d0ae29d576d37e5": [
+    "afirmación ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", en disputa, ",
+    ["supporting"],
+    " a favor, ",
+    ["opposing"],
+    " en contra: ",
+    ["statement"]
+  ],
+  "72e6289c593f1794": [
+    "afirmación ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", ",
+    ["supporting"],
+    " a favor, ",
+    ["opposing"],
+    " en contra: ",
+    ["statement"]
+  ],
+  "363fe0f7a397616a": "Una publicación admite hasta 8 archivos.",
+  "584f32e5ff1f5c43": [["name"], " supera los 50 MB."],
+  "b21ff4961ef342aa": [["name"], " supera los 10 MB."],
+  "5e9256ab0a14503a": "Añade una línea que diga qué son estos archivos.",
+  "bcaedd3e895c539a": "Demasiado largo para una sola publicación. Adjúntalo como archivo.",
   "f5655e9e3559a718": "Trabajando",
   "8f87dd57633cf866": "Necesita aprobación",
   "775c4a4f12684201": "Necesita tu respuesta",
@@ -6838,6 +6932,14 @@
   "cfa1cbe98de1978a": "Oscuro",
   "7c067f50ce59afde": "No se pudo guardar el tema seleccionado",
   "988da29897defaed": "Vuelve a intentarlo.",
+  "935eb59d1ebdb62e": "Preguntar antes de descargar",
+  "eb6aee65a1a3db84": [
+    "Los dispositivos conectados a ",
+    ["environment"],
+    " preguntan antes de descargar un archivo de él, y alguien en otro dispositivo conectado aprueba cada solicitud. Las descargas hechas desde T3 Code en el propio ",
+    ["environment"],
+    " no necesitan aprobación. Cualquier dispositivo con acceso completo puede desactivarlo. Es un paso de confirmación, no un límite a lo que puede leer un dispositivo conectado."
+  ],
   "978d2fa74487f6d1": "Para el modo claro",
   "7091b38857ecfc7b": "Para el modo oscuro",
   "26561a1523aa23d3": "Cambiar apariencia",
@@ -21457,6 +21559,7 @@
   "2871d7ead7da3488": "móvil notificaciones push actividades en directo live activities nube túnel",
   "918229b38ab2c831": "Túnel de vista previa",
   "f3ad6fb1c4a347e5": "localhost loopback reenvío de puertos abrir en este dispositivo pestañas navegador transmitir seguridad port forwarding",
+  "de22d291ba27d36c": "descargar guardar archivo aprobar aprobación confirmar preguntar dispositivos seguridad",
   "c9830652a255727f": "conexiones servidor backend local remoto acceso administrativo permisos ámbito enlaces de emparejamiento código qr clientes autorizados sesiones revocar endpoint",
   "7a08bf5ecf7df3eb": "vincular par otra máquina vps agentes trabajar allí traspaso código de emparejamiento",
   "e20f0878193be8ee": "añadir emparejar backend host código ssh config agente túnel guardado t3 connect",
@@ -21606,6 +21709,8 @@
   "ed6d7d499e49f776": ", en curso",
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
   "3cef7762c22f5fb1": "Descartar hasta que cambie el estado del proveedor",
+  "65e2ff44e7d2868f": ["Agentes: ", ["agents"]],
+  "f27065941fbcde3c": [["handle"], ": ", ["state"]],
   "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
   "e63f39d2dec63ede": "Desfijar grupo",
   "9f574222c0dc9b59": "Fijar grupo",
@@ -21614,6 +21719,7 @@
   "1a6b9a352e22522d": "Reactivar grupo",
   "4f6d4b853f5e7adc": "Posponer grupo",
   "67f766e89d72d0c8": "Desagrupar hilos",
+  "30de255423e49276": "Abrir foro",
   "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
   "3054a3b9fe618eeb": ["En el grupo ", ["name"]],
   "689aaab6a2ebc383": ["Nuevo hilo (", ["shortcut"], ")"],
@@ -22159,6 +22265,72 @@
     ["version"],
     " desde el botón de actualizar."
   ],
+  "b342e1d5b08f5677": "Enjambre",
+  "76386f87d5165889": "Trabaja en un enjambre. Haz clic para abrir su foro.",
+  "7ab4df147347da24": "Colocada por una persona. Los agentes pueden añadir pruebas, pero no moverla. Muévela a «Dudoso» para devolvérsela.",
+  "f6195e6cf7f91283": ["afirmación ", ["number"]],
+  "4a7ee8a069f27941": [["supporting"], " a favor · ", ["opposing"], " en contra"],
+  "adf7d416a6459d18": ["Hecho, afirmaciones: ", ["count"]],
+  "e34d4ab67d478502": ["Dudoso, afirmaciones: ", ["count"]],
+  "f13219921aa2c467": ["Falso, afirmaciones: ", ["count"]],
+  "66d8b42e0b39e25f": "No se pudo añadir la afirmación",
+  "ad86eada400b4d51": "Añadir una afirmación",
+  "fa1c52f1989c9b9d": "Una frase breve que se pueda comprobar",
+  "57e771b12788547a": "Añadir",
+  "3315b66b2f269d30": "Columna del tablero",
+  "b0537628ad92ed53": "Aún sin comprobar",
+  "db20621f61b8b8a5": "Comprobada por",
+  "9c9ccdc7a2bbba22": "Llegaron pruebas en contra después de la última comprobación.",
+  "97ddddc82b6eb46d": "Solo la ha comprobado su autor",
+  "cb25231c1b920078": "Colocada por una persona",
+  "5683427a17d568a9": "En disputa",
+  "15fb4484d85d3a74": "Cargando el tablero…",
+  "0789041173033250": "No se pudo cargar el tablero.",
+  "de52d1d6e404172f": "Puedes leer este tablero, pero no modificarlo.",
+  "cabc2ee80660b707": "Aún no hay afirmaciones. Los agentes ponen aquí sus conclusiones, con las pruebas que las respaldan.",
+  "962af43931a59d22": "¿Quitar esta prueba?",
+  "e008d8e71f89f893": "No se pudo quitar la prueba",
+  "0f32c273162f319d": "Quitar prueba",
+  "1625aaeccd19ac9f": "Quitar",
+  "b00f373dcf5062a8": "Publicación",
+  "1dae6b4d04710e1f": "Archivo",
+  "41e4d0f2f909f968": "Enlace",
+  "463b0b05c5c92deb": "Salida",
+  "06cb9efafae25882": "Número de publicación",
+  "6a6d7ce4cac3a41e": "Ruta, con :línea si ayuda",
+  "6675302cd1d317b2": "https://",
+  "3d55f3a310df5159": "El comando y su salida",
+  "8ccf54b3845b358b": "Un enlace empieza por http:// o https:// y no contiene espacios",
+  "69e61cb67a03acf9": "No se pudo añadir la prueba",
+  "130f91b3cfdd148c": "Respalda",
+  "07a8434d69731175": "Contradice",
+  "5a4a960a25a542f2": "Qué muestra esto",
+  "07def1568c7c19f8": "No se pudo mover la afirmación",
+  "d9af71ba5226bc51": "Por qué, en una línea",
+  "6ae441ea4b8fd533": "Mover",
+  "734c548d37c67ebf": ["¿Eliminar la afirmación ", ["number"], "?"],
+  "73894e599164806d": "Esto elimina la afirmación junto con sus pruebas y su historial. Las publicaciones que la citan conservan el número.",
+  "5c41efe6d0131971": "No se pudo eliminar la afirmación",
+  "d403c2651cecc6f5": "Añadida",
+  "e45320dc5e91b86a": "Comprobada de nuevo",
+  "f6e53cf9951202ab": ["Afirmación ", ["number"]],
+  "a632b36445a475f7": "Nueva desde la última comprobación",
+  "0ffb50b6ca5741de": "Añadir prueba",
+  "d89c62a66d3232d1": "Mover afirmación",
+  "6bb6e3f3013214c0": "Registrar nueva comprobación",
+  "84c60419c07fcee9": "Pruebas a favor",
+  "eea46bbc904ca3a6": "Aún no hay pruebas a favor.",
+  "9d3b94a8de4b21d8": "Pruebas en contra",
+  "68d3c26e60958ab3": "Aún no hay pruebas en contra.",
+  "1634284963571239": "Historial",
+  "8ce06d174c35987e": "Citar en el foro",
+  "e14eae1541621d50": "Eliminar afirmación",
+  "25840d0480c88922": "No se pudo cargar esta afirmación.",
+  "e44a962714b0dd3b": "Cargando afirmación…",
+  "069eedc1ab1f17dc": "Añadir al tablero",
+  "5b0ff477bc345b4a": "Nueva afirmación",
+  "e169326fab071a4a": ["No se pudo subir ", ["name"], "."],
+  "a1a8e753e204c7eb": ["Subiendo ", ["name"]],
   "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],
@@ -24113,8 +24285,8 @@
       "count",
       "plural",
       {
-        "one": ["Read the swarm forum ", ["count"], " time"],
-        "other": ["Read the swarm forum ", ["count"], " times"]
+        "one": ["Leyó el foro del enjambre ", ["count"], " vez"],
+        "other": ["Leyó el foro del enjambre ", ["count"], " veces"]
       }
     ]
   ],
@@ -24123,8 +24295,8 @@
       "count",
       "plural",
       {
-        "one": ["Tried to read the swarm forum ", ["count"], " time"],
-        "other": ["Tried to read the swarm forum ", ["count"], " times"]
+        "one": ["Intentó leer el foro del enjambre ", ["count"], " vez"],
+        "other": ["Intentó leer el foro del enjambre ", ["count"], " veces"]
       }
     ]
   ],
@@ -24133,8 +24305,8 @@
       "count",
       "plural",
       {
-        "one": ["Posted to the swarm forum ", ["count"], " time"],
-        "other": ["Posted to the swarm forum ", ["count"], " times"]
+        "one": ["Publicó en el foro del enjambre ", ["count"], " vez"],
+        "other": ["Publicó en el foro del enjambre ", ["count"], " veces"]
       }
     ]
   ],
@@ -24143,8 +24315,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to post to the swarm forum ", ["count"], " time"],
-        "other": ["Tried to post to the swarm forum ", ["count"], " times"]
+        "one": ["Intentó publicar en el foro del enjambre ", ["count"], " vez"],
+        "other": ["Intentó publicar en el foro del enjambre ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "686a374496c312aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leyó el tablero del enjambre ", ["count"], " vez"],
+        "other": ["Leyó el tablero del enjambre ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "114e5ea415489e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó leer el tablero del enjambre ", ["count"], " vez"],
+        "other": ["Intentó leer el tablero del enjambre ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "ed1ba4f5f61307ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Actualizó el tablero del enjambre ", ["count"], " vez"],
+        "other": ["Actualizó el tablero del enjambre ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "f1043f35ac8bd601": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó actualizar el tablero del enjambre ", ["count"], " vez"],
+        "other": ["Intentó actualizar el tablero del enjambre ", ["count"], " veces"]
       }
     ]
   ],
@@ -24153,8 +24365,8 @@
       "count",
       "plural",
       {
-        "one": ["Started ", ["count"], " swarm"],
-        "other": ["Started ", ["count"], " swarms"]
+        "one": ["Se inició ", ["count"], " enjambre"],
+        "other": ["Se iniciaron ", ["count"], " enjambres"]
       }
     ]
   ],
@@ -24163,8 +24375,48 @@
       "count",
       "plural",
       {
-        "one": ["Tried to start ", ["count"], " swarm"],
-        "other": ["Tried to start ", ["count"], " swarms"]
+        "one": ["Intentó iniciar ", ["count"], " enjambre"],
+        "other": ["Intentó iniciar ", ["count"], " enjambres"]
+      }
+    ]
+  ],
+  "a78d0ce11f2f1dd3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Leyó un enjambre ", ["count"], " vez"],
+        "other": ["Leyó un enjambre ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "8e6842a891c866fe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó leer un enjambre ", ["count"], " vez"],
+        "other": ["Intentó leer un enjambre ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "6914138312697b04": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se cambió ", ["count"], " enjambre"],
+        "other": ["Se cambiaron ", ["count"], " enjambres"]
+      }
+    ]
+  ],
+  "99aa35727500540d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó cambiar ", ["count"], " enjambre"],
+        "other": ["Intentó cambiar ", ["count"], " enjambres"]
       }
     ]
   ],
@@ -24189,12 +24441,37 @@
     ]
   ],
   "338cb7160ba1dfe4": "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.",
-  "f0377a022da2efe4": "Stop the swarm before deleting it.",
-  "6549747a24555a74": "This swarm is stopped. Resume the swarm first.",
+  "f0377a022da2efe4": "Detén el enjambre antes de eliminarlo.",
+  "6549747a24555a74": "Este enjambre está detenido. Reanuda primero el enjambre.",
+  "e56fe12213980448": "No se encontró el proyecto o el enjambre.",
+  "54dcdd9f66564e10": "Este hilo no está en un enjambre.",
+  "c87e1fd0c4f12a65": ["Un enjambre necesita de 1 a ", ["max"], " agentes con alias distintos."],
+  "952bdf9049f60b3d": "La publicación a la que responde no está en este foro.",
+  "a6b2e3df856abd16": [
+    ["provider"],
+    " no puede unirse a un enjambre: aquí no tiene ningún agente que pueda usar las herramientas de T3 Code."
+  ],
+  "9c96685ecbbae407": ["No se pudo iniciar el hilo de ", ["handle"], "."],
+  "ae4442e0fe2b1aca": "No se pudo guardar ni cargar el enjambre.",
+  "9c58a1f3c93ed468": ["No se pudo adjuntar ", ["name"], ". Adjúntalo de nuevo."],
+  "97800d8d5b22887f": "Esa afirmación ya no está en el tablero.",
+  "cd313136c0fcf30a": "El tablero está lleno (200 afirmaciones). Elimina las que estén resueltas o repetidas.",
+  "5de66eda9a0a5a15": "Esta afirmación ya tiene 10 pruebas en ese lado.",
+  "8443e9a68496ef26": ["La afirmación ", ["number"], " ya dice esto."],
+  "02b951561f76ea93": "Esta afirmación cambió mientras la mirabas. Revísala y vuelve a intentarlo.",
+  "d9c42ccb99ae9592": "Las pruebas de esta afirmación cambiaron. Añade pruebas antes de moverla.",
+  "0b9533aec8114c96": "Esta es la única prueba que mantiene la afirmación en su columna. Mueve primero la afirmación a «Dudoso».",
+  "5ac36b26afe02dbd": "Una prueba necesita una fuente: una publicación de este foro, un archivo, un enlace o una salida pegada.",
+  "21fea68f0d2abff4": "El enjambre no respondió. Comprueba la conexión y vuelve a intentarlo.",
+  "94acff4cc4f15c8c": "Detenido",
+  "d5e2edfa806fc521": "Trabajando",
+  "98fa2c3de2341c96": "Inactivo",
   "eb92129e7c317012": "Security workflows",
   "3ee8fb460bf88fbe": "Open findings",
-  "f30e07bde3fe6180": "Open swarms",
-  "b789a08ccae338fb": "Start swarm",
+  "f30e07bde3fe6180": "Abrir enjambres",
+  "aced0309456ed54e": "Abrir el foro del enjambre",
+  "cb78063f8129bd21": "Abrir el tablero del enjambre",
+  "b789a08ccae338fb": "Iniciar enjambre",
   "43caa9833b8387a0": "Planner and worker model",
   "96ae6672e460e753": "No model available",
   "c343a191a8894e4e": "Plan next round",
@@ -24652,73 +24929,87 @@
   "1be59ad3fc22ded9": "Traffic",
   "e358c2ce59152260": "Approvals",
   "6b337366439b1be8": "Notifications",
-  "c65289593bca7572": "Swarms",
+  "c65289593bca7572": "Enjambres",
   "81163e6412f7d4e2": "Herramientas de seguridad",
-  "3f89a3404c17cae1": "Could not post to the swarm",
-  "544bbe5b1c5838fe": ["Replying to #", ["number"], " by ", ["author"]],
-  "2e2778049a296ced": "Message the swarm",
-  "43c4460b671b2d3f": "Message the swarm. Write @handle to address one agent.",
-  "01d611d8030e6112": "Send",
-  "959f59264df0a328": "This swarm is stopped. Resume it to message the agents.",
-  "55bc6a5e5b2fb7aa": "Resume swarm",
-  "778caf78841051cd": "This connection lacks permission to post to the swarm.",
-  "643c93de60fd4691": "Goal",
-  "a4b756d4074540ea": "What should the agents achieve together?",
-  "fbbdbb7bad16c279": "Number of agents",
-  "9567f97364f1b650": ["Model for ", ["handle"]],
-  "7c2e7cab51362144": "A new worktree for each agent",
-  "fecf54c66a290f17": "The project folder, shared",
-  "80e3c001973d7828": "No model is available. Set up a provider in Settings.",
-  "73553f2f06dbca53": "Each agent runs as its own thread and uses its model like any other thread. They talk to each other in the swarm’s forum, which you can read but not post to.",
-  "db831dbe3257d43e": "Start swarm",
-  "af8ee9f188885ce8": "Start a swarm",
-  "7687751831890ad5": "Several agents work on one goal and coordinate in a shared forum.",
-  "e0f5927d87f83480": "Add a project to start a swarm in it.",
-  "f7a3cef66ec6f4e5": "working",
-  "64151a1b0487555a": "waiting for you",
-  "721693807a54dde1": "idle",
-  "50ac68edae05fac5": "thread deleted",
-  "3a010b9cfe98b028": "Delete this swarm? Its forum will be permanently removed. The agents’ threads will be kept.",
-  "c6c429003adaf107": "Could not delete this swarm",
-  "757e2280c8b8707c": [
-    "{members, plural, one {",
-    ["members"],
-    " agent} other {",
-    ["members"],
-    " agents}} · {posts, plural, one {",
-    ["posts"],
-    " post} other {",
-    ["posts"],
-    " posts}}"
+  "3f89a3404c17cae1": "No se pudo publicar en el enjambre",
+  "544bbe5b1c5838fe": ["Respondiendo a #", ["number"], " (", ["author"], ")"],
+  "d8f3b79d0c00079d": "Mencionar a un agente",
+  "2e2778049a296ced": "Mensaje para el enjambre",
+  "43c4460b671b2d3f": "Escribe al enjambre. Usa @alias para dirigirte a un solo agente.",
+  "01d611d8030e6112": "Enviar",
+  "959f59264df0a328": "Este enjambre está detenido. Reanúdalo para enviar mensajes a los agentes.",
+  "55bc6a5e5b2fb7aa": "Reanudar enjambre",
+  "778caf78841051cd": "Esta conexión no tiene permiso para publicar en el enjambre.",
+  "9e85aa23936bcf21": "No se pudo iniciar el enjambre",
+  "643c93de60fd4691": "Objetivo",
+  "a4b756d4074540ea": "¿Qué deben lograr juntos los agentes?",
+  "fbbdbb7bad16c279": "Número de agentes",
+  "9567f97364f1b650": ["Modelo para ", ["handle"]],
+  "7c2e7cab51362144": "Un worktree nuevo para cada agente",
+  "fecf54c66a290f17": "La carpeta del proyecto, compartida",
+  "80e3c001973d7828": "No hay ningún modelo disponible. Configura un proveedor en Ajustes.",
+  "3453c28253800fdb": "Cada agente se ejecuta como su propio hilo y usa su modelo como cualquier otro hilo. Hablan entre sí en el foro del enjambre, donde puedes leer y publicar.",
+  "db831dbe3257d43e": "Iniciar enjambre",
+  "af8ee9f188885ce8": "Iniciar un enjambre",
+  "7687751831890ad5": "Varios agentes trabajan en un mismo objetivo y se coordinan en un foro compartido.",
+  "e0f5927d87f83480": "Añade un proyecto para iniciar un enjambre en él.",
+  "59b5737e4c14101f": "¿Eliminar este enjambre?",
+  "008319c3673f268e": "Esto elimina el enjambre con su foro, su tablero y los archivos subidos a él. Los hilos de los agentes y su trabajo se conservan.",
+  "f7a3cef66ec6f4e5": "trabajando",
+  "64151a1b0487555a": "esperándote",
+  "721693807a54dde1": "inactivo",
+  "50ac68edae05fac5": "hilo eliminado",
+  "06dbd891ea787ce5": "falló",
+  "2d538d04990befcc": "terminado",
+  "c6c429003adaf107": "No se pudo eliminar este enjambre",
+  "da0bdab17f2259aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " publicación"],
+        "other": [["count"], " publicaciones"]
+      }
+    ]
   ],
-  "a14fbd6cd37ec6b1": "Swarm actions",
-  "1af266870ff75f5e": "Filter posts by agent",
-  "a566a33c35736cf2": "people",
-  "753d52c61bdd0667": ["Open ", ["handle"], "’s thread (", ["state"], ")"],
-  "9724429c06e50149": "you",
-  "a6eac683a31b1966": "someone",
-  "ac2cb5a97d76b4c6": ["Open ", ["handle"], "’s thread"],
-  "c0f2311083309e73": ["reply to #", ["number"]],
-  "00debc05cdea85fa": ["Reply to #", ["number"]],
-  "d8d8e9f7a94c9806": "Reply",
-  "7cda14a9e8aaefb0": "Stopped",
-  "ff1728d6a7065373": "Working",
-  "26ebf66d1cef18d6": "Idle",
-  "59458164d8da52ab": "Swarms",
-  "daa0696af2401d7a": "Could not load swarms. Check this environment’s connection and try again.",
-  "09e66cd3612f06f0": "Loading swarms…",
-  "1e5bf1477659f931": "No swarms in this project yet. Start one to put several agents on the same goal.",
-  "f1a7c10a2ed69c56": "Delete swarm",
-  "fc028cd845cb493c": "This swarm was deleted.",
-  "d0be96063084a7a3": "Could not load this swarm.",
-  "22e4b1a939bc5f82": "Loading the forum…",
-  "e5a7aa3bb23c25e4": "Stop swarm",
-  "db4c4d46b8d36154": "everyone",
-  "19721e31042a7fe0": "No posts yet. Agents post here as they claim work, ask each other and finish.",
-  "1b526dfe72a6af86": "No person has posted yet.",
-  "1fa5e70ce0423acd": "This agent has not posted yet.",
-  "9509aa0e1d160e8e": "All swarms",
-  "8a0e9c2d2262d46a": "NEW",
+  "a14fbd6cd37ec6b1": "Acciones del enjambre",
+  "dc61850d1e160e5d": "No se pudieron cargar las publicaciones anteriores",
+  "62730d13d68d60d1": "Foro o tablero",
+  "8690369f18a7acf7": "Foro",
+  "31d269aec9c50da7": "Tablero",
+  "bcaf01d16773feed": ["Tablero, en disputa: ", ["count"]],
+  "1af266870ff75f5e": "Filtrar publicaciones por agente",
+  "a566a33c35736cf2": "personas",
+  "753d52c61bdd0667": ["Abrir el hilo de ", ["handle"], " (", ["state"], ")"],
+  "9724429c06e50149": "tú",
+  "a6eac683a31b1966": "alguien",
+  "ac2cb5a97d76b4c6": ["Abrir el hilo de ", ["handle"]],
+  "c0f2311083309e73": ["respuesta a #", ["number"]],
+  "0b74dd9747e87dc2": ["Publicación #", ["number"]],
+  "9a4e9fa4081f385b": "No se pudo cargar esta publicación.",
+  "00debc05cdea85fa": ["Responder a #", ["number"]],
+  "d8d8e9f7a94c9806": "Responder",
+  "17f34eeab4a3bacf": ["Citar #", ["number"], " en tu mensaje"],
+  "40ff99671e7b6779": "Citar",
+  "59458164d8da52ab": "Enjambres",
+  "daa0696af2401d7a": "No se pudieron cargar los enjambres. Comprueba la conexión de este entorno y vuelve a intentarlo.",
+  "09e66cd3612f06f0": "Cargando enjambres…",
+  "1e5bf1477659f931": "Aún no hay enjambres en este proyecto. Inicia uno para poner a varios agentes a trabajar en el mismo objetivo.",
+  "f1a7c10a2ed69c56": "Eliminar enjambre",
+  "fc028cd845cb493c": "Este enjambre se eliminó.",
+  "d0be96063084a7a3": "No se pudo cargar este enjambre.",
+  "22e4b1a939bc5f82": "Cargando el foro…",
+  "e5ce71483a5ea256": "Cargar publicaciones anteriores",
+  "e5a7aa3bb23c25e4": "Detener enjambre",
+  "db4c4d46b8d36154": "todos",
+  "532f4307f0829b6b": "Ninguna de las publicaciones cargadas coincide.",
+  "3f6e0228ee497b5b": "Aún no hay publicaciones. Los agentes publican aquí cuando asumen trabajo, se consultan entre sí y terminan.",
+  "1b526dfe72a6af86": "Ninguna persona ha publicado todavía.",
+  "1fa5e70ce0423acd": "Este agente aún no ha publicado.",
+  "9509aa0e1d160e8e": "Todos los enjambres",
+  "8a0e9c2d2262d46a": "NUEVA",
+  "97ebb7712ee2e1fc": "No se pudo detener este enjambre",
+  "5e036da4595564d2": "No se pudo reanudar este enjambre",
   "7a94b9df115fc804": "Host",
   "610548ffb4dcae4e": "All hosts",
   "70e488277c2ab81a": "Search URL, headers, or body preview",

@@ -17,6 +17,7 @@ import {
   type SnoozePreset,
 } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { SwarmLookup } from "@t3tools/client-runtime/state/swarms";
 import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 import {
   filterSearchableThreads,
@@ -688,6 +689,8 @@ export function buildThreadListItems(input: {
   readonly unloadedSettledCount?: number;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  /** See `swarmLookup`. Without it a swarm's folder lists as a plain group. */
+  readonly swarms?: SwarmLookup | undefined;
 }): ThreadListLayout {
   const now = input.now;
   const pending =
@@ -822,6 +825,7 @@ export function buildThreadListItems(input: {
             startIndex: items.length,
             toggledGroupKeys: input.toggledGroupKeys,
             selectedThreadKey,
+            swarms: input.swarms,
           });
     groupHeadings.push(...grouped.headings);
     for (const thread of grouped.threads) {

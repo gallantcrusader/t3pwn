@@ -1,5 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { swarmHeading, type SwarmLookup } from "@t3tools/client-runtime/state/swarms";
 import {
   threadGroupPinnable,
   threadGroupPullRequestCount,
@@ -26,14 +27,25 @@ import { observeResize } from "~/lib/observeResize";
 import { useUiStateStore } from "../../uiStateStore";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
-import type { ProjectIconColor, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import {
+  swarmIdFromGroupId,
+  SwarmId,
+  type EnvironmentId,
+  type ProjectIconColor,
+  type ScopedProjectRef,
+  type SwarmStatus,
+  type ThreadGroup,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AlarmClockOffIcon,
   ClockIcon,
   ChevronDownIcon,
   CircleCheckIcon,
+  CirclePlayIcon,
+  CircleStopIcon,
   EllipsisIcon,
+  MessagesSquareIcon,
   PencilIcon,
   PinIcon,
   PinOffIcon,
@@ -58,7 +70,10 @@ import {
   SnoozeWakeLabel,
   TopStatusIcon,
   resolveThreadStatusPresentation,
+  type SidebarProviderEntry,
 } from "./SidebarThreadRow";
+import { useSwarmToggle } from "../swarms/useSwarmToggle";
+import { SidebarSwarmAgentStrip } from "./SidebarSwarmAgentStrip";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -262,6 +277,12 @@ export function SidebarThreadGroup(props: {
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
   tint: ProjectIconColor | undefined;
+  /** Set while a listed environment has a swarm: what a swarm's folder shows of its agents. */
+  swarms: SwarmLookup | undefined;
+  providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
+  /** The page on screen is this swarm folder's forum. */
+  forumOpen: boolean;
+  onOpenForum: (swarmId: SwarmId) => void;
 }) {
   const gt = useGT();
   const { group, active, collapsed, members, id, section } = props.outline;
@@ -271,6 +292,9 @@ export function SidebarThreadGroup(props: {
   const [presets, setPresets] = useState<readonly SnoozePreset[]>([]);
   const [destinations, setDestinations] = useState<readonly ThreadGroupDestination[]>([]);
   const { environmentId } = members[0]!;
+  // A swarm's folder is the swarm's: it lists its agents and is never edited from here.
+  const swarmId = swarmIdFromGroupId(group.id);
+  const swarm = swarmHeading(props.swarms, environmentId, group);
   const [menuOpen, setMenuOpen] = useState(false);
   // Right click opens the menu at the pointer; the ⋯ button opens it under the button.
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
@@ -306,12 +330,12 @@ export function SidebarThreadGroup(props: {
   const prepareMenu = () => {
     const now = new Date();
     setSnoozeGateNowMs(now.getTime());
-    setDestinations(props.newThreadDestinations());
+    if (swarmId === undefined) setDestinations(props.newThreadDestinations());
     if (!snoozed) setPresets(resolveSnoozePresets(now, props.timestampFormat, environmentId, m));
   };
   const sharedWake = props.outline.sharedWakeAt;
   const localLastVisitedAtById = useUiStateStore((state) =>
-    collapsed ? state.threadLastVisitedAtById : null,
+    collapsed && swarm === null ? state.threadLastVisitedAtById : null,
   );
   const headingStatus = localLastVisitedAtById
     ? resolveHeadingStatus(members, localLastVisitedAtById)
@@ -389,9 +413,11 @@ export function SidebarThreadGroup(props: {
         aria-expanded={!collapsed}
         onClick={props.onToggle}
         className={cn(
-          // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          active
+          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          // The count ends where the rows' status icons end. A touch screen shows the menu button
+          // beside it. The agents always show, so they keep clear of the menu button instead.
+          swarm ? "pe-8" : "pe-2.5",
+          active || props.forumOpen
             ? "text-sidebar-foreground"
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
         )}
@@ -432,27 +458,35 @@ export function SidebarThreadGroup(props: {
             <span className="sr-only">{gt`Pull requests: ${{ count: pullRequestLabel }}`}</span>
           </span>
         ) : null}
-        <span
-          className={cn(
-            "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
-            menuOpen && "not-any-pointer-coarse:opacity-0",
-          )}
-        >
-          {status ? (
-            <>
-              <TopStatusIcon
-                icon={status.icon}
-                className={status.icon === "waiting" ? "text-info-foreground" : status.className}
-              />
-              <span className="sr-only">{status.label}</span>
-            </>
-          ) : (
-            <>
-              {members.length}
-              {props.outline.partial ? "+" : null}
-            </>
-          )}
-        </span>
+        {swarm ? (
+          <SidebarSwarmAgentStrip
+            agents={swarm.agents}
+            providerEntryByInstanceId={props.providerEntryByInstanceId}
+            tooltipDisabled={isDragging || menuOpen}
+          />
+        ) : (
+          <span
+            className={cn(
+              "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
+              menuOpen && "not-any-pointer-coarse:opacity-0",
+            )}
+          >
+            {status ? (
+              <>
+                <TopStatusIcon
+                  icon={status.icon}
+                  className={status.icon === "waiting" ? "text-info-foreground" : status.className}
+                />
+                <span className="sr-only">{status.label}</span>
+              </>
+            ) : (
+              <>
+                {members.length}
+                {props.outline.partial ? "+" : null}
+              </>
+            )}
+          </span>
+        )}
       </button>
       <Menu
         open={menuOpen}
@@ -496,7 +530,14 @@ export function SidebarThreadGroup(props: {
               }
             : {})}
         >
-          {destinations.length > 1 ? (
+          {swarmId !== undefined ? (
+            <SwarmFolderMenuItems
+              environmentId={environmentId}
+              swarmId={SwarmId.make(swarmId)}
+              status={swarm?.status ?? null}
+              onOpenForum={props.onOpenForum}
+            />
+          ) : destinations.length > 1 ? (
             <MenuSub>
               <MenuSubTrigger>
                 <SquarePenIcon />
@@ -583,17 +624,50 @@ export function SidebarThreadGroup(props: {
               </MenuSubPopup>
             </MenuSub>
           )}
-          <MenuSeparator />
-          <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
-            <PencilIcon />
-            <T>Edit group</T>
-          </MenuItem>
-          <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("dissolve")}>
-            <UngroupIcon />
-            <T>Ungroup threads</T>
-          </MenuItem>
+          {swarmId !== undefined ? null : (
+            <>
+              <MenuSeparator />
+              <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
+                <PencilIcon />
+                <T>Edit group</T>
+              </MenuItem>
+              <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("dissolve")}>
+                <UngroupIcon />
+                <T>Ungroup threads</T>
+              </MenuItem>
+            </>
+          )}
         </MenuPopup>
       </Menu>
     </li>
+  );
+}
+
+/** What a swarm folder's menu offers in place of a group's "New thread in group". */
+function SwarmFolderMenuItems(props: {
+  environmentId: EnvironmentId;
+  swarmId: SwarmId;
+  /** Null while this client has not loaded the swarm, so it cannot tell stop from resume. */
+  status: SwarmStatus | null;
+  onOpenForum: (swarmId: SwarmId) => void;
+}) {
+  const { swarmId, status } = props;
+  const { canStop, canResume, toggle } = useSwarmToggle(props.environmentId);
+  return (
+    <>
+      <MenuItem onClick={() => props.onOpenForum(swarmId)}>
+        <MessagesSquareIcon />
+        <T>Open forum</T>
+      </MenuItem>
+      {status === null ? null : (
+        <MenuItem
+          disabled={status === "running" ? !canStop : !canResume}
+          onClick={() => void toggle(swarmId, status)}
+        >
+          {status === "running" ? <CircleStopIcon /> : <CirclePlayIcon />}
+          {status === "running" ? <T>Stop swarm</T> : <T>Resume swarm</T>}
+        </MenuItem>
+      )}
+    </>
   );
 }

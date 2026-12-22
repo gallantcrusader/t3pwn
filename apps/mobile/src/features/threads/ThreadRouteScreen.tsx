@@ -87,6 +87,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { threadSwarmIdAtom } from "../../state/swarms";
 import {
   useSelectedQuietThreadStructure,
   useSelectedThreadDetailError,
@@ -1561,6 +1562,20 @@ function ThreadRouteContent(
       title: gt`Agents`,
       icon: "person.2",
       onPress: handleOpenAgentsInspector,
+    });
+  }
+  const swarmId = useAtomValue(
+    threadSwarmIdAtom(selectedThread?.environmentId, selectedThread?.source.tags),
+  );
+  if (selectedThread && swarmId !== undefined && !props.inspectorPresentation) {
+    activityItems.push({
+      id: "thread-swarm",
+      title: gt({ context: "opens the forum of the swarm a thread belongs to" })`Swarm`,
+      icon: "person.2",
+      onPress: () =>
+        navigation.dispatch(
+          StackActions.push("Swarm", { environmentId: selectedThread.environmentId, swarmId }),
+        ),
     });
   }
   if (canShowSideChats) {

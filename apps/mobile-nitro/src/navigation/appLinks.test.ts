@@ -50,6 +50,16 @@ describe("parseAppLink", () => {
       environmentId: "env",
       runId: "run",
     });
+    expect(parseAppLink("t3nitro://swarms/env/swarm")).toEqual({
+      kind: "swarm",
+      environmentId: "env",
+      swarmId: "swarm",
+    });
+    expect(parseAppLink("t3nitro://swarms/env/start/proj")).toEqual({
+      kind: "swarm-start",
+      environmentId: "env",
+      projectId: "proj",
+    });
     expect(parseAppLink("t3nitro://threads/env/thread/device")).toEqual({
       kind: "thread-device",
       environmentId: "env",
@@ -202,6 +212,7 @@ describe("parseAppLink", () => {
     expect(parseAppLink("t3code://expo-development-client/?url=http://localhost:8081")).toBeNull();
     expect(parseAppLink("t3nitro://unknown/env/run")).toBeNull();
     expect(parseAppLink("t3nitro://workflows/env")).toBeNull();
+    expect(parseAppLink("t3nitro://swarms/env")).toBeNull();
     expect(parseAppLink("t3nitro://pull-requests/env/proj/repo/abc")).toBeNull();
     expect(parseAppLink("t3code://settings/constructor")).toBeNull();
     expect(parseAppLink("t3code://settings/voice/advanced/extra")).toBeNull();

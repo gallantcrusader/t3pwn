@@ -20,6 +20,7 @@ import {
   type ThreadListProjectFolders,
   type ThreadListThreadRow,
 } from "@t3tools/client-runtime/state/thread-list";
+import { swarmLookup } from "@t3tools/client-runtime/state/swarms";
 import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
 import { computeThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
 import {
@@ -389,6 +390,7 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.canSettle === right.data.canSettle &&
     left.data.canSnooze === right.data.canSnooze &&
     left.data.snoozePresetSettings === right.data.snoozePresetSettings &&
+    left.data.providers === right.data.providers &&
     left.data.sidebarPane === right.data.sidebarPane,
   thread: sameThreadRow,
   threadGroup: sameThreadRow,
@@ -629,6 +631,10 @@ function ChatsContent() {
   );
   const launching = useAtomValueWhileVisible(launchingChatsAtom, focused);
   const threads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
+  const swarmDirectories = useAtomValueWhileVisible(
+    environmentThreadShells.swarmDirectoriesAtom,
+    focused,
+  );
   const activeDraftKey = useAtomValue(newChatDraftAtom, (draft) =>
     inSidebar && selectedSplitDetail?.name === "NewChat" && draft !== null
       ? `${draft.environmentId}:${draft.threadId}`
@@ -917,6 +923,18 @@ function ChatsContent() {
       ),
     [countUnloadedSettled, threads, olderSettledScopes],
   );
+  const swarmProviders = listEnvironments.providersByEnvironmentId;
+  const swarms = useMemo(
+    () =>
+      swarmLookup({
+        directories: swarmDirectories,
+        threads,
+        driverKindOf: (environmentId, instanceId) =>
+          swarmProviders.get(environmentId)?.find((provider) => provider.instanceId === instanceId)
+            ?.driver,
+      }),
+    [swarmDirectories, threads, swarmProviders],
+  );
   const layout = useMemo(
     () =>
       buildThreadListItems({
@@ -943,6 +961,7 @@ function ChatsContent() {
         toggledGroupKeys,
         isListedSettled,
         unloadedSettledCount,
+        swarms,
       }),
     [
       pendingOrder,
@@ -965,6 +984,7 @@ function ChatsContent() {
       toggledGroupKeys,
       isListedSettled,
       unloadedSettledCount,
+      swarms,
     ],
   );
   const olderSettledFailed = useOlderSettledShelfGrowth(
@@ -1429,6 +1449,10 @@ function ChatsContent() {
             snoozePresetSettings: listEnvironments.snoozePresetsByEnvironmentId.get(
               entry.heading.environmentIds[0]!,
             ),
+            providers:
+              entry.heading.swarm === null
+                ? undefined
+                : listEnvironments.providersByEnvironmentId.get(entry.heading.environmentIds[0]!),
             sidebarPane: inSidebar,
             onToggle: () => toggleThreadGroup(entry.heading),
           },

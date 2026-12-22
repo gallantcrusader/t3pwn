@@ -4,6 +4,7 @@ import {
   ProjectId,
   type ScheduledTaskId,
   type ScopedThreadRef,
+  SwarmId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -443,6 +444,40 @@ export function openAppLink(link: AppLink): void {
       );
       return;
     }
+    case "swarm":
+      showDetailInTab(
+        hasTab("Chats") ? "Chats" : "SettingsTab",
+        {
+          name: "Swarm",
+          params: {
+            environmentId: EnvironmentId.make(link.environmentId),
+            swarmId: SwarmId.make(link.swarmId),
+          },
+        },
+        [],
+        (route) =>
+          route.name === "Swarm" &&
+          routeParams(route).environmentId === link.environmentId &&
+          routeParams(route).swarmId === link.swarmId,
+      );
+      return;
+    case "swarm-start":
+      showDetailInTab(
+        hasTab("Chats") ? "Chats" : "SettingsTab",
+        {
+          name: "SwarmStart",
+          params: {
+            environmentId: EnvironmentId.make(link.environmentId),
+            projectId: ProjectId.make(link.projectId),
+          },
+        },
+        [],
+        (route) =>
+          route.name === "SwarmStart" &&
+          routeParams(route).environmentId === link.environmentId &&
+          routeParams(route).projectId === link.projectId,
+      );
+      return;
     case "new-chat":
       beginNewChat();
       if (link.promptSearch) {

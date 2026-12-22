@@ -65,6 +65,7 @@ import {
   selectRenderedContentOnSelectAll,
 } from "./fileSurfaceChrome";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
+import { useAssetDownload } from "./useFileDownload";
 
 const LargeTextViewer = lazy(() => import("./LargeTextViewer"));
 
@@ -224,6 +225,7 @@ export function AttachmentFilePreview(props: {
     props.file ? null : resource,
   );
   const prepareDownload = useAssetUrlRefresh(props.asset?.environmentId ?? null, downloadResource);
+  const downloadHostFile = useAssetDownload(props.asset?.environmentId ?? null);
   const [saving, setSaving] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [localUrl, setLocalUrl] = useState<{ file: Blob; url: string } | null>(null);
@@ -360,6 +362,8 @@ export function AttachmentFilePreview(props: {
   };
 
   const save = () => {
+    // A host file is a download the environment may ask about; uploads and local files are not.
+    if (downloadHostFile && assetResource && !props.file) return downloadHostFile(assetResource);
     setSaving(true);
     void settlePromise(async () => {
       const file = await readFile();

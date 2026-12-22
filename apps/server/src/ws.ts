@@ -154,6 +154,7 @@ import {
   usageLimitSourceCheckStamps,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
+  type AssetResource,
   AssetWorkspaceContextNotFoundError,
   AssetWorkspaceContextResolutionError,
   SOURCE_CONTROL_MEDIA_ASSET,
@@ -284,7 +285,8 @@ import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import { remoteSshDeviceHosts } from "./device/localSshDeviceHost.ts";
 import * as PreviewManager from "./preview/Manager.ts";
-import { issueAssetUrl } from "./assets/AssetAccess.ts";
+import { issueAssetDownload, issueAssetUrl } from "./assets/AssetAccess.ts";
+import * as DownloadApprovals from "./assets/DownloadApprovals.ts";
 import {
   attachmentRelativePath,
   chatAttachmentStableKey,
@@ -359,7 +361,7 @@ import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
-import { isDirectRouteRequest, isTailscalePeerRequest } from "./auth/utils.ts";
+import { isDirectRouteRequest, isLocalPeerRequest, isTailscalePeerRequest } from "./auth/utils.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import { isNetworkPath } from "@t3tools/shared/path";
 import * as RelayClient from "@t3tools/shared/relayClient";
@@ -2531,6 +2533,12 @@ export const layerServerConfigWsRpc = (options: {
             const settings = yield* providerInstanceMutation === undefined
               ? serverSettings.updateSettings(nextPatch)
               : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
+            if (patch.requireDownloadApproval !== undefined) {
+              yield* Effect.logInfo("Download approval requirement changed", {
+                enabled: settings.requireDownloadApproval,
+                sessionId: currentSession.sessionId,
+              });
+            }
             const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST
@@ -3395,6 +3403,8 @@ const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
+  /** The socket's peer is this machine: loopback, not proxied. */
+  local: boolean,
   /** A direct connection can upload files above the usual limit. */
   directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"],
 ) =>
@@ -3533,6 +3543,8 @@ const layerWsRpc = (
         const serverSettings = yield* ServerSettings.ServerSettingsService;
         const peerLinks = yield* PeerLinks.PeerLinks;
         const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
+        const downloadApprovals = yield* DownloadApprovals.DownloadApprovals;
+        const downloadCaller = { ...currentSession, local };
         const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
         const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
         const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
@@ -3716,6 +3728,30 @@ const layerWsRpc = (
           Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
         );
 
+        /** The folder a thread's relative and network paths are read from. */
+        const assetThreadWorkspaceRoot = Effect.fnUntraced(function* (
+          resource: Extract<AssetResource, { readonly threadId: ThreadId }>,
+        ) {
+          const thread = yield* threadManagement
+            .getThreadRecords(resource.threadId, [])
+            .pipe(
+              Effect.mapError(
+                (cause) => new AssetWorkspaceContextResolutionError({ resource, cause }),
+              ),
+            );
+          const project = yield* projectService
+            .getById(thread.thread.projectId)
+            .pipe(
+              Effect.mapError(
+                (cause) => new AssetWorkspaceContextResolutionError({ resource, cause }),
+              ),
+            );
+          if (Option.isNone(project)) {
+            return yield* new AssetWorkspaceContextNotFoundError({ resource });
+          }
+          return thread.thread.worktreePath ?? project.value.workspaceRoot;
+        });
+
         const handlers = RemainingWsRpcGroup.of({
           [WS_METHODS.swarmsList]: (input) => swarms.list(input),
           [WS_METHODS.swarmsGet]: (input) => swarms.get(input),
@@ -3728,7 +3764,11 @@ const layerWsRpc = (
           [WS_METHODS.swarmsStop]: (input) => swarms.stop(input),
           [WS_METHODS.swarmsDelete]: (input) => swarms.delete(input),
           [WS_METHODS.swarmsResume]: (input) =>
-            swarms.resume({ ...input, creationSource: input.creationSource ?? "web" }),
+            swarms.resume({
+              ...input,
+              createdBy: "user",
+              creationSource: input.creationSource ?? "web",
+            }),
           [WS_METHODS.swarmsPost]: (input) =>
             currentSessionLabel.pipe(
               Effect.flatMap((label) =>
@@ -3740,6 +3780,20 @@ const layerWsRpc = (
               ),
             ),
           [WS_METHODS.swarmsForumSubscribe]: (input) => swarms.subscribeForum(input),
+          [WS_METHODS.swarmsForumPage]: (input) => swarms.forumPage(input),
+          [WS_METHODS.swarmsSubscribe]: () => swarms.subscribeDirectory,
+          [WS_METHODS.swarmsBoardSubscribe]: (input) => swarms.subscribeBoard(input),
+          [WS_METHODS.swarmsBoardClaim]: (input) => swarms.boardClaim(input),
+          [WS_METHODS.swarmsBoardWrite]: (input) =>
+            currentSessionLabel.pipe(
+              Effect.flatMap((label) =>
+                swarms.boardWriteAsUser({
+                  ...input,
+                  author: { label, sessionId: currentSessionId },
+                }),
+              ),
+            ),
+          [WS_METHODS.swarmsBoardDelete]: (input) => swarms.boardDelete(input).pipe(Effect.as({})),
           [WS_METHODS.securityWorkflowsList]: () => securityWorkflows.listTemplates,
           [WS_METHODS.securityWorkflowsStart]: (input) =>
             securityWorkflows
@@ -5018,6 +5072,13 @@ const layerWsRpc = (
             /* Request instrumentation already owns the span; keep this helper in that context. */
             Effect.fnUntraced(function* (input) {
               const path = yield* Path.Path;
+              // The gate: a session that has to ask gets the bytes to read, not a download link.
+              const downloadDisposition =
+                (input.resource._tag === "media-file" ||
+                  input.resource._tag === "draft-workspace-file") &&
+                input.resource.disposition === "attachment"
+                  ? yield* downloadApprovals.direct(downloadCaller)
+                  : true;
               if (
                 input.resource._tag === "attachment" ||
                 input.resource._tag === "native-app-icon" ||
@@ -5029,12 +5090,13 @@ const layerWsRpc = (
                   path.isAbsolute(input.resource.path) &&
                   !isNetworkPath(input.resource.path))
               ) {
-                return yield* issueAssetUrl({ resource: input.resource });
+                return yield* issueAssetUrl({ resource: input.resource, downloadDisposition });
               }
               if (input.resource._tag === "draft-workspace-file") {
                 return yield* issueAssetUrl({
                   resource: input.resource,
                   workspaceRoot: input.resource.cwd,
+                  downloadDisposition,
                 });
               }
               if (input.resource._tag === "project-favicon") {
@@ -5066,36 +5128,34 @@ const layerWsRpc = (
                     : {}),
                 });
               }
-              const thread = yield* threadManagement
-                .getThreadRecords(input.resource.threadId, [])
-                .pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new AssetWorkspaceContextResolutionError({
-                        resource: input.resource,
-                        cause,
-                      }),
-                  ),
-                );
-              const project = yield* projectService.getById(thread.thread.projectId).pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new AssetWorkspaceContextResolutionError({
-                      resource: input.resource,
-                      cause,
-                    }),
-                ),
-              );
-              if (Option.isNone(project)) {
-                return yield* new AssetWorkspaceContextNotFoundError({
-                  resource: input.resource,
-                });
-              }
               return yield* issueAssetUrl({
                 resource: input.resource,
-                workspaceRoot: thread.thread.worktreePath ?? project.value.workspaceRoot,
+                workspaceRoot: yield* assetThreadWorkspaceRoot(input.resource),
+                downloadDisposition,
               });
             }),
+          [WS_METHODS.assetsRequestDownload]: ({ resource }) =>
+            downloadApprovals.request({
+              requester: downloadCaller,
+              label: currentSessionLabel,
+              issue: Effect.gen(function* () {
+                if (resource._tag === "draft-workspace-file") {
+                  return yield* issueAssetDownload({ resource, workspaceRoot: resource.cwd });
+                }
+                const path = yield* Path.Path;
+                // A network path is served only from the thread's project.
+                return path.isAbsolute(resource.path) && !isNetworkPath(resource.path)
+                  ? yield* issueAssetDownload({ resource })
+                  : yield* issueAssetDownload({
+                      resource,
+                      workspaceRoot: yield* assetThreadWorkspaceRoot(resource),
+                    });
+              }),
+            }),
+          [WS_METHODS.assetsSubscribeDownloadRequests]: () =>
+            downloadApprovals.subscribe(downloadCaller),
+          [WS_METHODS.assetsDecideDownloadRequest]: (input) =>
+            downloadApprovals.decide({ ...input, decider: downloadCaller }),
           [WS_METHODS.assetsPersistChatAttachments]: (input) =>
             persistChatAttachments(input).pipe(Effect.map((attachments) => ({ attachments }))),
           [WS_METHODS.subscribeVcsBranch]: (input) =>
@@ -5370,6 +5430,8 @@ export interface WsConnectionContext {
   readonly session: EnvironmentAuth.AuthenticatedSession;
   readonly clientAnalyticsProps: Readonly<Record<string, unknown>>;
   readonly settingsClient: ServerSettings.SettingsClient;
+  /** The socket's peer is this machine: loopback, not proxied. */
+  readonly local: boolean;
   readonly directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"] | undefined;
   readonly middleware: Layer.Layer<RpcScopeAuthorization | RpcInstrumentation.RpcInstrumentation>;
 }
@@ -5448,6 +5510,7 @@ export const makeWsRoute = <E, R>(
         session,
         clientAnalyticsProps,
         settingsClient: readSettingsClient(url.value),
+        local: isLocalPeerRequest(request),
         directFileAttachments: isDirectRouteRequest(request)
           ? {
               maxUploadBytes: PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
@@ -5516,6 +5579,7 @@ export const layer = Layer.unwrap(
     const swarms = yield* Swarms.SwarmService;
     const peerLinks = yield* PeerLinks.PeerLinks;
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
+    const downloadApprovals = yield* DownloadApprovals.DownloadApprovals;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
@@ -5533,6 +5597,7 @@ export const layer = Layer.unwrap(
                   serverBrowser,
                   reportProfiles,
                   connection.settingsClient,
+                  connection.local,
                   connection.directFileAttachments,
                 ),
               ),
@@ -5566,6 +5631,8 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
+              // One instance for every socket: an approver's socket must see a requester's ask.
+              Layer.provide(Layer.succeed(DownloadApprovals.DownloadApprovals, downloadApprovals)),
               // One forum for every client and for the agents posting over /mcp.
               Layer.provide(Layer.succeed(Swarms.SwarmService, swarms)),
 

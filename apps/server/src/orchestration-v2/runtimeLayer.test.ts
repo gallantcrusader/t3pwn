@@ -53,6 +53,7 @@ import {
   RunId,
   ScheduledTaskId,
   ThreadId,
+  swarmGroupId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
@@ -3454,19 +3455,36 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         DateTime.toEpochMillis(taggedShell.updatedAt),
       );
       // A new thread starts in the group its create names, and ungrouped while the setting is off.
-      const createdGroup = (id: string) =>
+      const createdGroup = (id: string, named = group) =>
         orchestrator
           .dispatch({
             ...create,
             commandId: CommandId.make(`${id}-create`),
             threadId: ThreadId.make(id),
-            group,
+            group: named,
           })
           .pipe(
             Effect.andThen(orchestrator.getThreadProjection(ThreadId.make(id))),
             Effect.map((projection) => projection.thread.group ?? null),
           );
       assert.deepEqual(yield* createdGroup("lifecycle-grouped-create"), group);
+      // A swarm's folder is built by clients from its members, so no thread ever stores one.
+      const swarmFolder = {
+        id: swarmGroupId("0f8fad5b-d9cb-469f-a165-70867728950e"),
+        name: "Port the parser",
+      };
+      assert.isNull(yield* createdGroup("lifecycle-swarm-folder-create", swarmFolder));
+      assert.instanceOf(
+        yield* orchestrator
+          .dispatch({
+            type: "thread.group.set",
+            commandId: CommandId.make("lifecycle-swarm-folder-set"),
+            threadId: ThreadId.make("lifecycle-swarm-folder-create"),
+            group: swarmFolder,
+          })
+          .pipe(Effect.flip),
+        Orchestrator.OrchestratorDispatchError,
+      );
       // A thread that joins a group whose threads all sleep sleeps until the latest wake.
       const sleepers = { id: "sleepers", name: "Sleeping" };
       for (const day of ["20", "25", "22"]) {

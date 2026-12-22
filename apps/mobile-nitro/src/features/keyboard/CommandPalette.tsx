@@ -20,6 +20,7 @@ import {
 import {
   type EnvironmentId,
   type ScopedThreadRef,
+  SwarmId,
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 import {
@@ -70,6 +71,7 @@ import { beginNewChat, newChatDraftAtom, selectNewChatProject } from "../../stat
 import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { swarmBoardAvailable, swarmsStart, threadSwarmIdAtom } from "../../state/swarms.ts";
 import { useThreadSearch } from "../../state/threadList.ts";
 import {
   environmentProjects,
@@ -133,6 +135,9 @@ const ACTION_ICONS: Readonly<Record<string, string>> = {
   copyThreadReference: "link",
   shareWithGuest: "person.badge.plus",
   moveWorkspace: "folder",
+  swarmForum: "bubble.left.and.bubble.right",
+  swarmBoard: "checkmark.square",
+  startSwarm: "person.2",
   toggleSidebar: "sidebar.left",
   toggleInspector: "sidebar.right",
 };
@@ -386,6 +391,15 @@ function OpenCommandPaletteContent() {
     (config) => canShareWithGuest(guestSharePermitted, config ?? undefined),
   );
   const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
+  const activeSwarmId = useAtomValue(
+    threadSwarmIdAtom(activeThread?.environmentId, activeThread?.source.tags),
+  );
+  const swarmBoardOffered = useAtomValue(
+    activeThreadRef ? swarmBoardAvailable(activeThreadRef.environmentId) : NO_SWARM_BOARD,
+  );
+  const canStartSwarm = useAtomValue(
+    swarmsStart.permissionAtom(activeThreadRef?.environmentId ?? null),
+  );
 
   const contentMatchByKey = useMemo(
     () =>
@@ -555,6 +569,20 @@ function OpenCommandPaletteContent() {
           openNewChatWithDraft();
         },
       });
+      if (canStartSwarm) {
+        actions.push({
+          key: "startSwarm",
+          kind: "action",
+          title: m(msg("Start swarm")),
+          detail: activeProject.title,
+          searchTerms: ["swarm", "agents", "team", "forum", "start", "parallel"],
+          run: () =>
+            openTabDetail("Chats", "SwarmStart", {
+              environmentId: activeProject.environmentId,
+              projectId: activeProject.id,
+            }),
+        });
+      }
     }
 
     if (activeThreadRef) {
@@ -574,6 +602,33 @@ function OpenCommandPaletteContent() {
           run: () => runCommand(command),
         })),
       );
+      if (activeSwarmId !== undefined) {
+        actions.push({
+          key: "swarmForum",
+          kind: "action",
+          title: m(msg("Open swarm forum")),
+          searchTerms: ["swarm", "forum", "agents", "team", "posts"],
+          run: () =>
+            openTabDetail("Chats", "Swarm", {
+              environmentId: activeThreadRef.environmentId,
+              swarmId: SwarmId.make(activeSwarmId),
+            }),
+        });
+        if (swarmBoardOffered) {
+          actions.push({
+            key: "swarmBoard",
+            kind: "action",
+            title: m(msg("Open swarm board")),
+            searchTerms: ["swarm", "board", "evidence", "claims"],
+            run: () =>
+              openTabDetail("Chats", "Swarm", {
+                environmentId: activeThreadRef.environmentId,
+                swarmId: SwarmId.make(activeSwarmId),
+                view: "board",
+              }),
+          });
+        }
+      }
       if (shareWithGuestAllowed) {
         actions.push({
           key: "shareWithGuest",
@@ -659,10 +714,13 @@ function OpenCommandPaletteContent() {
     );
     return [...actions, ...projectItems, ...threadItems];
   }, [
+    activeSwarmId,
     activeThread,
     activeThreadRef,
     boringSidebarEnabled,
     canMoveWorkspace,
+    canStartSwarm,
+    swarmBoardOffered,
     shareWithGuestAllowed,
     canTriage,
     labelByEnvironmentId,
@@ -921,6 +979,7 @@ function OpenCommandPaletteContent() {
 }
 
 const NO_THREAD_SHELL = Atom.make(null);
+const NO_SWARM_BOARD = Atom.make(false);
 // Read only while the palette is open, so it reseeds from live rows on each open. The palette
 // ranks Recent Threads by recorded opens, so it follows them.
 // Home's project order, from the rows Home lists. Shells change on every agent tick but the order

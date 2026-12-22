@@ -34,6 +34,11 @@ export type AttachmentFileRouteParams = {
   readonly mimeType: string;
   readonly sizeBytes: string;
   readonly draftKey?: string;
+  /**
+   * Set when the draft is not a chat composer's, so a zip offers no "Add to chat": that adds a
+   * composer context reference to the draft's text and counts against the chat's file limit.
+   */
+  readonly addEntries?: "0";
   readonly htmlRender?: "1";
 };
 
@@ -245,7 +250,7 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
         refresh={refresh}
         environmentId={environmentId}
         // Entries go to the thread's chat composer, also from a question-answer draft.
-        draftKey={threadDraftKey ?? draftKey}
+        draftKey={params.addEntries === "0" ? null : (threadDraftKey ?? draftKey)}
         maxAttachmentBytes={
           capabilities?.attachmentUploads && capabilities.fileAttachments
             ? clampFileAttachmentUploadBytes(capabilities.fileAttachments.maxUploadBytes)

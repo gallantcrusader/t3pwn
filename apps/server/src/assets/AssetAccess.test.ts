@@ -415,6 +415,37 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("serves a download mint as bytes to read for a session that has to ask first", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-download-ask-root-" });
+      for (const name of ["build.ipa", "page.html"]) {
+        yield* fs.writeFileString(path.join(root, name), "file bytes");
+        const result = yield* issueAssetUrl({
+          resource: {
+            _tag: "media-file",
+            threadId: ThreadId.make("thread-1"),
+            path: name,
+            disposition: "attachment",
+          },
+          workspaceRoot: root,
+          downloadDisposition: false,
+        });
+        const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+        const separator = suffix.indexOf("/");
+        const asset = yield* resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1));
+        expect(asset).toMatchObject({ kind: "file", mimeType: "application/octet-stream" });
+        expect(asset).not.toHaveProperty("download");
+        if (asset?.kind !== "file") throw new Error("Expected a readable file");
+        const response = HttpServerResponse.toWeb(yield* assetFileResponse(asset));
+        expect(response.headers.get("content-disposition")).toBeNull();
+        expect(response.headers.get("content-type")).toBe("application/octet-stream");
+        expect(yield* Effect.promise(() => response.text())).toBe("file bytes");
+      }
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("resolves relative media paths from the thread workspace, including outside it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

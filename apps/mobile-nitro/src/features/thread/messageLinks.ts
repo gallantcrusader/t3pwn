@@ -116,8 +116,6 @@ export function messageLinkMenuItems(
   file: {
     readonly fullPath: string | null;
     readonly relativePath: string | null;
-    /** Whether the file is a kind the app can hand to the share sheet. */
-    readonly shareable?: boolean;
     /** Whether a turn of the thread changed the file, so its diff can open at it. */
     readonly changed?: boolean;
   } | null,
@@ -135,7 +133,7 @@ export function messageLinkMenuItems(
         ...(file?.fullPath ? (["copy-full-path"] as const) : []),
         ...(file?.relativePath ? (["copy-relative-path"] as const) : []),
         "open-file",
-        ...(file?.shareable ? (["save"] as const) : []),
+        ...(file.fullPath ? (["save"] as const) : []),
       ];
     default:
       return [];

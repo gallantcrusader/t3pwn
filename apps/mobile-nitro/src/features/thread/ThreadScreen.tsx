@@ -56,6 +56,7 @@ import {
   isProviderNativeSubagentThread,
   type RunId,
   type ScopedThreadRef,
+  SwarmId,
   type ThreadGuestMessage,
 } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
@@ -101,6 +102,7 @@ import {
   useEnvironmentScope,
 } from "../../state/server.ts";
 import { shellEnvironment } from "../../state/shell.ts";
+import { threadSwarmIdAtom } from "../../state/swarms.ts";
 import { resumeThreadRun, stopThread, useThreadRunControls } from "../../state/threadRun.ts";
 import { type PendingThreadMessage, threadPendingMessageAtom } from "../../state/threadOutbox.ts";
 import {
@@ -119,6 +121,7 @@ import { vcsEnvironment } from "../../state/vcs.ts";
 import { notifyClipboardWriteStart, subscribeClipboardWriteStart } from "../../platform/native.ts";
 import { useIOSChromePosture } from "../../ui/chromePosture.ts";
 import { appearanceTypographyAtom } from "../../ui/fonts.ts";
+import { DownloadActivityNotice } from "../../ui/DownloadActivityNotice.tsx";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
@@ -1066,6 +1069,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         ],
       };
 
+  const swarmId = useAtomValue(threadSwarmIdAtom(environmentId, shell?.source.tags));
   // apps/mobile shows these beside its floating working control; here they are header buttons.
   const headerActions = [
     ...(inspectorPreview?.onBackToAgents === undefined
@@ -1117,6 +1121,15 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           },
         ]
       : []),
+    ...(swarmId === undefined || inspectorPreview !== undefined
+      ? []
+      : [
+          {
+            id: "swarm",
+            title: m(msg({ context: "opens the forum of the swarm a thread belongs to" })`Swarm`),
+            systemImage: "person.2",
+          },
+        ]),
     ...(cwd === null || inspectorPreview !== undefined
       ? []
       : [
@@ -1355,6 +1368,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                       openDevicePreview();
                     } else if (id === "browser") {
                       openBrowserPreview();
+                    } else if (id === "swarm" && swarmId !== undefined) {
+                      navigation.push("Swarm", { environmentId, swarmId: SwarmId.make(swarmId) });
                     } else if (id === "git") {
                       if (canUseInspector) toggleInspectorMode("git");
                       else navigation.push("GitOverview", { environmentId, threadId });
@@ -1396,6 +1411,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             onOpen={openBrowserPreview}
           />
         ) : null}
+        {inspectorPreview === undefined ? <DownloadActivityNotice /> : null}
         {isProviderSubagent && shell ? (
           <View
             layout={{

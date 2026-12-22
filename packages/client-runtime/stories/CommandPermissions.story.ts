@@ -72,6 +72,8 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
         WS_METHODS.swarmsDelete,
         WS_METHODS.swarmsResume,
         WS_METHODS.swarmsPost,
+        WS_METHODS.swarmsBoardWrite,
+        WS_METHODS.swarmsBoardDelete,
         WS_METHODS.findingsMerge,
         WS_METHODS.findingsUnmerge,
         WS_METHODS.findingsStartWorkflow,

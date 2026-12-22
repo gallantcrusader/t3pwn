@@ -3793,6 +3793,58 @@
   ],
   "0c2ec130fcde3ee4": [["host"], " wysłał niezgodną konfigurację serwera."],
   "e64a058cde21bcdc": "Zaktualizuj klienta i serwer do zgodnych wersji.",
+  "8b0dced83d9a2d5c": ["Pobieranie ", ["file"], "…"],
+  "cad9dc3d52d53136": ["Oczekiwanie na zatwierdzenie pobrania ", ["file"]],
+  "80c0643c8695be9e": [
+    "Zatwierdź je w T3 Code na ",
+    ["environment"],
+    " lub na innym połączonym z nim urządzeniu albo wyłącz „",
+    ["setting"],
+    "” dla ",
+    ["environment"],
+    ". Do tego czasu nie zamykaj tutaj T3 Code."
+  ],
+  "2bf29102c49ca774": [
+    "Zatwierdź je w T3 Code na ",
+    ["environment"],
+    " lub na innym połączonym z nim urządzeniu. Do tego czasu nie zamykaj tutaj T3 Code."
+  ],
+  "cf9c886a41fd58a6": ["Zezwolić na pobranie ", ["file"], " (", ["size"], ")?"],
+  "091293875d3b9bfc": [
+    ["path"],
+    " na ",
+    ["environment"],
+    ". Żądanie od „",
+    ["device"],
+    "”, tak przedstawia się to urządzenie."
+  ],
+  "32c286c5f08fd3db": [["environment"], ": żądanie od „", ["device"], "”"],
+  "99384013cfe16007": "Zezwolić na to pobranie?",
+  "b6211063a38b6f6d": [
+    "Na ",
+    ["environment"],
+    ", żądanie od „",
+    ["device"],
+    "”, tak przedstawia się to urządzenie."
+  ],
+  "f671574d901eee25": "Nie udało się zatwierdzić pobierania",
+  "d36d585f82e6256c": "Nie udało się odrzucić pobierania",
+  "048981f7c6800ee1": "Pobieranie odrzucone",
+  "2f86bd30c66ed55b": ["Żądanie pobrania ", ["file"], " zostało odrzucone."],
+  "c5d508970b32c61a": "Żądanie pobrania wygasło",
+  "1d85f83a12d59bf1": [
+    "Nikt nie zatwierdził ",
+    ["file"],
+    " na czas. Poproś ponownie albo wyłącz „",
+    ["setting"],
+    "” dla ",
+    ["environment"],
+    "."
+  ],
+  "7128a0e0752a8110": ["Nikt nie zatwierdził ", ["file"], " na czas. Poproś ponownie."],
+  "777fb17355b52ef6": "Połączenie zostało przerwane podczas oczekiwania na zatwierdzenie. Poproś ponownie.",
+  "ec4b8229e44f6893": "Zbyt wiele żądań pobrania. Spróbuj ponownie za kilka minut.",
+  "9740c9e50a4041de": [["file"], " nie istnieje lub jest folderem."],
   "2682ac8c9cb59733": "Nie udało się przesłać. Dotknij, aby spróbować ponownie.",
   "e8e07f50232cd188": "0 bajtów",
   "355422b3b11276a5": [["size"], " KB"],
@@ -4233,6 +4285,48 @@
       }
     ]
   ],
+  "d03102c2bf47f22b": "Fakt",
+  "5d1c0832065626ad": "Wątpliwe",
+  "67b484cc2831d9b2": "Fałszywe",
+  "f001b118a122bcae": "Sprawdzone i potwierdzone. Dowody można sprawdzić ponownie.",
+  "3a5aa11b75124cc2": "Nierozstrzygnięte: niesprawdzone albo dowody są słabe lub sprzeczne.",
+  "9adfa521c4ba39f9": "Sprawdzone i niepotwierdzone. Zostaje, żeby nikt nie wyprowadzał tego od nowa.",
+  "99f75f60fc9172b0": "Nic jeszcze nie sprawdzono.",
+  "7a423f1c0e4934b7": "Nic nie czeka na sprawdzenie.",
+  "989fc9e4028e7636": "Nic jeszcze nie obalono.",
+  "a946902f8764462e": "ty",
+  "73e278e1eed3187d": "ktoś",
+  "5dbf8f1ea92c2033": "Dodaj dowody za, zanim przeniesiesz to do „Fakt”.",
+  "a5994d4e453b019b": "Dodaj dowody przeciw, zanim przeniesiesz to do „Fałszywe”.",
+  "1d0ae29d576d37e5": [
+    "twierdzenie ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", sporne, ",
+    ["supporting"],
+    " za, ",
+    ["opposing"],
+    " przeciw: ",
+    ["statement"]
+  ],
+  "72e6289c593f1794": [
+    "twierdzenie ",
+    ["number"],
+    ", ",
+    ["column"],
+    ", ",
+    ["supporting"],
+    " za, ",
+    ["opposing"],
+    " przeciw: ",
+    ["statement"]
+  ],
+  "363fe0f7a397616a": "Wpis może zawierać maksymalnie 8 plików.",
+  "584f32e5ff1f5c43": [["name"], " ma więcej niż 50 MB."],
+  "b21ff4961ef342aa": [["name"], " ma więcej niż 10 MB."],
+  "5e9256ab0a14503a": "Dodaj linijkę z opisem, czym są te pliki.",
+  "bcaedd3e895c539a": "Za długie na jeden wpis. Załącz to jako plik.",
   "f5655e9e3559a718": "W toku",
   "8f87dd57633cf866": "Wymaga zatwierdzenia",
   "775c4a4f12684201": "Wymaga Twojej odpowiedzi",
@@ -7579,6 +7673,14 @@
   "cfa1cbe98de1978a": "Ciemny",
   "7c067f50ce59afde": "Nie udało się zapisać wyboru motywu",
   "988da29897defaed": "Spróbuj ponownie.",
+  "935eb59d1ebdb62e": "Pytaj przed pobraniem",
+  "eb6aee65a1a3db84": [
+    "Urządzenia połączone z ",
+    ["environment"],
+    " pytają przed pobraniem z niego pliku, a ktoś na innym połączonym urządzeniu zatwierdza każde żądanie. Pobrania wykonywane w T3 Code na samym ",
+    ["environment"],
+    " nie wymagają zatwierdzenia. Każde urządzenie z pełnym dostępem może to wyłączyć. To krok potwierdzenia, a nie ograniczenie tego, co połączone urządzenie może odczytać."
+  ],
   "978d2fa74487f6d1": "Dla trybu jasnego",
   "7091b38857ecfc7b": "Dla trybu ciemnego",
   "26561a1523aa23d3": "Zmień wygląd",
@@ -23013,6 +23115,7 @@
   "2871d7ead7da3488": "mobilne powiadomienia push aktywności na żywo chmura tunel",
   "918229b38ab2c831": "Tunel podglądu",
   "f3ad6fb1c4a347e5": "localhost loopback przekazywanie portów otwórz na tym urządzeniu karty przeglądarki strumień bezpieczeństwo",
+  "de22d291ba27d36c": "pobierz pobieranie zapisz plik zatwierdź zatwierdzanie potwierdź pytaj urządzenia bezpieczeństwo",
   "c9830652a255727f": "połączenia serwer backend lokalny zdalny dostęp administracyjne uprawnienia zakres parowanie linki kod qr autoryzowani klienci sesje cofnij punkt końcowy",
   "7a08bf5ecf7df3eb": "link peer inna maszyna vps agenci praca tam przekazanie kod parowania",
   "e20f0878193be8ee": "dodaj sparuj backend host kod ssh konfiguracja agent tunel zapisany t3 connect",
@@ -23218,6 +23321,8 @@
   "ed6d7d499e49f776": ", pracuje",
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
+  "65e2ff44e7d2868f": ["Agenci: ", ["agents"]],
+  "f27065941fbcde3c": [["handle"], ": ", ["state"]],
   "0d3c18666db35887": ["Działania dla grupy ", ["name"]],
   "e63f39d2dec63ede": "Odepnij grupę",
   "9f574222c0dc9b59": "Przypnij grupę",
@@ -23226,6 +23331,7 @@
   "1a6b9a352e22522d": "Wybudź grupę",
   "4f6d4b853f5e7adc": "Odłóż grupę",
   "67f766e89d72d0c8": "Rozgrupuj wątki",
+  "30de255423e49276": "Otwórz forum",
   "fff4e0dabbb7668d": "Nowy wątek w grupie",
   "3054a3b9fe618eeb": ["W grupie ", ["name"]],
   "689aaab6a2ebc383": ["Nowy wątek (", ["shortcut"], ")"],
@@ -23846,6 +23952,72 @@
     ["version"],
     " ponownie z przycisku aktualizacji."
   ],
+  "b342e1d5b08f5677": "Rój",
+  "76386f87d5165889": "Pracuje w roju. Kliknij, aby otworzyć jego forum.",
+  "7ab4df147347da24": "Umieszczone przez człowieka. Agenci mogą dodawać dowody, ale nie mogą go przenosić. Przenieś je do „Wątpliwe”, aby oddać je agentom.",
+  "f6195e6cf7f91283": ["twierdzenie ", ["number"]],
+  "4a7ee8a069f27941": [["supporting"], " za · ", ["opposing"], " przeciw"],
+  "adf7d416a6459d18": ["Fakt, twierdzenia: ", ["count"]],
+  "e34d4ab67d478502": ["Wątpliwe, twierdzenia: ", ["count"]],
+  "f13219921aa2c467": ["Fałszywe, twierdzenia: ", ["count"]],
+  "66d8b42e0b39e25f": "Nie udało się dodać twierdzenia",
+  "ad86eada400b4d51": "Dodaj twierdzenie",
+  "fa1c52f1989c9b9d": "Jedno krótkie stwierdzenie, które da się sprawdzić",
+  "57e771b12788547a": "Dodaj",
+  "3315b66b2f269d30": "Kolumna tablicy",
+  "b0537628ad92ed53": "Jeszcze niesprawdzone",
+  "db20621f61b8b8a5": "Sprawdzili:",
+  "9c9ccdc7a2bbba22": "Po ostatnim sprawdzeniu pojawiły się dowody przeciw.",
+  "97ddddc82b6eb46d": "Sprawdził to tylko autor",
+  "cb25231c1b920078": "Umieszczone przez człowieka",
+  "5683427a17d568a9": "Sporne",
+  "15fb4484d85d3a74": "Wczytywanie tablicy…",
+  "0789041173033250": "Nie udało się wczytać tablicy.",
+  "de52d1d6e404172f": "Możesz czytać tę tablicę, ale nie możesz jej zmieniać.",
+  "cabc2ee80660b707": "Nie ma jeszcze twierdzeń. Agenci umieszczają tu swoje wnioski wraz z dowodami.",
+  "962af43931a59d22": "Usunąć ten dowód?",
+  "e008d8e71f89f893": "Nie udało się usunąć dowodu",
+  "0f32c273162f319d": "Usuń dowód",
+  "1625aaeccd19ac9f": "Usuń",
+  "b00f373dcf5062a8": "Wpis",
+  "1dae6b4d04710e1f": "Plik",
+  "41e4d0f2f909f968": "Link",
+  "463b0b05c5c92deb": "Wynik",
+  "06cb9efafae25882": "Numer wpisu",
+  "6a6d7ce4cac3a41e": "Ścieżka, w razie potrzeby z :wiersz",
+  "6675302cd1d317b2": "https://",
+  "3d55f3a310df5159": "Polecenie i jego wynik",
+  "8ccf54b3845b358b": "Link zaczyna się od http:// lub https:// i nie zawiera spacji",
+  "69e61cb67a03acf9": "Nie udało się dodać dowodu",
+  "130f91b3cfdd148c": "Popiera",
+  "07a8434d69731175": "Podważa",
+  "5a4a960a25a542f2": "Co to pokazuje",
+  "07def1568c7c19f8": "Nie udało się przenieść twierdzenia",
+  "d9af71ba5226bc51": "Dlaczego, w jednej linijce",
+  "6ae441ea4b8fd533": "Przenieś",
+  "734c548d37c67ebf": ["Usunąć twierdzenie ", ["number"], "?"],
+  "73894e599164806d": "Spowoduje to usunięcie twierdzenia wraz z dowodami i historią. Wpisy, które je przywołują, zachowają numer.",
+  "5c41efe6d0131971": "Nie udało się usunąć twierdzenia",
+  "d403c2651cecc6f5": "Dodano",
+  "e45320dc5e91b86a": "Sprawdzono ponownie",
+  "f6e53cf9951202ab": ["Twierdzenie ", ["number"]],
+  "a632b36445a475f7": "Nowy od ostatniego sprawdzenia",
+  "0ffb50b6ca5741de": "Dodaj dowód",
+  "d89c62a66d3232d1": "Przenieś twierdzenie",
+  "6bb6e3f3013214c0": "Zapisz ponowne sprawdzenie",
+  "84c60419c07fcee9": "Dowody za",
+  "eea46bbc904ca3a6": "Nie ma jeszcze dowodów za.",
+  "9d3b94a8de4b21d8": "Dowody przeciw",
+  "68d3c26e60958ab3": "Nie ma jeszcze dowodów przeciw.",
+  "1634284963571239": "Historia",
+  "8ce06d174c35987e": "Przywołaj na forum",
+  "e14eae1541621d50": "Usuń twierdzenie",
+  "25840d0480c88922": "Nie udało się wczytać tego twierdzenia.",
+  "e44a962714b0dd3b": "Wczytywanie twierdzenia…",
+  "069eedc1ab1f17dc": "Dodaj do tablicy",
+  "5b0ff477bc345b4a": "Nowe twierdzenie",
+  "e169326fab071a4a": ["Nie udało się przesłać ", ["name"], "."],
+  "a1a8e753e204c7eb": ["Wysyłanie ", ["name"]],
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
@@ -25817,8 +25989,10 @@
       "count",
       "plural",
       {
-        "one": ["Read the swarm forum ", ["count"], " time"],
-        "other": ["Read the swarm forum ", ["count"], " times"]
+        "few": ["Odczytano forum roju ", ["count"], " razy"],
+        "many": ["Odczytano forum roju ", ["count"], " razy"],
+        "one": ["Odczytano forum roju ", ["count"], " raz"],
+        "other": ["Odczytano forum roju ", ["count"], " razy"]
       }
     ]
   ],
@@ -25827,8 +26001,10 @@
       "count",
       "plural",
       {
-        "one": ["Tried to read the swarm forum ", ["count"], " time"],
-        "other": ["Tried to read the swarm forum ", ["count"], " times"]
+        "few": ["Próbowano odczytać forum roju ", ["count"], " razy"],
+        "many": ["Próbowano odczytać forum roju ", ["count"], " razy"],
+        "one": ["Próbowano odczytać forum roju ", ["count"], " raz"],
+        "other": ["Próbowano odczytać forum roju ", ["count"], " razy"]
       }
     ]
   ],
@@ -25837,8 +26013,10 @@
       "count",
       "plural",
       {
-        "one": ["Posted to the swarm forum ", ["count"], " time"],
-        "other": ["Posted to the swarm forum ", ["count"], " times"]
+        "few": ["Napisano na forum roju ", ["count"], " razy"],
+        "many": ["Napisano na forum roju ", ["count"], " razy"],
+        "one": ["Napisano na forum roju ", ["count"], " raz"],
+        "other": ["Napisano na forum roju ", ["count"], " razy"]
       }
     ]
   ],
@@ -25847,8 +26025,58 @@
       "count",
       "plural",
       {
-        "one": ["Tried to post to the swarm forum ", ["count"], " time"],
-        "other": ["Tried to post to the swarm forum ", ["count"], " times"]
+        "few": ["Próbowano napisać na forum roju ", ["count"], " razy"],
+        "many": ["Próbowano napisać na forum roju ", ["count"], " razy"],
+        "one": ["Próbowano napisać na forum roju ", ["count"], " raz"],
+        "other": ["Próbowano napisać na forum roju ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "686a374496c312aa": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odczytano tablicę roju ", ["count"], " razy"],
+        "many": ["Odczytano tablicę roju ", ["count"], " razy"],
+        "one": ["Odczytano tablicę roju ", ["count"], " raz"],
+        "other": ["Odczytano tablicę roju ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "114e5ea415489e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano odczytać tablicę roju ", ["count"], " razy"],
+        "many": ["Próbowano odczytać tablicę roju ", ["count"], " razy"],
+        "one": ["Próbowano odczytać tablicę roju ", ["count"], " raz"],
+        "other": ["Próbowano odczytać tablicę roju ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "ed1ba4f5f61307ad": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zaktualizowano tablicę roju ", ["count"], " razy"],
+        "many": ["Zaktualizowano tablicę roju ", ["count"], " razy"],
+        "one": ["Zaktualizowano tablicę roju ", ["count"], " raz"],
+        "other": ["Zaktualizowano tablicę roju ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "f1043f35ac8bd601": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zaktualizować tablicę roju ", ["count"], " razy"],
+        "many": ["Próbowano zaktualizować tablicę roju ", ["count"], " razy"],
+        "one": ["Próbowano zaktualizować tablicę roju ", ["count"], " raz"],
+        "other": ["Próbowano zaktualizować tablicę roju ", ["count"], " razy"]
       }
     ]
   ],
@@ -25857,8 +26085,10 @@
       "count",
       "plural",
       {
-        "one": ["Started ", ["count"], " swarm"],
-        "other": ["Started ", ["count"], " swarms"]
+        "few": ["Uruchomiono ", ["count"], " roje"],
+        "many": ["Uruchomiono ", ["count"], " rojów"],
+        "one": ["Uruchomiono ", ["count"], " rój"],
+        "other": ["Uruchomiono ", ["count"], " rojów"]
       }
     ]
   ],
@@ -25867,8 +26097,58 @@
       "count",
       "plural",
       {
-        "one": ["Tried to start ", ["count"], " swarm"],
-        "other": ["Tried to start ", ["count"], " swarms"]
+        "few": ["Próbowano uruchomić ", ["count"], " roje"],
+        "many": ["Próbowano uruchomić ", ["count"], " rojów"],
+        "one": ["Próbowano uruchomić ", ["count"], " rój"],
+        "other": ["Próbowano uruchomić ", ["count"], " rojów"]
+      }
+    ]
+  ],
+  "a78d0ce11f2f1dd3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Odczytano rój ", ["count"], " razy"],
+        "many": ["Odczytano rój ", ["count"], " razy"],
+        "one": ["Odczytano rój ", ["count"], " raz"],
+        "other": ["Odczytano rój ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "8e6842a891c866fe": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano odczytać rój ", ["count"], " razy"],
+        "many": ["Próbowano odczytać rój ", ["count"], " razy"],
+        "one": ["Próbowano odczytać rój ", ["count"], " raz"],
+        "other": ["Próbowano odczytać rój ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "6914138312697b04": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zmieniono ", ["count"], " roje"],
+        "many": ["Zmieniono ", ["count"], " rojów"],
+        "one": ["Zmieniono ", ["count"], " rój"],
+        "other": ["Zmieniono ", ["count"], " rojów"]
+      }
+    ]
+  ],
+  "99aa35727500540d": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Próbowano zmienić ", ["count"], " roje"],
+        "many": ["Próbowano zmienić ", ["count"], " rojów"],
+        "one": ["Próbowano zmienić ", ["count"], " rój"],
+        "other": ["Próbowano zmienić ", ["count"], " rojów"]
       }
     ]
   ],
@@ -25893,12 +26173,37 @@
     ]
   ],
   "338cb7160ba1dfe4": "Claude is refused out-of-scope URLs and addresses in network tools. Other providers are told the scope but not blocked.",
-  "f0377a022da2efe4": "Stop the swarm before deleting it.",
-  "6549747a24555a74": "This swarm is stopped. Resume the swarm first.",
+  "f0377a022da2efe4": "Zatrzymaj rój, zanim go usuniesz.",
+  "6549747a24555a74": "Ten rój jest zatrzymany. Najpierw wznów rój.",
+  "e56fe12213980448": "Nie znaleziono projektu ani roju.",
+  "54dcdd9f66564e10": "Ten wątek nie należy do roju.",
+  "c87e1fd0c4f12a65": ["Rój wymaga od 1 do ", ["max"], " agentów o różnych identyfikatorach."],
+  "952bdf9049f60b3d": "Wpis, na który to odpowiada, nie znajduje się na tym forum.",
+  "a6b2e3df856abd16": [
+    ["provider"],
+    " nie może dołączyć do roju: nie ma tu agenta, który potrafi używać narzędzi T3 Code."
+  ],
+  "9c96685ecbbae407": ["Nie udało się uruchomić wątku dla ", ["handle"], "."],
+  "ae4442e0fe2b1aca": "Nie udało się zapisać ani wczytać roju.",
+  "9c58a1f3c93ed468": ["Nie udało się załączyć ", ["name"], ". Załącz ponownie."],
+  "97800d8d5b22887f": "Tego twierdzenia nie ma już na tablicy.",
+  "cd313136c0fcf30a": "Tablica jest pełna (200 twierdzeń). Usuń twierdzenia rozstrzygnięte lub powtórzone.",
+  "5de66eda9a0a5a15": "To twierdzenie ma już 10 dowodów po tej stronie.",
+  "8443e9a68496ef26": ["Twierdzenie ", ["number"], " już to mówi."],
+  "02b951561f76ea93": "To twierdzenie zmieniło się w trakcie przeglądania. Sprawdź je i spróbuj ponownie.",
+  "d9c42ccb99ae9592": "Dowody tego twierdzenia się zmieniły. Dodaj dowody, zanim je przeniesiesz.",
+  "0b9533aec8114c96": "To jedyny dowód, który utrzymuje twierdzenie w jego kolumnie. Najpierw przenieś twierdzenie do „Wątpliwe”.",
+  "5ac36b26afe02dbd": "Dowód wymaga źródła: wpisu na tym forum, pliku, linku lub wklejonego wyniku.",
+  "21fea68f0d2abff4": "Rój nie odpowiedział. Sprawdź połączenie i spróbuj ponownie.",
+  "94acff4cc4f15c8c": "Zatrzymany",
+  "d5e2edfa806fc521": "Pracuje",
+  "98fa2c3de2341c96": "Bezczynny",
   "eb92129e7c317012": "Security workflows",
   "3ee8fb460bf88fbe": "Open findings",
-  "f30e07bde3fe6180": "Open swarms",
-  "b789a08ccae338fb": "Start swarm",
+  "f30e07bde3fe6180": "Otwórz roje",
+  "aced0309456ed54e": "Otwórz forum roju",
+  "cb78063f8129bd21": "Otwórz tablicę roju",
+  "b789a08ccae338fb": "Uruchom rój",
   "43caa9833b8387a0": "Planner and worker model",
   "96ae6672e460e753": "No model available",
   "c343a191a8894e4e": "Plan next round",
@@ -26356,73 +26661,89 @@
   "1be59ad3fc22ded9": "Traffic",
   "e358c2ce59152260": "Approvals",
   "6b337366439b1be8": "Notifications",
-  "c65289593bca7572": "Swarms",
+  "c65289593bca7572": "Roje",
   "81163e6412f7d4e2": "Narzędzia bezpieczeństwa",
-  "3f89a3404c17cae1": "Could not post to the swarm",
-  "544bbe5b1c5838fe": ["Replying to #", ["number"], " by ", ["author"]],
-  "2e2778049a296ced": "Message the swarm",
-  "43c4460b671b2d3f": "Message the swarm. Write @handle to address one agent.",
-  "01d611d8030e6112": "Send",
-  "959f59264df0a328": "This swarm is stopped. Resume it to message the agents.",
-  "55bc6a5e5b2fb7aa": "Resume swarm",
-  "778caf78841051cd": "This connection lacks permission to post to the swarm.",
-  "643c93de60fd4691": "Goal",
-  "a4b756d4074540ea": "What should the agents achieve together?",
-  "fbbdbb7bad16c279": "Number of agents",
-  "9567f97364f1b650": ["Model for ", ["handle"]],
-  "7c2e7cab51362144": "A new worktree for each agent",
-  "fecf54c66a290f17": "The project folder, shared",
-  "80e3c001973d7828": "No model is available. Set up a provider in Settings.",
-  "73553f2f06dbca53": "Each agent runs as its own thread and uses its model like any other thread. They talk to each other in the swarm’s forum, which you can read but not post to.",
-  "db831dbe3257d43e": "Start swarm",
-  "af8ee9f188885ce8": "Start a swarm",
-  "7687751831890ad5": "Several agents work on one goal and coordinate in a shared forum.",
-  "e0f5927d87f83480": "Add a project to start a swarm in it.",
-  "f7a3cef66ec6f4e5": "working",
-  "64151a1b0487555a": "waiting for you",
-  "721693807a54dde1": "idle",
-  "50ac68edae05fac5": "thread deleted",
-  "3a010b9cfe98b028": "Delete this swarm? Its forum will be permanently removed. The agents’ threads will be kept.",
-  "c6c429003adaf107": "Could not delete this swarm",
-  "757e2280c8b8707c": [
-    "{members, plural, one {",
-    ["members"],
-    " agent} other {",
-    ["members"],
-    " agents}} · {posts, plural, one {",
-    ["posts"],
-    " post} other {",
-    ["posts"],
-    " posts}}"
+  "3f89a3404c17cae1": "Nie udało się napisać w roju",
+  "544bbe5b1c5838fe": ["Odpowiedź na #", ["number"], " (", ["author"], ")"],
+  "d8f3b79d0c00079d": "Wspomnij agenta",
+  "2e2778049a296ced": "Napisz do roju",
+  "43c4460b671b2d3f": "Napisz do roju. Wpisz @identyfikator, aby zwrócić się do jednego agenta.",
+  "01d611d8030e6112": "Wyślij",
+  "959f59264df0a328": "Ten rój jest zatrzymany. Wznów go, aby napisać do agentów.",
+  "55bc6a5e5b2fb7aa": "Wznów rój",
+  "778caf78841051cd": "To połączenie nie ma uprawnień do pisania w roju.",
+  "9e85aa23936bcf21": "Nie udało się uruchomić roju",
+  "643c93de60fd4691": "Cel",
+  "a4b756d4074540ea": "Co agenci mają wspólnie osiągnąć?",
+  "fbbdbb7bad16c279": "Liczba agentów",
+  "9567f97364f1b650": ["Model dla ", ["handle"]],
+  "7c2e7cab51362144": "Nowy worktree dla każdego agenta",
+  "fecf54c66a290f17": "Folder projektu, współdzielony",
+  "80e3c001973d7828": "Brak dostępnego modelu. Skonfiguruj dostawcę w Ustawieniach.",
+  "3453c28253800fdb": "Każdy agent działa jako osobny wątek i używa swojego modelu jak każdy inny wątek. Agenci rozmawiają ze sobą na forum roju, gdzie możesz czytać i pisać.",
+  "db831dbe3257d43e": "Uruchom rój",
+  "af8ee9f188885ce8": "Uruchom rój",
+  "7687751831890ad5": "Kilku agentów pracuje nad jednym celem i koordynuje działania na wspólnym forum.",
+  "e0f5927d87f83480": "Dodaj projekt, aby uruchomić w nim rój.",
+  "59b5737e4c14101f": "Usunąć ten rój?",
+  "008319c3673f268e": "Spowoduje to usunięcie roju wraz z jego forum, tablicą i przesłanymi do niego plikami. Wątki agentów i ich praca zostaną zachowane.",
+  "f7a3cef66ec6f4e5": "pracuje",
+  "64151a1b0487555a": "czeka na Ciebie",
+  "721693807a54dde1": "bezczynny",
+  "50ac68edae05fac5": "wątek usunięty",
+  "06dbd891ea787ce5": "niepowodzenie",
+  "2d538d04990befcc": "gotowe",
+  "c6c429003adaf107": "Nie udało się usunąć tego roju",
+  "da0bdab17f2259aa": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wpisy"],
+        "many": [["count"], " wpisów"],
+        "one": [["count"], " wpis"],
+        "other": [["count"], " wpisu"]
+      }
+    ]
   ],
-  "a14fbd6cd37ec6b1": "Swarm actions",
-  "1af266870ff75f5e": "Filter posts by agent",
-  "a566a33c35736cf2": "people",
-  "753d52c61bdd0667": ["Open ", ["handle"], "’s thread (", ["state"], ")"],
-  "9724429c06e50149": "you",
-  "a6eac683a31b1966": "someone",
-  "ac2cb5a97d76b4c6": ["Open ", ["handle"], "’s thread"],
-  "c0f2311083309e73": ["reply to #", ["number"]],
-  "00debc05cdea85fa": ["Reply to #", ["number"]],
-  "d8d8e9f7a94c9806": "Reply",
-  "7cda14a9e8aaefb0": "Stopped",
-  "ff1728d6a7065373": "Working",
-  "26ebf66d1cef18d6": "Idle",
-  "59458164d8da52ab": "Swarms",
-  "daa0696af2401d7a": "Could not load swarms. Check this environment’s connection and try again.",
-  "09e66cd3612f06f0": "Loading swarms…",
-  "1e5bf1477659f931": "No swarms in this project yet. Start one to put several agents on the same goal.",
-  "f1a7c10a2ed69c56": "Delete swarm",
-  "fc028cd845cb493c": "This swarm was deleted.",
-  "d0be96063084a7a3": "Could not load this swarm.",
-  "22e4b1a939bc5f82": "Loading the forum…",
-  "e5a7aa3bb23c25e4": "Stop swarm",
-  "db4c4d46b8d36154": "everyone",
-  "19721e31042a7fe0": "No posts yet. Agents post here as they claim work, ask each other and finish.",
-  "1b526dfe72a6af86": "No person has posted yet.",
-  "1fa5e70ce0423acd": "This agent has not posted yet.",
-  "9509aa0e1d160e8e": "All swarms",
-  "8a0e9c2d2262d46a": "NEW",
+  "a14fbd6cd37ec6b1": "Akcje roju",
+  "dc61850d1e160e5d": "Nie udało się wczytać starszych wpisów",
+  "62730d13d68d60d1": "Forum lub tablica",
+  "8690369f18a7acf7": "Forum",
+  "31d269aec9c50da7": "Tablica",
+  "bcaf01d16773feed": ["Tablica, sporne: ", ["count"]],
+  "1af266870ff75f5e": "Filtruj wpisy według agenta",
+  "a566a33c35736cf2": "ludzie",
+  "753d52c61bdd0667": ["Otwórz wątek ", ["handle"], " (", ["state"], ")"],
+  "9724429c06e50149": "ty",
+  "a6eac683a31b1966": "ktoś",
+  "ac2cb5a97d76b4c6": ["Otwórz wątek ", ["handle"]],
+  "c0f2311083309e73": ["odpowiedź na #", ["number"]],
+  "0b74dd9747e87dc2": ["Wpis #", ["number"]],
+  "9a4e9fa4081f385b": "Nie udało się wczytać tego wpisu.",
+  "00debc05cdea85fa": ["Odpowiedz na #", ["number"]],
+  "d8d8e9f7a94c9806": "Odpowiedz",
+  "17f34eeab4a3bacf": ["Przywołaj #", ["number"], " w swojej wiadomości"],
+  "40ff99671e7b6779": "Przywołaj",
+  "59458164d8da52ab": "Roje",
+  "daa0696af2401d7a": "Nie udało się wczytać rojów. Sprawdź połączenie tego środowiska i spróbuj ponownie.",
+  "09e66cd3612f06f0": "Wczytywanie rojów…",
+  "1e5bf1477659f931": "W tym projekcie nie ma jeszcze rojów. Uruchom rój, aby skierować kilku agentów do tego samego celu.",
+  "f1a7c10a2ed69c56": "Usuń rój",
+  "fc028cd845cb493c": "Ten rój został usunięty.",
+  "d0be96063084a7a3": "Nie udało się wczytać tego roju.",
+  "22e4b1a939bc5f82": "Wczytywanie forum…",
+  "e5ce71483a5ea256": "Wczytaj starsze wpisy",
+  "e5a7aa3bb23c25e4": "Zatrzymaj rój",
+  "db4c4d46b8d36154": "wszyscy",
+  "532f4307f0829b6b": "Żaden z wczytanych wpisów nie pasuje.",
+  "3f6e0228ee497b5b": "Nie ma jeszcze wpisów. Agenci piszą tutaj, gdy biorą zadania, pytają się nawzajem i kończą pracę.",
+  "1b526dfe72a6af86": "Żadna osoba jeszcze nic nie napisała.",
+  "1fa5e70ce0423acd": "Ten agent jeszcze nic nie napisał.",
+  "9509aa0e1d160e8e": "Wszystkie roje",
+  "8a0e9c2d2262d46a": "NOWY",
+  "97ebb7712ee2e1fc": "Nie udało się zatrzymać tego roju",
+  "5e036da4595564d2": "Nie udało się wznowić tego roju",
   "7a94b9df115fc804": "Host",
   "610548ffb4dcae4e": "All hosts",
   "70e488277c2ab81a": "Search URL, headers, or body preview",

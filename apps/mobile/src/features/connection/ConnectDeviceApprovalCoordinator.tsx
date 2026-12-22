@@ -1,4 +1,5 @@
-import { useMessages, getMessages, msg, plural, part, type M } from "gt-react-native";
+import { useMessages, getMessages, msg, plural, part } from "gt-react-native";
+import { createApprovalPromptQueue } from "@t3tools/client-runtime/approval-prompt-queue";
 import {
   mergeUnseenConnectDevices,
   unseenConnectDevices,
@@ -18,12 +19,8 @@ import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  type ConnectDeviceApprovalPrompt,
-  connectDeviceApprovalPrompts,
-  createApprovalPromptQueue,
-  describeConnectDevice,
-} from "./connectDeviceApproval";
+import { approvalPrompts, watchApprovalPrompts } from "./approvalPrompts";
+import { connectDeviceApprovalPrompts, describeConnectDevice } from "./connectDeviceApproval";
 
 /**
  * Asks to approve T3 Connect devices waiting on hosts that require it and this phone manages,
@@ -65,7 +62,7 @@ export function ConnectDeviceApprovalCoordinator() {
 
 interface NewDeviceNotice {
   /** Keys the queue; a later notice for the same host carries a newer watermark. */
-  readonly pairingLinkId: string;
+  readonly id: string;
   readonly environmentId: EnvironmentId;
 }
 
@@ -207,7 +204,7 @@ function NewConnectDeviceWatcher(props: {
       return;
     }
     newDeviceNotices.offer([
-      { pairingLinkId: `${props.environmentId}:${newest}`, environmentId: props.environmentId },
+      { id: `${props.environmentId}:${newest}`, environmentId: props.environmentId },
     ]);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a device this phone has not announced opens a native alert
@@ -225,63 +222,6 @@ function NewConnectDeviceWatcher(props: {
 
   return null;
 }
-
-/** "gone": the request expired or was answered elsewhere before this answer arrived. */
-type ApprovalAnswer = "done" | "failed" | "gone";
-
-interface QueuedApprovalPrompt extends ConnectDeviceApprovalPrompt {
-  readonly resolve: M;
-  readonly environmentId: EnvironmentId;
-  readonly approve: () => Promise<ApprovalAnswer>;
-  readonly deny: () => Promise<ApprovalAnswer>;
-}
-
-const watchedEnvironments = new Set<EnvironmentId>();
-
-// One queue for every host: a second Android alert would replace an unanswered first one.
-const approvalPrompts = createApprovalPromptQueue<QueuedApprovalPrompt>((prompt, answer) => {
-  const m = prompt.resolve;
-  const respond = (action: () => Promise<ApprovalAnswer>, failure: string) => () =>
-    void action().then((outcome) => {
-      // A host that went away or lost access cannot be retried; let the next prompt show.
-      if (outcome === "done" || !watchedEnvironments.has(prompt.environmentId)) {
-        return answer("done");
-      }
-      if (outcome === "gone") {
-        return Dialog.alert(
-          m(msg("Request no longer waiting")),
-          m(msg("It expired or was answered elsewhere.")),
-          [{ text: m(msg("OK")), onPress: () => answer("done") }],
-          { onDismiss: () => answer("done") },
-        );
-      }
-      const retryIfWatched = () =>
-        answer(watchedEnvironments.has(prompt.environmentId) ? "retry" : "done");
-      Dialog.alert(
-        failure,
-        m(msg("The request is still waiting. Try again.")),
-        [{ text: m(msg("OK")), onPress: retryIfWatched }],
-        // Another dialog took the screen; offer the request again on the next update.
-        { onDismiss: () => answer("later") },
-      );
-    });
-  Dialog.alert(
-    prompt.title,
-    prompt.message,
-    [
-      {
-        text: m(msg("Deny")),
-        onPress: respond(prompt.deny, m(msg("Could not deny the device"))),
-      },
-      {
-        text: m(msg("Approve")),
-        onPress: respond(prompt.approve, m(msg("Could not approve the device"))),
-      },
-    ],
-    // Another dialog took the screen; offer the request again on the next update.
-    { cancelable: false, onDismiss: () => answer("later") },
-  );
-});
 
 function EnvironmentApprovalWatcher(props: {
   readonly environmentId: EnvironmentId;
@@ -307,9 +247,14 @@ function EnvironmentApprovalWatcher(props: {
     );
     approvalPrompts.offer(
       prompts.map((prompt) => ({
-        ...prompt,
-        resolve: m,
+        id: prompt.pairingLinkId,
+        kind: "device",
         environmentId: props.environmentId,
+        title: prompt.title,
+        message: prompt.message,
+        approveFailure: m(msg("Could not approve the device")),
+        denyFailure: m(msg("Could not deny the device")),
+        resolve: m,
         approve: () =>
           approve({
             environmentId: props.environmentId,
@@ -326,14 +271,10 @@ function EnvironmentApprovalWatcher(props: {
     );
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this host with the module-level prompt queue and drops its prompts when it goes away
-  useEffect(() => {
-    const environmentId = props.environmentId;
-    watchedEnvironments.add(environmentId);
-    return () => {
-      watchedEnvironments.delete(environmentId);
-      approvalPrompts.drop((prompt) => prompt.environmentId === environmentId);
-    };
-  }, [props.environmentId]);
+  useEffect(
+    () => watchApprovalPrompts({ kind: "device", environmentId: props.environmentId }),
+    [props.environmentId],
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new request on the access stream opens a native alert
   useEffect(() => {
     if (pairingLinks !== undefined) offerPrompts(pairingLinks);

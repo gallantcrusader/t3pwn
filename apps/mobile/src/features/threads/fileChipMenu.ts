@@ -1,9 +1,7 @@
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
-import { fileBasename } from "@t3tools/shared/path";
-import type { ThreadId } from "@t3tools/contracts";
+import { fileLinkDownload } from "@t3tools/client-runtime/state/asset-downloads";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import type { MarkdownFileContextMenu } from "../../native/SelectableMarkdownText.types";
-import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -50,36 +48,18 @@ export function resolveFileChipTarget(
   };
 }
 
-function fileChipMetadata(target: FileChipTarget) {
-  const path = target.fullPath ?? target.relativePath;
-  if (!path) return null;
-  const name = fileBasename(path);
-  const dot = name.lastIndexOf(".");
-  const mimeType = dot < 0 ? null : hostPreviewMimeTypeFromExtension(name.slice(dot));
-  return mimeType ? { path, name, mimeType } : null;
-}
-
-/** Use literal resolved paths so encoded filename characters are not decoded twice. */
-export function fileChipShareSource(target: FileChipTarget, threadId: ThreadId) {
-  const metadata = fileChipMetadata(target);
-  return metadata
-    ? {
-        name: metadata.name,
-        mimeType: metadata.mimeType,
-        resource: { _tag: "media-file" as const, threadId, path: metadata.path },
-      }
-    : null;
-}
-
 export function fileChipMenu(
   target: FileChipTarget,
   resolve: MessageResolver = mSource,
   resolveLibraryKind?: (mimeType: string) => "image" | "video" | null,
   /** Whether a turn of the thread changed the file, so its diff can open at it. */
   canOpenInDiff = false,
+  /** Whether the session may read host files; without it nothing can be saved. */
+  canReadFiles = true,
 ): MarkdownFileContextMenu {
-  const metadata = fileChipMetadata(target);
-  const libraryKind = metadata ? (resolveLibraryKind?.(metadata.mimeType) ?? null) : null;
+  // Only the type is read here, and it is the same for whichever thread or folder owns the file.
+  const mimeType = canReadFiles ? fileLinkDownload({ ...target, cwd: "" })?.mimeType : undefined;
+  const libraryKind = mimeType ? (resolveLibraryKind?.(mimeType) ?? null) : null;
   return {
     title: target.fullPath ?? target.relativePath ?? "",
     actions: [
@@ -98,7 +78,7 @@ export function fileChipMenu(
             },
           ]
         : []),
-      ...(metadata
+      ...(mimeType
         ? [
             {
               id: "save",

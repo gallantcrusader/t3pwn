@@ -1,10 +1,19 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  SwarmId,
+  swarmGroupId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { editedThreadGroup, groupDraft, threadGroupEdits } from "../threadGroupEditor.ts";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
-import { threadGroupEditTargets } from "./threadGroups.ts";
+import { applySwarmDirectoryEvent, swarmLookup } from "./swarms.ts";
+import { createListedThreadGroupsCache, threadGroupEditTargets } from "./threadGroups.ts";
 // Import through the same entry as the apps so threadList.ts initializes before threadListLayout.ts.
 import {
   buildThreadListItems,
@@ -14,6 +23,7 @@ import {
   partitionThreadList,
   resolveThreadGroupHeadingAction,
   resolveThreadSwipeButtons,
+  threadGroupHeadingPermissions,
   threadGroupHeadingsEqual,
   threadTitleActions,
   type ThreadListItem,
@@ -295,6 +305,97 @@ it("runs a group heading's Pin and Snooze on the group's current threads", () =>
     kind: "cannot-snooze",
     reason: "A guest sent this thread a message. Review it before snoozing the thread.",
   });
+});
+
+it("lists a swarm's folder with its agents and keeps the folder locked", () => {
+  const environmentId = active!.environmentId;
+  const swarmId = SwarmId.make("3f2b8c1e-7a4d-4e9b-8c6f-1d2e3a4b5c6d");
+  const folder = { id: swarmGroupId(swarmId), name: "Port the parser" };
+  const plain = { id: "group-a", name: "Alpha" };
+  const ada = { ...active!, id: ThreadId.make("ada"), title: "ada · Port the parser" };
+  const bo = { ...working!, id: ThreadId.make("bo"), title: "Lexer rewrite" };
+  const threads = [
+    { ...ada, group: folder },
+    { ...bo, group: folder },
+    { ...pinned!, group: plain },
+    { ...settledOpen!, group: plain },
+  ];
+  const directory = applySwarmDirectoryEvent(undefined, {
+    type: "snapshot",
+    swarms: [
+      {
+        id: swarmId,
+        projectId: ProjectId.make("project"),
+        title: folder.name,
+        status: "running",
+        createdAt: NOW,
+        // cy's thread is not loaded on this client.
+        members: ["ada", "bo", "cy"].map((handle, ordinal) => ({
+          handle,
+          ordinal,
+          threadId: ThreadId.make(handle),
+          instanceId: ProviderInstanceId.make("codex"),
+        })),
+      },
+    ],
+  })!;
+  const build = (list: typeof threads) =>
+    buildThreadListItems({
+      threads: list,
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      swarms: swarmLookup({
+        directories: new Map([[environmentId, directory]]),
+        threads: list,
+        driverKindOf: () => ProviderDriverKind.make("codex"),
+      }),
+    });
+  const layout = build(threads);
+  const [swarmHeading, plainHeading] = layout.groupHeadings!.map(({ heading }) => heading);
+
+  expect(plainHeading!.swarm).toBeNull();
+  expect(swarmHeading!.swarm).toMatchObject({ id: swarmId, status: "running" });
+  expect(swarmHeading!.swarm!.agents.map((agent) => [agent.handle, agent.tone])).toEqual([
+    ["ada", "attention"],
+    ["bo", "done"],
+    ["cy", "idle"],
+  ]);
+  // A member that kept its starting title reads as its handle; a renamed one keeps its title.
+  expect(
+    layout.items.flatMap((item) =>
+      item.outline?.title ? [[item.thread.id, item.outline.title]] : [],
+    ),
+  ).toEqual([["ada", "ada"]]);
+
+  const permissions = (heading: typeof swarmHeading) =>
+    threadGroupHeadingPermissions({
+      heading: heading!,
+      canOperate: () => true,
+      canTriage: () => true,
+      pinningEnvironmentIds: new Set([environmentId]),
+      settlementEnvironmentIds: new Set([environmentId]),
+      snoozeEnvironmentIds: new Set([environmentId]),
+    });
+  expect(permissions(plainHeading).canEdit).toBe(true);
+  expect(permissions(swarmHeading)).toEqual({
+    canEdit: false,
+    canPin: true,
+    canSettle: true,
+    canSnooze: true,
+  });
+  expect(threadGroupEditTargets(threads, folder.id)).toEqual([]);
+  expect(createListedThreadGroupsCache()(threads)).toEqual([plain]);
+  // Only a swarm's id makes a folder: a stored group named like one stays an ordinary group.
+  const helper = { ...settledOpen!, group: { id: "swarm-helpers", name: "Parser helpers" } };
+  expect(threadGroupEditTargets([helper], helper.group.id)).toEqual([helper]);
+
+  // One agent's change re-renders its folder's heading and no other.
+  const next = build([{ ...ada, group: folder, hasPendingUserInput: false }, ...threads.slice(1)]);
+  const [nextSwarmHeading, nextPlainHeading] = next.groupHeadings!.map(({ heading }) => heading);
+  expect(nextSwarmHeading!.swarm!.agents[0]!.tone).not.toBe("attention");
+  expect(threadGroupHeadingsEqual(swarmHeading!, nextSwarmHeading!)).toBe(false);
+  expect(threadGroupHeadingsEqual(plainHeading!, nextPlainHeading!)).toBe(true);
 });
 
 describe("buildThreadListRowItems time labels", () => {

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { createApprovalPromptQueue } from "@t3tools/client-runtime/approval-prompt-queue";
 import {
   mergeUnseenConnectDevices,
   unseenConnectDevices,
@@ -21,12 +22,8 @@ import { readPreferences, savePreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { useEnvironmentScope } from "../../state/server.ts";
 import { showAlert } from "../../ui/uikit.ts";
-import {
-  type ConnectDeviceApprovalPrompt,
-  connectDeviceApprovalPrompts,
-  createApprovalPromptQueue,
-  describeConnectDevice,
-} from "./connectDeviceApproval.ts";
+import { approvalPrompts, watchApprovalPrompts } from "./approvalPrompts.ts";
+import { connectDeviceApprovalPrompts, describeConnectDevice } from "./connectDeviceApproval.ts";
 
 /**
  * apps/mobile's ConnectDeviceApprovalCoordinator: asks to approve T3 Connect devices waiting on
@@ -86,7 +83,7 @@ function ManagedHostWatchers(props: {
 }
 
 interface NewDeviceNotice {
-  readonly pairingLinkId: string;
+  readonly id: string;
   readonly environmentId: EnvironmentId;
 }
 
@@ -225,7 +222,7 @@ function NewConnectDeviceWatcher(props: {
         if (seenThrough !== newest) await markConnectDevicesSeen([{ environmentId, newest }]);
         return;
       }
-      newDeviceNotices.offer([{ pairingLinkId: `${environmentId}:${newest}`, environmentId }]);
+      newDeviceNotices.offer([{ id: `${environmentId}:${newest}`, environmentId }]);
     })();
   }, [devices]);
 
@@ -239,56 +236,6 @@ function NewConnectDeviceWatcher(props: {
 
   return null;
 }
-
-type ApprovalAnswer = "done" | "failed" | "gone";
-
-interface QueuedApprovalPrompt extends ConnectDeviceApprovalPrompt {
-  readonly environmentId: EnvironmentId;
-  readonly approve: () => Promise<ApprovalAnswer>;
-  readonly deny: () => Promise<ApprovalAnswer>;
-}
-
-const watchedEnvironments = new Set<EnvironmentId>();
-
-const approvalPrompts = createApprovalPromptQueue<QueuedApprovalPrompt>((prompt, answer) => {
-  void (async () => {
-    const choice = await showAlert(prompt.title, prompt.message, [
-      { title: m(msg("Deny")), style: "destructive" },
-      { title: m(msg("Approve")), style: "default" },
-    ]);
-    if (choice !== 0 && choice !== 1) {
-      answer("later");
-      return;
-    }
-    const action = choice === 1 ? prompt.approve : prompt.deny;
-    const failure =
-      choice === 1 ? m(msg("Could not approve the device")) : m(msg("Could not deny the device"));
-    const outcome = await action();
-    if (outcome === "done" || !watchedEnvironments.has(prompt.environmentId)) {
-      answer("done");
-      return;
-    }
-    if (outcome === "gone") {
-      await showAlert(
-        m(msg("Request no longer waiting")),
-        m(msg("It expired or was answered elsewhere.")),
-        [{ title: m(msg("OK")), style: "default" }],
-      );
-      answer("done");
-      return;
-    }
-    const retryChoice = await showAlert(
-      failure,
-      m(msg("The request is still waiting. Try again.")),
-      [{ title: m(msg("OK")), style: "default" }],
-    );
-    if (retryChoice === 0) {
-      answer(watchedEnvironments.has(prompt.environmentId) ? "retry" : "done");
-    } else {
-      answer("later");
-    }
-  })();
-});
 
 function EnvironmentApprovalWatcher(props: {
   readonly environmentId: EnvironmentId;
@@ -304,14 +251,7 @@ function EnvironmentApprovalWatcher(props: {
     latestLabel.current = props.environmentLabel;
   }, [props.environmentLabel]);
 
-  useEffect(() => {
-    const environmentId = props.environmentId;
-    watchedEnvironments.add(environmentId);
-    return () => {
-      watchedEnvironments.delete(environmentId);
-      approvalPrompts.drop((prompt) => prompt.environmentId === environmentId);
-    };
-  }, [props.environmentId]);
+  useEffect(() => watchApprovalPrompts("device", props.environmentId), [props.environmentId]);
 
   useEffect(() => {
     if (pairingLinks === undefined) return;
@@ -323,8 +263,13 @@ function EnvironmentApprovalWatcher(props: {
     });
     approvalPrompts.offer(
       prompts.map((prompt) => ({
-        ...prompt,
+        id: prompt.pairingLinkId,
+        kind: "device",
         environmentId,
+        title: prompt.title,
+        message: prompt.message,
+        approveFailure: m(msg("Could not approve the device")),
+        denyFailure: m(msg("Could not deny the device")),
         approve: () =>
           runAtomCommand(
             appAtomRegistry,

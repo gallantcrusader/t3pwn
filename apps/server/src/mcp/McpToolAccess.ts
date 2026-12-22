@@ -236,15 +236,27 @@ export const writesWithCapability = <P, A, E, R>(handle: (params: P) => Effect.E
     () => writingCaller,
   );
 
-export const writesThreads = <P, A, E, R>(
-  threads: (params: P) => ReadonlyArray<ThreadId | undefined>,
+export const writesThreads = <P, A, E, R, E2 = never, R2 = never>(
+  /** An effect when the threads are found from what the call names, such as a swarm's members. */
+  threads: (
+    params: P,
+  ) =>
+    | ReadonlyArray<ThreadId | undefined>
+    | Effect.Effect<ReadonlyArray<ThreadId | undefined>, E2, R2>,
   handle: (params: P) => Effect.Effect<A, E, R>,
+  options?: {
+    /** Refuses a linked caller outright, where what it changes is more than its link's threads. */
+    readonly linkedCallers?: { readonly refused: string };
+  },
 ) =>
   declare(
     (params: P) =>
       Effect.gen(function* () {
         const caller = yield* writingCaller;
-        for (const threadId of threads(params)) {
+        if (options?.linkedCallers !== undefined)
+          yield* assertNotLinked(caller, options.linkedCallers.refused);
+        const targets = threads(params);
+        for (const threadId of Effect.isEffect(targets) ? yield* targets : targets) {
           if (threadId === undefined || threadId === caller.scope.thread?.threadId) continue;
           const target = yield* caller.threads
             .getThreadShell(threadId)

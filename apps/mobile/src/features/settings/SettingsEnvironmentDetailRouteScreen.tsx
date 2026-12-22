@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { downloadSettingCopy } from "@t3tools/client-runtime/state/asset-downloads";
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -8,6 +9,8 @@ import {
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
   type EnvironmentId,
+  isManagedSettingPath,
+  type ServerConfig,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -24,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { canTurnOffDownloadApprovalAtom } from "../../state/assetDownloads";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
@@ -361,6 +365,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                     />
                   ) : null}
                 </SettingsSection>
+                {connected && capabilities?.downloadApproval === true ? (
+                  <DownloadApprovalSection
+                    environmentId={environmentId}
+                    environmentLabel={environment.environmentLabel}
+                    config={config}
+                  />
+                ) : null}
                 <SettingsSection title={gt`Providers`}>
                   <SettingsActionRow
                     icon="arrow.clockwise"
@@ -465,5 +476,38 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
         )}
       </ScreenScrollView>
     </SettingsScreen>
+  );
+}
+
+function DownloadApprovalSection(props: {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly config: ServerConfig;
+}) {
+  const gt = useGT();
+  const copy = downloadSettingCopy(props.environmentLabel, useMessages());
+  const policy = props.config.managedPolicy;
+  const managed = isManagedSettingPath(policy, "requireDownloadApproval");
+  const canChange = useAtomValue(canTurnOffDownloadApprovalAtom(props.environmentId));
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
+  return (
+    <SettingsSection
+      title={gt`Downloads`}
+      {...(managed ? { footer: gt`Managed by ${{ organization: policy?.organization }}.` } : {})}
+    >
+      <SettingsSwitchRow
+        icon="arrow.down.circle"
+        label={copy.label}
+        subtitle={copy.description}
+        value={props.config.settings.requireDownloadApproval}
+        disabled={managed || !canChange}
+        onValueChange={(requireDownloadApproval) =>
+          void updateSettings({
+            environmentId: props.environmentId,
+            input: { patch: { requireDownloadApproval } },
+          })
+        }
+      />
+    </SettingsSection>
   );
 }

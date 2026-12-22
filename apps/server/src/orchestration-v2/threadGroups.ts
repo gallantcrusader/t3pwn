@@ -4,6 +4,7 @@ import * as NodeCrypto from "node:crypto";
 
 import {
   isListedThreadLineage,
+  swarmIdFromTags,
   type OrchestrationV2ThreadShell,
   type ThreadGroup,
 } from "@t3tools/contracts";
@@ -40,13 +41,17 @@ export const canShareGroup = (
   thread.workflowRun == null;
 
 /**
- * A new group for an ungrouped thread and the thread it just launched or forked, named after it.
- * Undefined unless the thread can share a group. The id is new each time, so a thread the user
- * took out of a group never rejoins the threads it left there.
+ * A new group for an ungrouped thread and the thread it just launched or forked. The id is new
+ * each time, so a thread the user took out of a group never rejoins the threads it left there.
+ * Undefined unless the thread can share a group, and for one with a swarm's tag: clients list
+ * a member in its swarm's folder, so the group would only show on the thread sharing it.
  */
 export const newGroupFor = (
-  thread: Pick<OrchestrationV2ThreadShell, "title" | "lineage" | "delegatedFrom" | "workflowRun">,
+  thread: Pick<
+    OrchestrationV2ThreadShell,
+    "title" | "lineage" | "delegatedFrom" | "workflowRun" | "tags"
+  >,
 ): ThreadGroup | undefined =>
-  canShareGroup(thread)
+  canShareGroup(thread) && swarmIdFromTags(thread.tags) === undefined
     ? { id: NodeCrypto.randomUUID(), name: groupName(thread.title) }
     : undefined;

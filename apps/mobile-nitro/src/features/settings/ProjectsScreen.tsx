@@ -37,6 +37,7 @@ import {
   ToggleRow,
 } from "./controls.tsx";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection.tsx";
+import { ProjectSwarms } from "../swarms/ProjectSwarms.tsx";
 import { SecuritySections } from "./SecuritySections.tsx";
 
 type Navigation = StackNavigationProp<SettingsRoutes & AddProjectRoutes>;
@@ -274,6 +275,9 @@ function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProjec
               : m(msg`Repositories · ${{ environment: labelOf(member) ?? m(msg("Environment")) }}`)
           }
         />
+      ))}
+      {members.map((member) => (
+        <ProjectSwarms key={`${member.environmentId}:${member.id}:swarms`} project={member} />
       ))}
       {members.map((member, index) => (
         <SecuritySections

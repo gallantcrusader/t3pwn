@@ -164,3 +164,14 @@ also serves the files that page loads (styles, scripts, images, media, fonts and
 the page's own folder and the folders below it. It serves no hidden file, and no file that a link
 in that folder points to outside it. Because `filesystem:read` is checked only at mint time, an
 issued URL remains valid until it expires even if the session or grant is revoked.
+
+Download approval (`requireDownloadApproval`,
+[`DownloadApprovals.ts`](../../apps/server/src/assets/DownloadApprovals.ts)) is a consent step in
+front of releasing a download-disposition URL, not a filesystem boundary: byte-read asset URLs,
+`projects.readFile` and a shell reach the same bytes. A session is exempt by its subject, which
+only the server and the OS account can set, plus the socket's peer address for the startup and dev
+subjects; never by anything the client reports. The same session or device key cannot decide its
+own request. Deciding is a client RPC only, with no MCP tool, and the setting is not an
+agent-settable preference, because both are a person's consent. An approved URL is an ordinary
+signed asset URL: it works for any holder on any device until it expires, even after the session
+that asked is revoked.

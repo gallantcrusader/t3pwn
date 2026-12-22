@@ -1,7 +1,9 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- These suites double provider/thread/network services while running the tested service on real SQLite; Story.make would require unrelated runtime layers.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  ChatAttachmentId,
   CommandId,
   ProjectId,
   ProviderInstanceId,
@@ -14,15 +16,20 @@ import {
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
+import { createPendingAttachmentId } from "../attachmentStore.ts";
+import * as ServerConfig from "../config.ts";
 import * as Testkit from "../mcp/McpToolAccess.testkit.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import * as Swarms from "./SwarmService.ts";
 
 const projectId = ProjectId.make("project");
@@ -115,6 +122,13 @@ const harness = () => {
     ),
     Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
     Layer.provide(NodeCrypto.layer),
+    // Uploads are claimed into a temporary attachments directory, never the developer's own.
+    Layer.provideMerge(
+      DocumentText.layer.pipe(
+        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-swarm-test-" })),
+        Layer.provideMerge(NodeServices.layer),
+      ),
+    ),
   );
   return { launched, sent, dispatched, shells, failing, domainEvents, layer };
 };
@@ -201,6 +215,10 @@ describe("SwarmService", () => {
             members: [{ modelSelection: codex, handle: "bo" }, { modelSelection: codex }],
           }),
         ).toMatchObject({ reason: "invalid-members" });
+        // `forum_read` calls a person's posts `from: "user"`, so no agent may take that name.
+        expect(
+          yield* refused({ members: [{ modelSelection: codex, handle: "user" }] }),
+        ).toMatchObject({ reason: "invalid-members" });
         expect(
           yield* refused({
             members: [
@@ -240,7 +258,7 @@ describe("SwarmService", () => {
     () => {
       const { layer } = harness();
       return Effect.gen(function* () {
-        const { swarms, ada, bo } = yield* started;
+        const { swarms, swarm, ada, bo } = yield* started;
         const other = yield* swarms.start({
           ...startInput,
           commandId: CommandId.make("start-2"),
@@ -291,10 +309,11 @@ describe("SwarmService", () => {
           nextAfter: 1,
           hasMore: true,
         });
+        // A member in the project folder has the project's root; one in a worktree has its own.
         expect(first.roster).toEqual([
-          { handle: "ada", model: "gpt-synthetic", state: "idle" },
-          { handle: "bo", model: "claude-synthetic", state: "idle" },
-          { handle: "cy", model: "gpt-synthetic", state: "idle" },
+          { handle: "ada", model: "gpt-synthetic", state: "idle", root: "/acme/app" },
+          { handle: "bo", model: "claude-synthetic", state: "idle", root: "/acme/app" },
+          { handle: "cy", model: "gpt-synthetic", state: "idle", root: "/acme/app" },
         ]);
         // The default cursor is where this member stopped reading; an earlier `after` rereads.
         expect(yield* swarms.read(bo, {})).toMatchObject({
@@ -307,6 +326,23 @@ describe("SwarmService", () => {
           1, 2,
         ]);
         expect((yield* swarms.read(ada, {})).posts.map((post) => post.number)).toEqual([1, 2]);
+
+        // A client pages back from its snapshot: the newest posts below `before`, oldest first.
+        yield* swarms.post(ada, { body: "Lexer done." });
+        yield* swarms.post(bo, { body: "Printer done." });
+        const numbers = (page: { readonly posts: ReadonlyArray<{ readonly number: number }> }) =>
+          page.posts.map((post) => post.number);
+        const page = yield* swarms.forumPage({ swarmId: swarm.id, before: 4, limit: 2 });
+        expect([numbers(page), page.hasMore]).toEqual([[2, 3], true]);
+        const oldest = yield* swarms.forumPage({ swarmId: swarm.id, before: 2 });
+        expect([numbers(oldest), oldest.hasMore]).toEqual([[1], false]);
+        // Paging reads for a person, so it moves no member's cursor.
+        expect(numbers(yield* swarms.read(ada, {}))).toEqual([3, 4]);
+        expect(
+          yield* swarms
+            .forumPage({ swarmId: "missing" as typeof swarm.id, before: 2 })
+            .pipe(Effect.flip),
+        ).toMatchObject({ reason: "not-found" });
       }).pipe(Effect.provide(layer));
     },
   );
@@ -455,7 +491,7 @@ describe("SwarmService", () => {
       const swarm = yield* swarms.start({
         ...startInput,
         members: [
-          { modelSelection: codex, handle: "user" },
+          { modelSelection: codex, handle: "owner" },
           { modelSelection: claude, handle: "bo" },
         ],
       });
@@ -474,7 +510,7 @@ describe("SwarmService", () => {
       expect(sent).toEqual([]);
 
       expect((yield* swarms.read(bo!, { after: 0 })).posts).toMatchObject([
-        { number: 1, from: "agent", authorHandle: "user" },
+        { number: 1, from: "agent", authorHandle: "owner" },
         { number: 2, from: "user", authorHandle: null, replyTo: 1 },
         { number: 3, from: "agent", authorHandle: "bo", replyTo: 2 },
       ]);
@@ -487,7 +523,7 @@ describe("SwarmService", () => {
         value: {
           type: "snapshot",
           posts: [
-            { number: 1, authorHandle: "user", authorLabel: null, authorSession: null },
+            { number: 1, authorHandle: "owner", authorLabel: null, authorSession: null },
             {
               number: 2,
               authorHandle: null,
@@ -523,6 +559,9 @@ describe("SwarmService", () => {
         { threadId: bo, runId: wakeRun },
       ]);
       expect(dispatched).toHaveLength(4);
+      // A second stop would end a turn someone started in a member's thread since the first.
+      expect(yield* swarms.stop({ swarmId: swarm.id })).toMatchObject({ status: "stopped" });
+      expect(dispatched).toHaveLength(4);
       expect(yield* swarms.post(ada, { body: "@bo still there?" }).pipe(Effect.flip)).toMatchObject(
         { reason: "stopped" },
       );
@@ -540,9 +579,12 @@ describe("SwarmService", () => {
       // Reading stays open, so a stopped agent can still be asked what the forum says.
       expect(yield* swarms.read(bo, {})).toMatchObject({ status: "stopped", nextAfter: 1 });
 
-      expect(yield* swarms.resume({ swarmId: swarm.id, creationSource: "mobile" })).toMatchObject({
-        status: "running",
+      const resume = swarms.resume({
+        swarmId: swarm.id,
+        createdBy: "user",
+        creationSource: "mobile",
       });
+      expect(yield* resume).toMatchObject({ status: "running" });
       expect(sent.map((input) => input.threadId).toSorted()).toEqual([ada, bo, cy].toSorted());
       expect(sent[0]).toMatchObject({
         text: "The swarm resumed. Call `forum_read`, then continue your part.",
@@ -551,6 +593,17 @@ describe("SwarmService", () => {
         creationSource: "mobile",
       });
       sent.length = 0;
+      // Two devices tapping Resume queue each member one turn, not two.
+      expect(yield* resume).toMatchObject({ status: "running" });
+      expect(sent).toEqual([]);
+      // An agent's resume is the agent's message, never the person's.
+      yield* swarms.stop({ swarmId: swarm.id });
+      yield* swarms.resume({ swarmId: swarm.id, createdBy: "agent", creationSource: "mcp" });
+      expect(sent.splice(0)).toMatchObject([
+        { createdBy: "agent", creationSource: "mcp" },
+        { createdBy: "agent", creationSource: "mcp" },
+        { createdBy: "agent", creationSource: "mcp" },
+      ]);
       // The dropped wake no longer counts as pending.
       yield* swarms.post(ada, { body: "@bo back to the printer." });
       expect(sent.splice(0).map((input) => input.threadId)).toEqual([bo]);
@@ -620,6 +673,82 @@ describe("SwarmService", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect(
+    "streams the swarm directory: a snapshot, then each start, stop, resume and delete",
+    () => {
+      const { failing, layer } = harness();
+      return Effect.gen(function* () {
+        const { swarms, swarm, ada, bo, cy } = yield* started;
+        const entry = {
+          id: swarm.id,
+          projectId,
+          title: "Port the parser to the new grammar.",
+          status: "running",
+          createdAt: swarm.createdAt,
+          members: [
+            { handle: "ada", ordinal: 0, threadId: ada, instanceId: codex.instanceId },
+            { handle: "bo", ordinal: 1, threadId: bo, instanceId: claude.instanceId },
+            { handle: "cy", ordinal: 2, threadId: cy, instanceId: codex.instanceId },
+          ],
+        };
+        const events = yield* Queue.unbounded<unknown>();
+        yield* swarms.subscribeDirectory.pipe(
+          Stream.runForEach((event) => Queue.offer(events, event)),
+          Effect.forkScoped,
+        );
+        expect(yield* Queue.take(events)).toEqual({ type: "snapshot", swarms: [entry] });
+
+        // Posts are forum traffic and never reach the directory.
+        yield* swarms.post(ada, { body: "Claiming the lexer." });
+        const second = yield* swarms.start({
+          ...startInput,
+          commandId: CommandId.make("start-2"),
+          goal: "Write the changelog.",
+          members: [{ modelSelection: claude, handle: "zed" }],
+        });
+        expect(yield* Queue.take(events)).toMatchObject({
+          type: "upsert",
+          swarm: {
+            id: second.id,
+            title: "Write the changelog.",
+            members: [{ handle: "zed", instanceId: claude.instanceId }],
+          },
+        });
+        // A start whose first member never launched leaves no swarm, so clients drop its entry.
+        failing.add("ada");
+        yield* swarms
+          .start({ ...startInput, commandId: CommandId.make("start-3") })
+          .pipe(Effect.flip);
+        const failed = yield* Queue.take(events);
+        expect(failed).toMatchObject({ type: "upsert", swarm: { status: "running" } });
+        expect(yield* Queue.take(events)).toEqual({
+          type: "removed",
+          swarmId: (failed as { readonly swarm: { readonly id: string } }).swarm.id,
+        });
+
+        yield* swarms.stop({ swarmId: swarm.id });
+        expect(yield* Queue.take(events)).toEqual({
+          type: "upsert",
+          swarm: { ...entry, status: "stopped" },
+        });
+        yield* swarms.resume({ swarmId: swarm.id, createdBy: "user", creationSource: "web" });
+        expect(yield* Queue.take(events)).toEqual({ type: "upsert", swarm: entry });
+        // Resuming a running swarm changed nothing, so the next event is the stop.
+        yield* swarms.resume({ swarmId: swarm.id, createdBy: "user", creationSource: "web" });
+        yield* swarms.stop({ swarmId: swarm.id });
+        expect(yield* Queue.take(events)).toMatchObject({
+          type: "upsert",
+          swarm: { status: "stopped" },
+        });
+        yield* swarms.delete({ swarmId: swarm.id });
+        expect(yield* Queue.take(events)).toEqual({ type: "removed", swarmId: swarm.id });
+        expect(yield* swarms.subscribeDirectory.pipe(Stream.runHead)).toMatchObject({
+          value: { type: "snapshot", swarms: [{ id: second.id }] },
+        });
+      }).pipe(Effect.provide(layer));
+    },
+  );
+
   it.effect("streams a forum as one snapshot, then only what changed until deletion", () => {
     const { shells, domainEvents, layer } = harness();
     return Effect.gen(function* () {
@@ -642,23 +771,50 @@ describe("SwarmService", () => {
         post: { number: 2, authorHandle: "bo", replyTo: 1 },
       });
 
-      const runEvent = (threadId: ThreadId, type: OrchestrationV2DomainEvent["type"]) =>
-        Queue.offer(domainEvents.queue!, { type, threadId } as OrchestrationV2DomainEvent);
+      const runEvent = (
+        threadId: ThreadId,
+        type: OrchestrationV2DomainEvent["type"],
+        item?: "assistant_message" | "subagent",
+      ) =>
+        Queue.offer(domainEvents.queue!, {
+          type,
+          threadId,
+          payload: { type: item },
+        } as OrchestrationV2DomainEvent);
       shells.set(ada, { activeRunId: RunId.make("run-active") });
       // Streamed text changes no member's state and reads no thread.
-      yield* runEvent(ada, "turn-item.updated");
+      yield* runEvent(ada, "turn-item.updated", "assistant_message");
       yield* runEvent(ThreadId.make("unrelated"), "run.updated");
       yield* runEvent(ada, "run.created");
       // The same state again is not a change.
       yield* runEvent(ada, "run.updated");
-      expect(yield* Queue.take(events)).toEqual({
+      const member = (handle: string, state: string, root = "/acme/app") => ({
         type: "member",
-        handle: "ada",
-        state: "working",
+        handle,
+        state,
+        root,
       });
+      expect(yield* Queue.take(events)).toEqual(member("ada", "working"));
       shells.set(ada, {});
       yield* runEvent(ada, "run.updated");
-      expect(yield* Queue.take(events)).toEqual({ type: "member", handle: "ada", state: "idle" });
+      expect(yield* Queue.take(events)).toEqual(member("ada", "idle"));
+      // A worktree is bound after the thread starts, so its root follows the snapshot's.
+      shells.set(ada, { worktreePath: "/worktrees/ada" });
+      yield* runEvent(ada, "thread.metadata-updated");
+      yield* runEvent(ada, "thread.metadata-updated");
+      expect(yield* Queue.take(events)).toEqual(member("ada", "idle", "/worktrees/ada"));
+      // A member whose own turn ended is still working while a subagent it started runs.
+      shells.set(bo, { runningSubagentCount: 1 });
+      yield* runEvent(bo, "subagent.updated");
+      expect(yield* Queue.take(events)).toEqual(member("bo", "working"));
+      expect((yield* swarms.list({ projectId })).swarms).toMatchObject([{ working: true }]);
+      // The count follows the member's subagent item and provider thread, which commit later.
+      shells.set(bo, {});
+      yield* runEvent(bo, "turn-item.updated", "subagent");
+      expect(yield* Queue.take(events)).toEqual(member("bo", "idle"));
+      shells.set(bo, { runningSubagentCount: 1 });
+      yield* runEvent(bo, "provider-thread.updated");
+      expect(yield* Queue.take(events)).toEqual(member("bo", "working"));
 
       yield* swarms.stop({ swarmId: swarm.id });
       expect(yield* Queue.take(events)).toMatchObject({ type: "status", status: "stopped" });
@@ -670,6 +826,480 @@ describe("SwarmService", () => {
           .subscribeForum({ swarmId: "missing" as typeof swarm.id })
           .pipe(Stream.runCollect, Effect.flip),
       ).toMatchObject({ reason: "not-found" });
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect(
+    "a post carries its author's workspace files by reference and a person's uploads by copy",
+    () => {
+      const { shells, layer } = harness();
+      return Effect.gen(function* () {
+        const { swarms, swarm, ada, bo } = yield* started;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+        const directory = (prefix: string) =>
+          fs.makeTempDirectoryScoped({ prefix }).pipe(Effect.flatMap(fs.realPath));
+        const worktree = yield* directory("t3-swarm-ada-");
+        const outside = yield* directory("t3-swarm-outside-");
+        shells.set(ada, { worktreePath: worktree });
+        const log = path.join(worktree, "out", "test.log");
+        const secret = path.join(outside, "secret.txt");
+        yield* fs.makeDirectory(path.dirname(log));
+        yield* fs.writeFileString(log, "12 passed\n");
+        yield* fs.writeFileString(secret, "token");
+        yield* fs.symlink(secret, path.join(worktree, "out", "link.txt"));
+
+        // The server may not stat for an agent what the agent's own sandbox keeps from it.
+        for (const file of [
+          secret,
+          path.join("..", path.basename(outside), "secret.txt"),
+          "out/link.txt",
+          "out",
+          "out/missing.log",
+        ])
+          expect(
+            yield* swarms.post(ada, { body: "See the log.", files: [file] }).pipe(Effect.flip),
+          ).toMatchObject({
+            reason: "invalid-file",
+            subject: file,
+            message: `"${file}" is not a file in your workspace.`,
+          });
+        expect(
+          yield* swarms.post(ada, { body: "See the log.", files: ["out/test.log", log] }),
+        ).toEqual({ number: 1 });
+
+        const staged = Effect.fn("test.stagedUpload")(function* (text: string) {
+          const id = createPendingAttachmentId("txt");
+          yield* fs.writeFileString(path.join(attachmentsDir, `${id}.txt`), text);
+          return {
+            type: "file" as const,
+            id: ChatAttachmentId.make(id),
+            name: "notes.txt",
+            mimeType: "text/plain",
+            sizeBytes: text.length,
+          };
+        });
+        const upload = yield* staged("hello");
+        // Really over the cap on disk, so only the cap can refuse it.
+        const overCap = 50 * 1024 * 1024 + 1;
+        const large = yield* staged("x");
+        yield* fs.truncate(path.join(attachmentsDir, `${large.id}.txt`), overCap);
+        const say = (input: Partial<Parameters<typeof swarms.postAsUser>[0]>) =>
+          swarms.postAsUser({
+            swarmId: swarm.id,
+            body: "@ada see the notes.",
+            author: person,
+            creationSource: "web",
+            ...input,
+          });
+        const stored = fs.readDirectory(attachmentsDir).pipe(Effect.map((names) => names.length));
+        for (const refused of [
+          // Some thread's stored attachment is not the forum's to hand out.
+          { ...upload, id: ChatAttachmentId.make(upload.id.replace("pending-", "thread-1-")) },
+          // A pending id nothing was uploaded to.
+          { ...upload, id: ChatAttachmentId.make(createPendingAttachmentId("txt")) },
+          { ...large, sizeBytes: overCap },
+        ])
+          expect(yield* say({ uploads: [refused] }).pipe(Effect.flip)).toMatchObject({
+            reason: "invalid-file",
+            subject: "notes.txt",
+          });
+        // A post that is refused anyway copies nothing.
+        expect(yield* say({ uploads: [upload], replyTo: 9 }).pipe(Effect.flip)).toMatchObject({
+          reason: "invalid-reply",
+        });
+        expect(yield* stored).toBe(2);
+
+        expect(yield* say({ uploads: [upload] })).toEqual({ number: 2 });
+        const { posts } = yield* swarms.forumPage({ swarmId: swarm.id });
+        expect(posts[0]).toMatchObject({
+          files: [{ path: log, name: "test.log", sizeBytes: 10 }],
+        });
+        expect(posts[0]).not.toHaveProperty("uploads");
+        expect(posts[1]?.uploads).toMatchObject([
+          { type: "file", name: "notes.txt", sizeBytes: 5 },
+        ]);
+        expect(posts[1]).not.toHaveProperty("files");
+        const copy = path.join(attachmentsDir, `${posts[1]!.uploads![0]!.id}.txt`);
+        expect(path.basename(copy).startsWith(`swarm-${swarm.id}-`)).toBe(true);
+        expect(yield* fs.readFileString(copy)).toBe("hello");
+
+        // An agent gets both as paths it can open, and each teammate's root for relative ones.
+        const read = yield* swarms.read(bo, {});
+        expect(read.roster.map((each) => each.root)).toEqual([worktree, "/acme/app", "/acme/app"]);
+        expect(read.posts).toMatchObject([
+          { number: 1, files: [{ path: log, name: "test.log", sizeBytes: 10 }] },
+          { number: 2, from: "user", files: [{ path: copy, name: "notes.txt", sizeBytes: 5 }] },
+        ]);
+        expect(read.posts[1]).not.toHaveProperty("uploads");
+        expect(
+          (yield* swarms.forumPageForAgent({ swarmId: swarm.id })).posts.map((post) => post.files),
+        ).toEqual(read.posts.map((post) => post.files));
+
+        // Evidence names a file the same way: relative to its author, kept with its line.
+        const evidence = {
+          stance: "supports" as const,
+          note: "The run.",
+          file: "out/test.log:1-2",
+        };
+        yield* swarms.boardWrite(ada, {
+          statement: "The grammar tests pass.",
+          evidence: [evidence],
+        });
+        yield* swarms.boardWriteAsUser({
+          swarmId: swarm.id,
+          author: person,
+          claim: 1,
+          evidence: [{ ...evidence, file: "docs/grammar.md" }],
+        });
+        expect(
+          (yield* swarms.boardClaim({ swarmId: swarm.id, claim: 1 })).evidence.map(
+            (item) => item.file,
+          ),
+        ).toEqual([`${log}:1-2`, "/acme/app/docs/grammar.md"]);
+
+        yield* swarms.stop({ swarmId: swarm.id });
+        yield* swarms.delete({ swarmId: swarm.id });
+        expect(yield* fs.exists(copy)).toBe(false);
+        // The agent's file was never the swarm's.
+        expect(yield* fs.exists(log)).toBe(true);
+      }).pipe(Effect.provide(layer));
+    },
+  );
+
+  it.effect(
+    "moves a claim only with the evidence its column needs, and never past a person's verdict",
+    () => {
+      const { layer } = harness();
+      return Effect.gen(function* () {
+        const { swarms, swarm, ada, bo } = yield* started;
+        const supports = {
+          stance: "supports",
+          note: "pnpm test grammar",
+          output: "12 passed",
+        } as const;
+        const opposes = {
+          stance: "opposes",
+          note: "pnpm test grammar",
+          output: "1 failed",
+        } as const;
+        const to = (column: "fact" | "dubious" | "false") => ({ to: column, reason: "Ran it." });
+        const asUser = (
+          input: Omit<Parameters<typeof swarms.boardWriteAsUser>[0], "swarmId" | "author">,
+        ) => swarms.boardWriteAsUser({ swarmId: swarm.id, author: person, ...input });
+        const reason = (write: ReturnType<typeof swarms.boardWrite>) =>
+          write.pipe(
+            Effect.flip,
+            Effect.map((error) => error.reason),
+          );
+
+        expect(
+          yield* swarms.boardWrite(ada, { statement: "  The lexer accepts trailing commas.  " }),
+        ).toEqual({ claim: 1, column: "dubious" });
+        expect(
+          yield* swarms
+            .boardWrite(bo, { statement: "the LEXER  accepts trailing commas." })
+            .pipe(Effect.flip),
+        ).toMatchObject({
+          reason: "duplicate-claim",
+          subject: "1",
+          message: "claim 1 already says this. Pass `claim: 1` with your evidence.",
+        });
+        for (const malformed of [
+          {},
+          { claim: 1 },
+          { claim: 1, statement: "Both at once." },
+          { evidence: [supports] },
+        ])
+          expect(yield* reason(swarms.boardWrite(ada, malformed))).toBe("invalid-board-write");
+        const sourceless = { stance: "supports", note: "Trust me." } as const;
+        for (const evidence of [sourceless, { ...sourceless, post: 9 }])
+          expect(yield* reason(swarms.boardWrite(ada, { claim: 1, evidence: [evidence] }))).toBe(
+            "invalid-evidence",
+          );
+        expect(yield* reason(swarms.boardWrite(ada, { claim: 7, move: to("dubious") }))).toBe(
+          "claim-not-found",
+        );
+
+        expect(yield* reason(swarms.boardWrite(ada, { claim: 1, move: to("fact") }))).toBe(
+          "needs-evidence",
+        );
+        // Supporting evidence does not open `false`, and a refused call stores none of its parts.
+        expect(
+          yield* reason(
+            swarms.boardWrite(ada, { claim: 1, evidence: [supports], move: to("false") }),
+          ),
+        ).toBe("needs-evidence");
+        expect((yield* swarms.boardClaim({ swarmId: swarm.id, claim: 1 })).evidence).toEqual([]);
+        expect(
+          yield* swarms.boardWrite(ada, { claim: 1, evidence: [supports], move: to("fact") }),
+        ).toEqual({ claim: 1, column: "fact", from: "dubious" });
+
+        expect(yield* reason(swarms.boardWrite(bo, { claim: 1, move: to("false") }))).toBe(
+          "needs-evidence",
+        );
+        expect(
+          yield* swarms.boardWrite(bo, { claim: 1, evidence: [opposes], move: to("false") }),
+        ).toEqual({ claim: 1, column: "false", from: "fact" });
+        // ada's old evidence was answered by bo's move, so it cannot carry the claim back.
+        expect(yield* reason(swarms.boardWrite(ada, { claim: 1, move: to("fact") }))).toBe(
+          "needs-evidence",
+        );
+        expect(
+          yield* swarms.boardWrite(ada, { claim: 1, evidence: [supports], move: to("fact") }),
+        ).toEqual({ claim: 1, column: "fact", from: "false" });
+
+        // A person is not held to the return rule, and their verdict holds the claim.
+        expect(yield* asUser({ claim: 1, move: { ...to("false"), from: "fact" } })).toEqual({
+          claim: 1,
+          column: "false",
+          from: "fact",
+        });
+        // A second device that still shows it under Fact moves nothing.
+        expect(yield* reason(asUser({ claim: 1, move: { ...to("dubious"), from: "fact" } }))).toBe(
+          "claim-changed",
+        );
+        expect(
+          yield* swarms
+            .boardWrite(ada, { claim: 1, evidence: [supports], move: to("fact") })
+            .pipe(Effect.flip),
+        ).toMatchObject({
+          reason: "user-placed",
+          message: "The user moved this claim. Add evidence and ask them in the forum to move it.",
+        });
+        expect(yield* swarms.boardWrite(ada, { claim: 1, evidence: [supports] })).toEqual({
+          claim: 1,
+          column: "false",
+          contested: true,
+        });
+        expect((yield* swarms.board({ swarmId: swarm.id })).claims).toMatchObject([
+          { number: 1, checkedBy: [], contested: true, placedByPerson: true },
+        ]);
+        // Moving it to Dubious hands it back, and ada's evidence since counts as new.
+        yield* asUser({ claim: 1, move: { ...to("dubious"), from: "false" } });
+        expect(yield* swarms.boardWrite(ada, { claim: 1, move: to("fact") })).toEqual({
+          claim: 1,
+          column: "fact",
+          from: "dubious",
+        });
+        expect(yield* swarms.board({ swarmId: swarm.id })).toMatchObject({
+          counts: { fact: 1, dubious: 0, false: 0 },
+          claims: [
+            {
+              number: 1,
+              statement: "The lexer accepts trailing commas.",
+              supporting: 3,
+              opposing: 1,
+              checkedBy: [{ handle: "ada", label: null, session: null }],
+              contested: false,
+              placedByPerson: false,
+            },
+          ],
+        });
+        expect(
+          (yield* swarms.boardClaim({ swarmId: swarm.id, claim: 1 })).moves.map((move) => [
+            move.from,
+            move.to,
+            move.by.handle ?? move.by.session,
+          ]),
+        ).toEqual([
+          ["dubious", "fact", "ada"],
+          ["fact", "false", "bo"],
+          ["false", "fact", "ada"],
+          ["fact", "false", "session-1"],
+          ["false", "dubious", "session-1"],
+          ["dubious", "fact", "ada"],
+        ]);
+
+        // The refused duplicate took no number, and a deleted claim's number is not used again.
+        const printer = { statement: "The printer keeps comments.", evidence: [supports] };
+        expect(yield* swarms.boardWrite(bo, { ...printer, move: to("fact") })).toEqual({
+          claim: 2,
+          column: "fact",
+          from: "dubious",
+        });
+        // The evidence that keeps a claim in its column goes only after the claim leaves it.
+        const onlyEvidence = { swarmId: swarm.id, claim: 2, evidence: 1 };
+        expect(yield* swarms.boardDelete(onlyEvidence).pipe(Effect.flip)).toMatchObject({
+          reason: "last-evidence",
+        });
+        yield* asUser({ claim: 2, move: { ...to("dubious"), from: "fact" } });
+        yield* swarms.boardDelete(onlyEvidence);
+        // Its number is not used again either, so a repeated remove cannot take a newer item.
+        yield* swarms.boardWrite(bo, { claim: 2, evidence: [supports] });
+        yield* swarms.boardDelete(onlyEvidence);
+        expect(yield* swarms.boardClaim({ swarmId: swarm.id, claim: 2 })).toMatchObject({
+          claim: { column: "dubious", supporting: 1 },
+          evidence: [{ n: 2 }],
+        });
+        yield* swarms.boardDelete({ swarmId: swarm.id, claim: 2 });
+        expect(
+          yield* swarms.boardDelete({ swarmId: swarm.id, claim: 2 }).pipe(Effect.flip),
+        ).toMatchObject({ reason: "claim-not-found" });
+        expect(yield* swarms.boardWrite(bo, printer)).toEqual({ claim: 3, column: "dubious" });
+
+        // Each side of a claim fills on its own, so support can never crowd out a refutation.
+        for (const more of [5, 4])
+          yield* swarms.boardWrite(bo, {
+            claim: 3,
+            evidence: Array.from({ length: more }, () => supports),
+          });
+        expect(yield* reason(swarms.boardWrite(bo, { claim: 3, evidence: [supports] }))).toBe(
+          "evidence-full",
+        );
+        expect(yield* swarms.boardWrite(ada, { claim: 3, evidence: [opposes] })).toEqual({
+          claim: 3,
+          column: "dubious",
+        });
+      }).pipe(Effect.provide(layer));
+    },
+  );
+
+  it.effect("streams the board and tells each member which claims changed since it read", () => {
+    const { layer } = harness();
+    return Effect.gen(function* () {
+      const { swarms, swarm, ada, bo } = yield* started;
+      const input = { swarmId: swarm.id };
+      const statement = "The lexer accepts trailing commas.";
+      const supports = {
+        stance: "supports",
+        note: "pnpm test grammar",
+        output: "12 passed",
+      } as const;
+      yield* swarms.boardWrite(ada, {
+        statement,
+        evidence: [supports],
+        move: { to: "fact", reason: "Ran it." },
+      });
+      const events = yield* Queue.unbounded<unknown>();
+      const subscription = yield* swarms.subscribeBoard(input).pipe(
+        Stream.runForEach((event) => Queue.offer(events, event)),
+        Effect.forkScoped,
+      );
+      const checked = {
+        number: 1,
+        column: "fact",
+        statement,
+        createdBy: { handle: "ada", label: null, session: null },
+        supporting: 1,
+        opposing: 0,
+        checkedBy: [{ handle: "ada", label: null, session: null }],
+        contested: false,
+        placedByPerson: false,
+        revision: 1,
+      };
+      expect(yield* Queue.take(events)).toEqual({ type: "snapshot", claims: [checked] });
+
+      expect(yield* swarms.read(bo, {})).toMatchObject({
+        boardChanges: [
+          { claim: 1, column: "fact", statement, by: "ada", supporting: 1, checkedBy: ["ada"] },
+        ],
+      });
+      expect(yield* swarms.read(bo, {})).not.toHaveProperty("boardChanges");
+      yield* swarms.read(ada, {});
+
+      // Evidence against a claim after its last check contests it: that check no longer counts.
+      const refutes = {
+        claim: 1,
+        evidence: [{ stance: "opposes", note: "Fails on nested arrays.", post: 1 }],
+      } as const;
+      // A post that does not exist yet is no source, and a refused write changes no revision.
+      expect(yield* swarms.boardWrite(bo, refutes).pipe(Effect.flip)).toMatchObject({
+        reason: "invalid-evidence",
+      });
+      yield* swarms.post(bo, { body: "Nested arrays fail: `[1, [2,],]`." });
+      yield* swarms.boardWrite(bo, refutes);
+      const contested = { ...checked, opposing: 1, checkedBy: [], contested: true, revision: 2 };
+      expect(yield* Queue.take(events)).toEqual({ type: "claim", claim: contested });
+      // ada answers with more evidence. Its own change must not hide bo's from it.
+      yield* swarms.boardWrite(ada, { claim: 1, evidence: [supports] });
+      expect(yield* Queue.take(events)).toEqual({
+        type: "claim",
+        claim: { ...contested, supporting: 2, revision: 3 },
+      });
+      expect((yield* swarms.read(ada, {})).boardChanges).toEqual([
+        {
+          claim: 1,
+          column: "fact",
+          statement,
+          by: "ada",
+          supporting: 2,
+          opposing: 1,
+          checkedBy: [],
+          contested: true,
+        },
+      ]);
+
+      // A stopped swarm's agents read the board and write nothing; people still edit it.
+      yield* swarms.stop(input);
+      expect(
+        yield* swarms
+          .boardWrite(ada, { claim: 1, move: { to: "fact", reason: "Ran it again." } })
+          .pipe(Effect.flip),
+      ).toMatchObject({ reason: "stopped" });
+      expect(yield* swarms.boardRead(ada, { column: "dubious" })).toEqual({
+        counts: { fact: 1, dubious: 0, false: 0 },
+        claims: [],
+      });
+      expect(yield* swarms.boardRead(ada, { claim: 1 })).toMatchObject({
+        claim: {
+          claim: 1,
+          contested: true,
+          evidence: [
+            { n: 1, stance: "supports", by: "ada", output: "12 passed" },
+            { n: 2, stance: "opposes", by: "bo", post: 1, unanswered: true },
+            { n: 3, stance: "supports", by: "ada" },
+          ],
+          history: [{ from: "dubious", to: "fact", by: "ada", reason: "Ran it." }],
+        },
+      });
+      const outsider = ThreadId.make("outsider");
+      for (const refused of [
+        yield* swarms.boardRead(outsider, {}).pipe(Effect.flip),
+        yield* swarms.boardWrite(outsider, { statement: "Anything." }).pipe(Effect.flip),
+      ])
+        expect(refused).toMatchObject({
+          reason: "not-a-member",
+          message: "This thread is not in a swarm.",
+        });
+      expect(
+        yield* swarms.boardWriteAsUser({
+          ...input,
+          author: person,
+          claim: 1,
+          move: { to: "fact", reason: "Checked both runs.", from: "fact" },
+        }),
+      ).toEqual({ claim: 1, column: "fact" });
+      expect(yield* Queue.take(events)).toMatchObject({
+        type: "claim",
+        claim: {
+          checkedBy: [{ handle: null, label: "Chrome on macOS", session: "session-1" }],
+          contested: false,
+          placedByPerson: true,
+          revision: 4,
+        },
+      });
+      yield* swarms.boardWriteAsUser({ ...input, author: person, statement: "A typo." });
+      expect(yield* Queue.take(events)).toMatchObject({ type: "claim", claim: { number: 2 } });
+      yield* swarms.boardDelete({ ...input, claim: 2 });
+      expect(yield* Queue.take(events)).toEqual({ type: "removed", number: 2 });
+
+      yield* swarms.delete(input);
+      yield* Fiber.join(subscription);
+      expect(yield* Queue.clear(events)).toEqual([{ type: "deleted" }]);
+      const sql = yield* SqlClient.SqlClient;
+      expect(yield* sql`SELECT claim_number FROM swarm_board_evidence`).toEqual([]);
+      for (const gone of [
+        yield* swarms.subscribeBoard(input).pipe(Stream.runCollect, Effect.flip),
+        yield* swarms.board(input).pipe(Effect.flip),
+        yield* swarms.boardClaim({ ...input, claim: 1 }).pipe(Effect.flip),
+        yield* swarms
+          .boardWriteAsUser({ ...input, author: person, statement: "Anyone?" })
+          .pipe(Effect.flip),
+        yield* swarms.boardDelete({ ...input, claim: 1 }).pipe(Effect.flip),
+      ])
+        expect(gone).toMatchObject({ reason: "not-found" });
     }).pipe(Effect.provide(layer));
   });
 });
