@@ -4,7 +4,7 @@ import { createFindingsQueries } from "@t3tools/client-runtime/state/findings";
 import { createPolicyEnvironmentAtoms } from "@t3tools/client-runtime/state/policy";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 

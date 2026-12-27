@@ -6,7 +6,7 @@ import {
   type SwarmBoard,
 } from "@t3tools/client-runtime/state/swarmBoard";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useId, useState } from "react";
 import { swarmBoard, swarmsBoardWrite } from "../../state/swarms";
