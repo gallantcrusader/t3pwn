@@ -1,14 +1,15 @@
 import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+} from "@t3tools/contracts/chatAttachment";
+import {
   SWARM_POST_MAX_FILES,
   SwarmPostBody,
-  type EnvironmentId,
   type Swarm,
   type SwarmForumPost,
   type SwarmPostFile,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";

@@ -15,7 +15,6 @@ import { swarmAuthorWorkspace } from "@t3tools/client-runtime/state/swarmPosts";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
 import {
   isSwarmError,
-  type EnvironmentId,
   type Swarm,
   type SwarmBoardActor,
   type SwarmBoardClaimDetail,
@@ -25,9 +24,10 @@ import {
   type SwarmBoardStance,
   type SwarmBoardWriteRpcInput,
   type SwarmId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, type Msg } from "gt-i18n";
 import { memo, type ReactNode, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

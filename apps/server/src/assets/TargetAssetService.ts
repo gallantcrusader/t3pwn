@@ -13,8 +13,8 @@ import {
   TargetCompanyScopeKind,
   type TargetAssetInput,
   type TargetAssetType,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/targetAsset";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

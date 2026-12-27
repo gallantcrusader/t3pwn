@@ -1,16 +1,12 @@
+import { CommandId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  CommandId,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   SwarmId,
-  ThreadId,
   type Swarm,
   type SwarmBoardClaim,
   type SwarmDirectoryEntry,
   type SwarmForumPost,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import { describe, expect, it } from "vite-plus/test";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 import { applySwarmBoardEvent, swarmBoardColumns, type SwarmBoard } from "./swarmBoard.ts";

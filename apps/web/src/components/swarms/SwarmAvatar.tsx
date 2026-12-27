@@ -3,7 +3,7 @@ import {
   swarmMemberTone,
   type SwarmAgentTone,
 } from "@t3tools/client-runtime/state/swarms";
-import type { SwarmMemberState } from "@t3tools/contracts";
+import type { SwarmMemberState } from "@t3tools/contracts/swarm";
 import { UserIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 

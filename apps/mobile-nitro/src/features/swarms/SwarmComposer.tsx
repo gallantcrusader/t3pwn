@@ -8,12 +8,8 @@ import {
   withSwarmToken,
 } from "@t3tools/client-runtime/state/swarmPosts";
 import { swarmFailureMessage, swarmPostFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import {
-  isSwarmError,
-  SWARM_POST_MAX_FILES,
-  type EnvironmentId,
-  type Swarm,
-} from "@t3tools/contracts";
+import { isSwarmError, SWARM_POST_MAX_FILES, type Swarm } from "@t3tools/contracts/swarm";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";

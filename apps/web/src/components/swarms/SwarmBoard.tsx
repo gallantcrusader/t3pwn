@@ -11,7 +11,7 @@ import {
   swarmBoardSelfChecked,
 } from "@t3tools/client-runtime/state/swarmBoard";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import type { SwarmBoardActor, SwarmBoardClaim, SwarmBoardColumn } from "@t3tools/contracts";
+import type { SwarmBoardActor, SwarmBoardClaim, SwarmBoardColumn } from "@t3tools/contracts/swarm";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useId, useState } from "react";
 import { cn } from "../../lib/utils";

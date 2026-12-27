@@ -2,19 +2,17 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- recomputes the signature independently of the service.
 import * as NodeCrypto from "node:crypto";
 
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
+import { AssessmentId } from "@t3tools/contracts/assessment";
+import { FindingId, type FindingSummary } from "@t3tools/contracts/finding";
 import {
-  AssessmentId,
-  FindingId,
   NOTIFICATION_MASKED_SECRET,
-  ProjectId,
-  TargetAssetId,
-  ThreadId,
-  type FindingSummary,
   type NotificationChannelUpsertInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/notification";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { TargetAssetId } from "@t3tools/contracts/targetAsset";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -25,7 +23,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as NotificationEvents from "./NotificationEvents.ts";

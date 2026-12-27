@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ScheduledTask } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 

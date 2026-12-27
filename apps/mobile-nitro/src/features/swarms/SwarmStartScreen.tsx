@@ -11,13 +11,15 @@ import {
 } from "@t3tools/client-runtime/state/swarms";
 import {
   clampManagedRuntimeMode,
-  CommandId,
-  DEFAULT_RUNTIME_MODE,
   managedRuntimeModeDenial,
+} from "@t3tools/contracts/managedPolicy";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_RUNTIME_MODE } from "@t3tools/contracts/providerPolicy";
+import {
   SWARM_DEFAULT_HANDLES,
   SWARM_GOAL_MAX_LENGTH,
   SWARM_MAX_MEMBERS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

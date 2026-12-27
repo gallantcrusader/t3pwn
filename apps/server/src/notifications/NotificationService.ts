@@ -9,7 +9,6 @@ import {
   NotificationEventSnapshot,
   NotificationEventSummary,
   NotificationFilters,
-  type FindingSeverity,
   type NotificationDeliveryId,
   type NotificationEventId,
   type NotificationChannel,
@@ -23,8 +22,9 @@ import {
   type NotificationDeliverySummary,
   type NotificationEventListInput,
   type NotificationEventListResult,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/notification";
+import { type FindingSeverity } from "@t3tools/contracts/finding";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

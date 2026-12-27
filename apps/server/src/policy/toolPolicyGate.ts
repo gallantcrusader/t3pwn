@@ -1,10 +1,7 @@
-import {
-  type AssessmentId,
-  OrchestratorMcpFailure,
-  type ProjectId,
-  type ThreadId,
-  type ToolPolicyDecision,
-} from "@t3tools/contracts";
+import { type AssessmentId } from "@t3tools/contracts/assessment";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ToolPolicyDecision } from "@t3tools/contracts/toolPolicy";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";

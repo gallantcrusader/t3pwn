@@ -1,13 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
   AssessmentId,
-  ProjectId,
-  TargetAssetId,
   type Assessment,
   type AssessmentNodeSummary,
   type AssessmentOverview,
   type AssessmentTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assessment";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { TargetAssetId } from "@t3tools/contracts/targetAsset";
 import {
   PLANNER_ROUND_COMPLETE,
   PROMPT_LIMITS,

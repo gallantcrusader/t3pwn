@@ -4,7 +4,7 @@ import {
   downloadRequestPrompt,
 } from "@t3tools/client-runtime/state/asset-downloads";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useEffect } from "react";
 
 import { m } from "../../i18n/messages.ts";

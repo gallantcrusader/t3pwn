@@ -15,14 +15,14 @@ import {
   AssessmentTarget,
   AssessmentTargetAddInput,
   AssessmentTrafficCaptureInput,
-  ModelSelection,
-  ProjectId,
-  TargetAssetId,
   type AssessmentEngineState,
   type AssessmentNodeKind,
-  type AssessmentPromptKind,
   type AssessmentStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assessment";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { TargetAssetId } from "@t3tools/contracts/targetAsset";
+import { type AssessmentPromptKind } from "@t3tools/contracts/assessmentOperations";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

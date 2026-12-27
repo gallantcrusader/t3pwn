@@ -1,6 +1,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
-import type { EnvironmentId, TrafficExchangeId, TrafficSort } from "@t3tools/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { TrafficExchangeId, TrafficSort } from "@t3tools/contracts/traffic";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useEnvironments } from "../../state/environments";

@@ -1,4 +1,4 @@
-import type { EngagementScope } from "@t3tools/contracts";
+import type { EngagementScope } from "@t3tools/contracts/engagementScope";
 
 export function parseScopeTargets(text: string): ReadonlyArray<string> {
   return text

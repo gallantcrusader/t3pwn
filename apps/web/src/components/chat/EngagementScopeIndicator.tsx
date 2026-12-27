@@ -3,7 +3,7 @@ import {
   ENGAGEMENT_SCOPE_ENFORCEMENT_NOTE,
   projectEngagementScope,
 } from "@t3tools/client-runtime/state/engagementScope";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { serverEnvironment } from "../../state/server";
 import { Badge } from "../ui/badge";

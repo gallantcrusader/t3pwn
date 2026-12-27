@@ -16,7 +16,7 @@ import {
   type SwarmBoardClaim,
   type SwarmBoardClaimDetail,
   type SwarmBoardEvidence,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useId, useState, type ReactNode } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";

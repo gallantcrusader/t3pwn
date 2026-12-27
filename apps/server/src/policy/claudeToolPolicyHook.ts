@@ -1,5 +1,5 @@
 import type { HookCallback, HookJSONOutput } from "@anthropic-ai/claude-agent-sdk";
-import type { ToolPolicyDecision } from "@t3tools/contracts";
+import type { ToolPolicyDecision } from "@t3tools/contracts/toolPolicy";
 import * as Duration from "effect/Duration";
 import * as Predicate from "effect/Predicate";
 

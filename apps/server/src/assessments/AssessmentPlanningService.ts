@@ -4,15 +4,12 @@ import {
   AssessmentError,
   AssessmentPlanInput,
   AssessmentPlanResult,
-  CommandId,
-  MessageId,
-  type RunId,
-  TargetAssetId,
-  ThreadId,
   type Assessment,
   type AssessmentNodeSummary,
-  type OrchestrationV2Run,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assessment";
+import { CommandId, MessageId, type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { TargetAssetId } from "@t3tools/contracts/targetAsset";
+import { type OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import {
   assessmentPlannerTag,
   assessmentTag,

@@ -17,8 +17,8 @@ import {
   withSwarmToken,
 } from "@t3tools/client-runtime/state/swarmPosts";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   isSwarmError,
   SwarmId,
   type SwarmBoardActor,
@@ -26,7 +26,7 @@ import {
   type SwarmBoardColumn,
   type SwarmBoardEvidence,
   type SwarmBoardStance,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";

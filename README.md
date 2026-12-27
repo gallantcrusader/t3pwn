@@ -14,7 +14,7 @@
 
 T3Pwn runs the coding agents on your machine and adds what a security review needs. You say what the agents may test. They record what they find. You verify and fix each finding from one queue.
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. It uses the subscriptions you are already signed in to.
+It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
 Only test targets you are authorized to test.
 

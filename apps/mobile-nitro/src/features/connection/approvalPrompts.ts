@@ -1,5 +1,5 @@
 import { createApprovalPromptQueue } from "@t3tools/client-runtime/approval-prompt-queue";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";

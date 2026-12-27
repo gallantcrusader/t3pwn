@@ -1,5 +1,5 @@
 import { swarmMemberColor, swarmMemberTone } from "@t3tools/client-runtime/state/swarms";
-import type { SwarmMemberState } from "@t3tools/contracts";
+import type { SwarmMemberState } from "@t3tools/contracts/swarm";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";

@@ -1,7 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EventTrigger, NotificationEventType } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EventTrigger } from "@t3tools/contracts/eventTrigger";
+import type { NotificationEventType } from "@t3tools/contracts/notification";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

@@ -11,16 +11,10 @@ import {
   type SwarmPostReferences,
 } from "@t3tools/client-runtime/state/swarmPosts";
 import { isOwnSwarmPost } from "@t3tools/client-runtime/state/swarms";
-import type {
-  ChatAttachment,
-  EnvironmentId,
-  SwarmForumPost,
-  SwarmId,
-  SwarmMember,
-  SwarmPostFile,
-  ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SwarmForumPost, SwarmId, SwarmMember, SwarmPostFile } from "@t3tools/contracts/swarm";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

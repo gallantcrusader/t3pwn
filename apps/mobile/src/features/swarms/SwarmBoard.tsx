@@ -14,7 +14,8 @@ import {
   type SwarmBoard,
 } from "@t3tools/client-runtime/state/swarmBoard";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import type { EnvironmentId, SwarmBoardClaim, SwarmBoardColumn, SwarmId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SwarmBoardClaim, SwarmBoardColumn, SwarmId } from "@t3tools/contracts/swarm";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";

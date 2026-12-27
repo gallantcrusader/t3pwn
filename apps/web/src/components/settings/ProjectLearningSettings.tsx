@@ -1,9 +1,10 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createLearningEnvironmentAtoms } from "@t3tools/client-runtime/state/learning";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { LearningLesson, LearningSuggestion, ThreadId } from "@t3tools/contracts";
+import type { LearningLesson, LearningSuggestion } from "@t3tools/contracts/learning";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { connectionAtomRuntime } from "../../connection/runtime";

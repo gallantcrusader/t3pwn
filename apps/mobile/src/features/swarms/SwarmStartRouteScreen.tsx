@@ -12,19 +12,17 @@ import {
   swarmStartReady,
   withSwarmAgentCount,
 } from "@t3tools/client-runtime/state/swarms";
+import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+import { CommandId, EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import {
-  clampManagedRuntimeMode,
-  CommandId,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
   SWARM_DEFAULT_HANDLES,
   SWARM_GOAL_MAX_LENGTH,
   SWARM_MAX_MEMBERS,
-  type ModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

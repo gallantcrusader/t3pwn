@@ -9,7 +9,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { AssetDownloadResource, EnvironmentId } from "@t3tools/contracts";
+import type { AssetDownloadResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { type M, msg, useMessages } from "gt-react-native";
 

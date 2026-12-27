@@ -1,12 +1,7 @@
-import type {
-  AssetResource,
-  ChatAttachment,
-  EnvironmentId,
-  SwarmForumPost,
-  SwarmId,
-  SwarmMember,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SwarmForumPost, SwarmId, SwarmMember } from "@t3tools/contracts/swarm";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { createContext } from "react";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";

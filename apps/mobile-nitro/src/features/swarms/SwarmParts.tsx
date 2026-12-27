@@ -5,7 +5,7 @@ import {
   type SwarmAgentTone,
 } from "@t3tools/client-runtime/state/swarms";
 import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
-import type { SwarmMemberState } from "@t3tools/contracts";
+import type { SwarmMemberState } from "@t3tools/contracts/swarm";
 import { Text, View } from "nitro-ui-renderer";
 
 import { type Theme, useTheme } from "../../ui/theme.ts";

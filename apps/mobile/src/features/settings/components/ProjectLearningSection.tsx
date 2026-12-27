@@ -1,8 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createLearningEnvironmentAtoms } from "@t3tools/client-runtime/state/learning";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { LearningSuggestion } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { LearningSuggestion } from "@t3tools/contracts/learning";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, Var } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

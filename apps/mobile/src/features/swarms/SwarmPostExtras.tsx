@@ -14,15 +14,10 @@ import {
   type SwarmAuthorWorkspace,
 } from "@t3tools/client-runtime/state/swarmPosts";
 import { isOwnSwarmPost } from "@t3tools/client-runtime/state/swarms";
-import type {
-  AssetResource,
-  ChatAttachment,
-  EnvironmentId,
-  Swarm,
-  SwarmForumPost,
-  SwarmId,
-  SwarmPostFile,
-} from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { Swarm, SwarmForumPost, SwarmId, SwarmPostFile } from "@t3tools/contracts/swarm";
 import { imageMimeType } from "@t3tools/shared/image";
 import { Image } from "expo-image";
 import { useGT, useMessages } from "gt-react-native";

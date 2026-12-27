@@ -1,4 +1,7 @@
-import { SecurityWorkflowError, type SecurityWorkflowStartInput } from "@t3tools/contracts";
+import {
+  SecurityWorkflowError,
+  type SecurityWorkflowStartInput,
+} from "@t3tools/contracts/securityWorkflow";
 import {
   SECURITY_WORKFLOW_TEMPLATES,
   renderSecurityWorkflow,

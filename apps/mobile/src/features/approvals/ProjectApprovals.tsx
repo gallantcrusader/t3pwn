@@ -1,7 +1,7 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { ToolApprovalId } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { ToolApprovalId } from "@t3tools/contracts/toolPolicy";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

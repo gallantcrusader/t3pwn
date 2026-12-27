@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { weeklyScheduleAt } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import {
-  type AssessmentCategory,
-  type AssessmentId,
-  type AssessmentTemplate,
-  CommandId,
-} from "@t3tools/contracts";
+import { type AssessmentCategory, type AssessmentId } from "@t3tools/contracts/assessment";
+import { type AssessmentTemplate } from "@t3tools/contracts/assessmentOperations";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

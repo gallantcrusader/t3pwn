@@ -1,10 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import {
-  AssessmentTemplateId,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import { AssessmentTemplateId } from "@t3tools/contracts/assessmentOperations";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";

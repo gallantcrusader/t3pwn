@@ -12,7 +12,9 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
 import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
-import { SwarmId, swarmIdFromGroupId } from "@t3tools/contracts";
+import { SwarmId, swarmIdFromGroupId } from "@t3tools/contracts/swarm";
+import { scopedProjectKey } from "@t3tools/client-runtime/environment";
+import { type ThreadGroupDestination } from "@t3tools/client-runtime/state/thread-groups";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
@@ -38,7 +40,12 @@ import { useTheme, type Theme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
 import { SwarmAgentStrip } from "../swarms/SwarmParts.tsx";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
-import { runThreadGroupHeadingAction, ungroupThreadGroup } from "./threadGroupActions.ts";
+import {
+  chooseNewThreadInGroup,
+  runThreadGroupHeadingAction,
+  startNewThreadInGroup,
+  ungroupThreadGroup,
+} from "./threadGroupActions.ts";
 import { chooseCustomSnooze } from "./threadListActions.ts";
 
 const SHELF_LABELS = {
@@ -101,6 +108,7 @@ const FOLDER_DOT_COLOR: Record<ProjectFolderDot, (theme: Theme) => string> = {
 };
 
 const GROUP_MENU_ACTION_IDS = {
+  newThread: "group:new-thread",
   edit: "group:edit",
   ungroup: "group:ungroup",
   pin: "group:pin",
@@ -153,6 +161,8 @@ export function ThreadGroupHeader(props: {
   readonly snoozePresetSettings: ReadonlyArray<SnoozePresetSetting> | undefined;
   /** A swarm folder's machine's providers, for its agents' marks. */
   readonly providers?: ReadonlyArray<ThreadListProvider> | undefined;
+  /** The projects and machines a new thread in the group can start in. */
+  readonly newThreadDestinations: ReadonlyArray<ThreadGroupDestination>;
   readonly onToggle: () => void;
   readonly sidebarPane?: boolean;
 }) {
@@ -181,6 +191,7 @@ export function ThreadGroupHeader(props: {
   const customSnoozeTitle = m(msg({ context: "custom snooze time" })`Custom…`);
   // Resolved when the long-press menu opens, so the presets' times are current there.
   const shownSnoozePresets = useRef<ReturnType<typeof resolveThreadListSnoozePresets>>([]);
+  const newThreadTitle = m(msg("New thread in group"));
   const leadingEntries: ReadonlyArray<MenuEntry> = [
     ...(threadGroupPinnable(heading.section)
       ? [
@@ -250,7 +261,27 @@ export function ThreadGroupHeader(props: {
   };
   // The long-press menu lists the snooze presets in a submenu.
   const contextMenuItems = (): ReadonlyArray<MenuEntry> => {
-    if (snoozed) return [...swarmEntries, ...leadingEntries, wakeEntry, ...editEntries];
+    const destinations = props.newThreadDestinations;
+    const newThreadEntry: MenuEntry =
+      destinations.length > 1
+        ? {
+            id: GROUP_MENU_ACTION_IDS.newThread,
+            title: newThreadTitle,
+            systemImage: "square.and.pencil",
+            children: destinations.map(({ projectRef, projectLabel, environmentLabel }) => ({
+              id: `${GROUP_MENU_ACTION_IDS.newThread}:${scopedProjectKey(projectRef)}`,
+              title: projectLabel,
+              ...(environmentLabel === null ? {} : { subtitle: environmentLabel }),
+            })),
+          }
+        : {
+            id: `${GROUP_MENU_ACTION_IDS.newThread}:${destinations[0] ? scopedProjectKey(destinations[0].projectRef) : ""}`,
+            title: newThreadTitle,
+            systemImage: "square.and.pencil",
+            disabled: destinations.length === 0,
+          };
+    if (snoozed)
+      return [...swarmEntries, newThreadEntry, ...leadingEntries, wakeEntry, ...editEntries];
     const presets = resolveThreadListSnoozePresets(
       { secondary: "snooze", now: new Date().toISOString(), presets: props.snoozePresetSettings },
       m,
@@ -258,6 +289,7 @@ export function ThreadGroupHeader(props: {
     shownSnoozePresets.current = presets;
     return [
       ...swarmEntries,
+      newThreadEntry,
       ...leadingEntries,
       {
         id: GROUP_MENU_ACTION_IDS.snooze,
@@ -285,6 +317,12 @@ export function ThreadGroupHeader(props: {
   // The ⋯ menu has no submenus, so its Snooze group asks for a custom time, as the selection bar's More menu does.
   const overflowMenuItems: ReadonlyArray<MenuItem> = [
     ...swarmEntries,
+    {
+      id: GROUP_MENU_ACTION_IDS.newThread,
+      title: newThreadTitle,
+      systemImage: "square.and.pencil",
+      disabled: props.newThreadDestinations.length === 0,
+    },
     ...leadingEntries,
     snoozed
       ? wakeEntry
@@ -337,6 +375,19 @@ export function ThreadGroupHeader(props: {
     if (id === GROUP_MENU_ACTION_IDS.swarmStop && canStopSwarm) return void setSwarmRunning(false);
     if (id === GROUP_MENU_ACTION_IDS.swarmResume && canResumeSwarm) {
       return void setSwarmRunning(true);
+    }
+    if (id === GROUP_MENU_ACTION_IDS.newThread) {
+      void chooseNewThreadInGroup(heading.group, props.newThreadDestinations);
+      return;
+    }
+    if (id.startsWith(`${GROUP_MENU_ACTION_IDS.newThread}:`)) {
+      // An open menu keeps its items while the destinations change: look the project up, not a row.
+      const key = id.slice(GROUP_MENU_ACTION_IDS.newThread.length + 1);
+      const destination = props.newThreadDestinations.find(
+        (entry) => scopedProjectKey(entry.projectRef) === key,
+      );
+      if (destination) startNewThreadInGroup(heading.group, destination);
+      return;
     }
     if (id === GROUP_MENU_ACTION_IDS.edit) navigation.push("ThreadGroupEdit", heading.group);
     if (id === GROUP_MENU_ACTION_IDS.ungroup) void ungroupThreadGroup(heading.group);
@@ -490,6 +541,7 @@ export function ProjectFolderHeader(props: {
   readonly sidebarPane?: boolean;
 }) {
   const theme = useTheme();
+  const m = useMessages();
   const project = props.scope.representative;
   const sidebarPane = props.sidebarPane === true;
   const titleColor = sidebarPane ? theme.drawerForeground : theme.foreground;
@@ -549,6 +601,7 @@ export function ProjectFolderHeader(props: {
       {props.onNewThread === undefined ? null : (
         <Pressable
           onPress={props.onNewThread}
+          accessibilityTitle={m(msg`New thread in ${{ project: props.scope.title }}`)}
           layout={{ width: 32, height: 40, alignItems: "center", justifyContent: "center" }}
         >
           <Icon name="plus" size={14} color={mutedColor} />
@@ -556,6 +609,11 @@ export function ProjectFolderHeader(props: {
       )}
       <Pressable
         onPress={props.onToggle}
+        accessibilityTitle={
+          props.collapsed
+            ? m(msg`Open ${{ title: props.scope.title }}`)
+            : m(msg`Close ${{ title: props.scope.title }}`)
+        }
         layout={{ width: 28, height: 40, alignItems: "center", justifyContent: "center" }}
       >
         <Icon

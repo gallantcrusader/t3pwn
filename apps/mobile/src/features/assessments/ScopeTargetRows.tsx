@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { projectEngagementScope } from "@t3tools/client-runtime/state/engagementScope";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T } from "gt-react-native";
 import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";

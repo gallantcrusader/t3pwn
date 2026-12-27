@@ -1,12 +1,9 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- traffic evidence is doubled with fixed bindings; the report service, assessments and SQLite are real.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  FindingId,
-  ProjectId,
-  TrafficSnapshotId,
-  type FindingTrafficBinding,
-} from "@t3tools/contracts";
+import { FindingId, type FindingTrafficBinding } from "@t3tools/contracts/finding";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { TrafficSnapshotId } from "@t3tools/contracts/traffic";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

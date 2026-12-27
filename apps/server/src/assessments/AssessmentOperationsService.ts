@@ -1,19 +1,11 @@
 import {
   AssessmentDigest,
-  AssessmentError,
   AssessmentFallbacks,
-  AssessmentId,
-  AssessmentNodeSummary,
   AssessmentPromptVersion,
-  type AssessmentTarget,
   AssessmentTemplate,
   AssessmentTemplateId,
-  ModelSelection,
-  type Assessment,
   type AssessmentArchiveInput,
-  type AssessmentConstraint,
   type AssessmentCreateFromTemplateInput,
-  type AssessmentCreateInput,
   type AssessmentDigestListResult,
   type AssessmentDigestRefreshResult,
   type AssessmentExportResult,
@@ -32,11 +24,20 @@ import {
   type AssessmentTemplateListInput,
   type AssessmentTemplateListResult,
   type AssessmentTemplateUpdateInput,
-  type AssessmentTodo,
-  type ProjectId,
   type ScheduledAssessment,
-  type ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assessmentOperations";
+import {
+  AssessmentError,
+  AssessmentId,
+  AssessmentNodeSummary,
+  type AssessmentTarget,
+  type Assessment,
+  type AssessmentConstraint,
+  type AssessmentCreateInput,
+  type AssessmentTodo,
+} from "@t3tools/contracts/assessment";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ProjectId, type ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

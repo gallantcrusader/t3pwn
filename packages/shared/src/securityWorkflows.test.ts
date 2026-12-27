@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
+import { FindingId } from "@t3tools/contracts/finding";
 import {
-  FindingId,
   SecurityWorkflowInputs,
   SecurityWorkflowTemplate,
-  ThreadTag,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/securityWorkflow";
+import { ThreadTag } from "@t3tools/contracts/threadTags";
 import {
   FINDING_WORKFLOW_TEMPLATE_IDS,
   SECURITY_WORKFLOW_TEMPLATES,

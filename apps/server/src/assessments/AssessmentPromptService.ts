@@ -5,7 +5,7 @@ import type {
   AssessmentOverview,
   AssessmentTarget,
   AssessmentTodo,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assessment";
 
 export const PLANNER_ROUND_COMPLETE = "PLANNER_ROUND_COMPLETE";
 

@@ -1,4 +1,5 @@
-import type { Finding, ScopedProjectRef } from "@t3tools/contracts";
+import type { Finding } from "@t3tools/contracts/finding";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { create } from "zustand";
 
 export const useSecurityWorkflowDialog = create<{

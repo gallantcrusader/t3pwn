@@ -6,19 +6,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-import {
-  CommandId,
-  FindingError,
-  FindingId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  TurnId,
-  TargetAssetId,
-  TrafficExchangeId,
-  type FindingCreateInput,
-} from "@t3tools/contracts";
-import { ChildProcessSpawner } from "effect/process";
+import { CommandId, ProjectId, ThreadId, TurnId } from "@t3tools/contracts/baseSchemas";
+import { FindingError, FindingId, type FindingCreateInput } from "@t3tools/contracts/finding";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { TargetAssetId } from "@t3tools/contracts/targetAsset";
+import { TrafficExchangeId } from "@t3tools/contracts/traffic";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { findingTag, renderFindingInput } from "@t3tools/shared/securityWorkflows";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SecurityWorkflows from "../securityWorkflows/SecurityWorkflowService.ts";

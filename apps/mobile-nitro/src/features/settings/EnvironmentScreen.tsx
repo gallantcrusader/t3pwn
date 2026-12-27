@@ -6,13 +6,11 @@ import {
   isAtomCommandInterrupted,
   runAtomCommand,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthEnvironmentMaintainScope,
-  type EnvironmentId,
-  sessionGrantsScope,
-} from "@t3tools/contracts";
+import { AuthEnvironmentMaintainScope, sessionGrantsScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+
 import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
@@ -26,10 +24,14 @@ import { environmentPresentations } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, serverEnvironment } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
+
+import { GroupedRow } from "../../ui/Grouped.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { alert } from "../../ui/uikit.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
+import { selectOnlySettingsEnvironment } from "./EnvironmentPicker.tsx";
 import { ProvidersSection, RoutesSection, ServerUpdateSection } from "./EnvironmentSections.tsx";
+import { SharedThreadsSection } from "./SharedThreadsSection.tsx";
 import { ConnectionEnvironmentRow, setEnvironmentPinned } from "./EnvironmentRows.tsx";
 import { managedSettingReason, resolveMobileSettingsTargets } from "./scopedServerSettings.ts";
 
@@ -96,6 +98,19 @@ export function EnvironmentScreen() {
         />
       </GroupedSection>
       <RoutesSection environmentId={environmentId} />
+      <GroupedSection>
+        <GroupedRow
+          icon="person.2"
+          title={m(msg("Sharing & access"))}
+          subtitle={m(msg("Clients and pairing links"))}
+          chevron
+          onPress={() => {
+            selectOnlySettingsEnvironment(environmentId);
+            navigation.push("Access");
+          }}
+        />
+      </GroupedSection>
+      {connected ? <SharedThreadsSection environmentId={environmentId} /> : null}
       {outdated ? (
         <ServerUpdateSection environmentId={environmentId} connected={connected} outdated />
       ) : null}

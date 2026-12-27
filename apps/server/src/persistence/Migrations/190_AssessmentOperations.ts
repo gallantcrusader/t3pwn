@@ -1,4 +1,4 @@
-import { ASSESSMENT_BUILTIN_TEMPLATES } from "@t3tools/contracts";
+import { ASSESSMENT_BUILTIN_TEMPLATES } from "@t3tools/contracts/assessmentOperations";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 

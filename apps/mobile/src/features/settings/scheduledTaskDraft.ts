@@ -1,16 +1,15 @@
-import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@t3tools/contracts";
+import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@t3tools/contracts/scheduledTask";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScheduledAssessment } from "@t3tools/contracts/assessmentOperations";
 import type {
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ScheduledAssessment,
   ScheduledTask,
   ScheduledTaskThreadMode,
   ScheduledTaskSendMode,
   ScheduledTaskUpsertSchedule,
   ScheduledTaskWebhookSignature,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 
 import {
   parseMaxDeliveryAge,

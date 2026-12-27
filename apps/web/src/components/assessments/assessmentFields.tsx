@@ -6,12 +6,9 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type {
-  AssessmentCategory,
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-} from "@t3tools/contracts";
+import type { AssessmentCategory } from "@t3tools/contracts/assessment";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { type Msg, T, msg, useGT } from "gt-react";
 import { useState } from "react";
 

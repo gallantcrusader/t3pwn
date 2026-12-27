@@ -1,4 +1,5 @@
-import { swarmTag, ThreadId } from "@t3tools/contracts";
+import { swarmTag } from "@t3tools/contracts/swarm";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { assert, it } from "vite-plus/test";
 import { newGroupFor } from "./threadGroups.ts";
 

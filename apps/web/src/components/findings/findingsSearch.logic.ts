@@ -1,4 +1,5 @@
-import { EnvironmentId, FindingId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { FindingId } from "@t3tools/contracts/finding";
 
 /** A link to one finding names its project and opens that finding's detail. */
 export function validateFindingsSearch(raw: Record<string, unknown>) {

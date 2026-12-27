@@ -4,7 +4,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import type { EnvironmentId, SwarmId, SwarmStatus } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SwarmId, SwarmStatus } from "@t3tools/contracts/swarm";
 import { useGT, useMessages } from "gt-react";
 import { swarmsResume, swarmsStop } from "../../state/swarms";
 import { useAtomCommand } from "../../state/use-atom-command";

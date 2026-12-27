@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { swarmPostLookup } from "@t3tools/client-runtime/state/swarmPosts";
 import { isOwnSwarmPost } from "@t3tools/client-runtime/state/swarms";
-import type { EnvironmentId, SwarmForumPost, SwarmId, SwarmMember } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SwarmForumPost, SwarmId, SwarmMember } from "@t3tools/contracts/swarm";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { View } from "nitro-ui-renderer";

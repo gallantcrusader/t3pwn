@@ -1,7 +1,7 @@
 import * as NodeNet from "node:net";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Pure matching needs both Windows and POSIX normalization on every host.
 import * as NodePath from "node:path";
-import type { EngagementScope, ScopeCheckResult } from "@t3tools/contracts";
+import type { EngagementScope, ScopeCheckResult } from "@t3tools/contracts/engagementScope";
 
 function host(raw: string): string {
   const value = raw.toLowerCase().replace(/\.$/, "");

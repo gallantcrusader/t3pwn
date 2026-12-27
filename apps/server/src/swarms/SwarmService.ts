@@ -1,11 +1,16 @@
 import {
   ChatAttachment,
-  CommandId,
-  isSwarmError,
-  MessageId,
-  ModelSelection,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+} from "@t3tools/contracts/chatAttachment";
+import {
+  CommandId,
+  MessageId,
   RunId,
+  ThreadId,
+  type ProjectId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  isSwarmError,
   SWARM_BOARD_AGENT_PAGE,
   SWARM_BOARD_HISTORY_LIMIT,
   SWARM_BOARD_MAX_CLAIMS,
@@ -28,10 +33,6 @@ import {
   SwarmSummary,
   swarmTag,
   swarmTitle,
-  ThreadId,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
   type SwarmBoardClaim,
   type SwarmBoardClaimDetail,
   type SwarmBoardClaimInput,
@@ -54,7 +55,12 @@ import {
   type SwarmListResult,
   type SwarmMemberState,
   type SwarmStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  type OrchestrationV2CreationSource,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { isNetworkPath } from "@t3tools/shared/path";

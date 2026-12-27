@@ -1,10 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import -- audit digests hash synchronously with Node's crypto.
 import * as NodeCrypto from "node:crypto";
 
+import { AssessmentId } from "@t3tools/contracts/assessment";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  AssessmentId,
-  ProjectId,
-  ThreadId,
   ToolApprovalDecisionInput,
   ToolApprovalDecisionResult,
   ToolApprovalEntry,
@@ -29,7 +28,7 @@ import {
   ToolPolicyRuleListInput,
   ToolPolicyRuleListResult,
   ToolPolicyRuleUpdateInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/toolPolicy";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

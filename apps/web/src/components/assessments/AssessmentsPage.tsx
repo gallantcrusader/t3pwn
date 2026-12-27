@@ -1,8 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AssessmentId, type AssessmentTarget } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AssessmentId, type AssessmentTarget } from "@t3tools/contracts/assessment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useProjects } from "../../state/entities";

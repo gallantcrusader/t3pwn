@@ -19,25 +19,30 @@ import {
   AssessmentTarget,
   AssessmentTargetAddInput,
   AssessmentCreateInput,
-  AssessmentCreateFromTemplateInput,
-  AssessmentTemplateListResult,
   AssessmentError,
   AssessmentFactInput,
   AssessmentGoalInput,
   AssessmentIntentInput,
   AssessmentKey,
-  AssessmentTemplateId,
   AssessmentListInput,
   AssessmentListResult,
   AssessmentNodeSummary,
   AssessmentOverview,
+} from "@t3tools/contracts/assessment";
+import {
+  AssessmentCreateFromTemplateInput,
+  AssessmentTemplateListResult,
+  AssessmentTemplateId,
+} from "@t3tools/contracts/assessmentOperations";
+import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as AssessmentEngine from "../../../assessments/AssessmentEngine.ts";
 import * as AssessmentGraph from "../../../assessments/AssessmentGraphService.ts";
 import * as AssessmentOperations from "../../../assessments/AssessmentOperationsService.ts";

@@ -6,8 +6,8 @@ import {
   FindingStatus,
   type FindingId,
   type FindingSummary,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/finding";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useState } from "react";
 import { useProjects } from "../../state/entities";

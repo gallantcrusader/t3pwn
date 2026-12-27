@@ -3,14 +3,11 @@ import { randomUUID } from "../../lib/utils";
 import { useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, Var, useGT, useMessages } from "gt-react";
-import {
-  CommandId,
-  type EnvironmentId,
-  type Finding,
-  type SecurityWorkflowInputs,
-} from "@t3tools/contracts";
+import { CommandId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type Finding } from "@t3tools/contracts/finding";
+import { type SecurityWorkflowInputs } from "@t3tools/contracts/securityWorkflow";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { renderFindingInput, securityWorkflowTag } from "@t3tools/shared/securityWorkflows";
 import { useProjects, useVisibleThreadShells } from "../../state/entities";

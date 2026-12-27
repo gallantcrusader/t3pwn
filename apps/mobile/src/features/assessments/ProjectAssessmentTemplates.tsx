@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { weeklyScheduleAt } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { AssessmentTemplate } from "@t3tools/contracts";
+import type { AssessmentTemplate } from "@t3tools/contracts/assessmentOperations";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

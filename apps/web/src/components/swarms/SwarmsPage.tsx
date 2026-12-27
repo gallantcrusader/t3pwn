@@ -31,18 +31,17 @@ import {
   type SwarmForumRow,
   type SwarmStatusKind,
 } from "@t3tools/client-runtime/state/swarms";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   isSwarmError,
   SwarmId,
   type Swarm,
   type SwarmForumPost,
   type SwarmMember,
   type SwarmSummary,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { ArrowLeftIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useEffect, useId, useState } from "react";

@@ -7,12 +7,10 @@ import {
   withSwarmToken,
 } from "@t3tools/client-runtime/state/swarmPosts";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  type EnvironmentId,
-  type Swarm,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type Swarm } from "@t3tools/contracts/swarm";
 import { AtSignIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";

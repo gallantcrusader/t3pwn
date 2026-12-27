@@ -4,7 +4,7 @@ import {
   projectEngagementScope,
   projectScopeRevision,
 } from "@t3tools/client-runtime/state/engagementScope";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

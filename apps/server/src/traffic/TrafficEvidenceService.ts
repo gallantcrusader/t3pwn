@@ -8,13 +8,15 @@ import {
   type FindingTrafficBindInput,
   type FindingTrafficBinding,
   type FindingTrafficRemoveInput,
-  type ProjectId,
+} from "@t3tools/contracts/finding";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
   TrafficError,
   TrafficEvidenceSnapshot,
   TrafficExchangeId,
   type TrafficSnapshotBodyInput,
   TrafficSnapshotId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/traffic";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -6,15 +6,13 @@ import type {
   FindingId,
   FindingSummary,
   FindingTrafficBinding,
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ThreadId,
-  TrafficExchangeId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/finding";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { TrafficExchangeId } from "@t3tools/contracts/traffic";
 import { FINDING_WORKFLOW_TEMPLATE_IDS } from "@t3tools/shared/securityWorkflows";
 import { useNavigate } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";

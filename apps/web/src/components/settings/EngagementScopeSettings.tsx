@@ -3,14 +3,10 @@ import {
   projectEngagementScope,
   projectScopeRevision,
 } from "@t3tools/client-runtime/state/engagementScope";
-import type {
-  EngagementScope,
-  EnvironmentId,
-  ProjectId,
-  ScopeAuditEntry,
-} from "@t3tools/contracts";
+import type { EngagementScope, ScopeAuditEntry } from "@t3tools/contracts/engagementScope";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useClientSettings } from "../../hooks/useSettings";

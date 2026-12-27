@@ -1,8 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createFindingsQueries } from "@t3tools/client-runtime/state/findings";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { FindingId } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { FindingId } from "@t3tools/contracts/finding";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, plural, part } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

@@ -1,4 +1,4 @@
-import type { ScopedProjectRef } from "@t3tools/contracts";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { T, Var } from "gt-react";
 import { securityWorkflowsEnvironment } from "../../state/securityWorkflows";
 import { useEnvironmentQuery } from "../../state/query";

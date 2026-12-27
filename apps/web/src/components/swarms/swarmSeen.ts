@@ -1,4 +1,5 @@
-import type { EnvironmentId, SwarmId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SwarmId } from "@t3tools/contracts/swarm";
 import * as Schema from "effect/Schema";
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";
 

@@ -1,5 +1,5 @@
 import { msg } from "gt-i18n";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { LiquidGlassView } from "nitro-ui-glass";
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
@@ -9,81 +9,9 @@ import { ComposerEditor, type ComposerEditorHandle } from "../../ui/ComposerEdit
 import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
-import { useTheme } from "../../ui/theme.ts";
+import { colorWithAlpha, useTheme } from "../../ui/theme.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
-
-/** One row of mutually exclusive filter chips. */
-export function FilterChips<Value extends string>(props: {
-  readonly options: ReadonlyArray<{ readonly value: Value; readonly label: string }>;
-  readonly selected: Value;
-  readonly onSelect: (value: Value) => void;
-}) {
-  const theme = useTheme();
-  return (
-    <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {props.options.map((option) => {
-        const on = option.value === props.selected;
-        return (
-          <Pressable
-            key={option.value}
-            onPress={() => props.onSelect(option.value)}
-            layout={{ paddingLeft: 12, paddingRight: 12, paddingTop: 6, paddingBottom: 6 }}
-            style={{ background: on ? theme.foreground : theme.groupedCard, cornerRadius: 15 }}
-          >
-            <Text fontSize={14} fontWeight="semibold" color={on ? theme.screen : theme.foreground}>
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-export function Badge(props: {
-  readonly icon: string;
-  readonly label: string;
-  readonly color: string;
-}) {
-  return (
-    <View layout={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-      <Icon name={props.icon} size={12} color={props.color} />
-      <Text fontSize={12} fontWeight="semibold" color={props.color}>
-        {props.label}
-      </Text>
-    </View>
-  );
-}
-
-/** A filled pill for a pull request or issue state. */
-export function StatePill(props: {
-  readonly icon: string;
-  readonly label: string;
-  readonly color: string;
-}) {
-  const theme = useTheme();
-  return (
-    <View
-      layout={{
-        flexDirection: "row",
-        alignItems: "center",
-        alignSelf: "flex-start",
-        gap: 5,
-        paddingLeft: 10,
-        paddingRight: 12,
-        paddingTop: 5,
-        paddingBottom: 5,
-      }}
-      style={{ background: props.color, cornerRadius: 14 }}
-    >
-      <Icon name={props.icon} size={14} color={theme.primaryForeground} />
-      <Text fontSize={14} fontWeight="semibold" color={theme.primaryForeground}>
-        {props.label}
-      </Text>
-    </View>
-  );
-}
 
 /** Label names on a tinted pill; colors are the host's six-digit hex when it sends one. */
 export function LabelPills(props: {
@@ -109,7 +37,10 @@ export function LabelPills(props: {
               paddingTop: 2,
               paddingBottom: 2,
             }}
-            style={{ background: color ? `${color}24` : theme.groupedCard, cornerRadius: 10 }}
+            style={{
+              background: color ? colorWithAlpha(color, 0x24 / 255) : theme.groupedCard,
+              cornerRadius: 10,
+            }}
           >
             {color ? (
               <View
@@ -280,6 +211,11 @@ export function CommentComposer(props: {
   readonly placeholder: string;
   /** Defaults to the bottom safe area. */
   readonly bottomInset?: number;
+  /** The caller's saved text, which `onDraftChange` keeps up to date. */
+  readonly savedDraft?: string;
+  /** Why the caller could not read or save it. */
+  readonly draftError?: string | null;
+  readonly onDraftChange?: (text: string) => void;
   readonly onSend: (body: string) => Promise<string | null>;
   /** Drawn above the box, e.g. what the comment replies to. */
   readonly banner?: ReactNode;
@@ -304,6 +240,7 @@ export function CommentComposer(props: {
   readonly onPasteImages?: PasteImages;
 }) {
   const theme = useTheme();
+  const m = useMessages();
   const sides = useSafeArea("left", "right");
   const bottomInset = useBottomInset();
   const input = useRef<TextInputRef>(null);
@@ -331,6 +268,24 @@ export function CommentComposer(props: {
     setEditorText(editor.current, text);
     if (text !== "") (input.current ?? editor.current)?.focus();
   }, [text]);
+
+  const replacing = useRef(false);
+  const replaceText = (text: string) => {
+    draftRef.current = text;
+    setDraft(text);
+    replacing.current = input.current?.markedTextRange !== undefined;
+    input.current?.setText(text);
+    if (replacing.current) input.current?.blur();
+  };
+
+  const showSavedDraft = useEffectEvent((text: string) => {
+    if (text !== draftRef.current) replaceText(text);
+  });
+
+  // The native input owns its text, so a draft the caller loads or clears is pushed in.
+  useLayoutEffect(() => {
+    if (props.savedDraft !== undefined) showSavedDraft(props.savedDraft);
+  }, [props.savedDraft]);
 
   const send = () => {
     if (!canSend) return;
@@ -433,6 +388,7 @@ export function CommentComposer(props: {
         )}
         <Pressable
           onPress={send}
+          accessibilityTitle={m(msg("Post comment"))}
           layout={{
             width: SEND_SIZE,
             height: SEND_SIZE,

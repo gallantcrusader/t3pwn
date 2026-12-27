@@ -3,7 +3,8 @@ import { StackActions, useNavigation, type StaticScreenProps } from "@react-navi
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { swarmPostLookup } from "@t3tools/client-runtime/state/swarmPosts";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import { EnvironmentId, SwarmId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { SwarmId } from "@t3tools/contracts/swarm";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

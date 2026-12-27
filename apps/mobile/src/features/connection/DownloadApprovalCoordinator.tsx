@@ -5,7 +5,8 @@ import {
   downloadDecisionOutcome,
   downloadRequestPrompt,
 } from "@t3tools/client-runtime/state/asset-downloads";
-import type { AssetDownloadRequest, EnvironmentId } from "@t3tools/contracts";
+import type { AssetDownloadRequest } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useKeepAwake } from "expo-keep-awake";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent } from "react";

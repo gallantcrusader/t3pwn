@@ -1,10 +1,6 @@
-import {
-  OrchestratorMcpFailure,
-  swarmTitle,
-  type ProjectId,
-  type SwarmError,
-  type SwarmId,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { swarmTitle, type SwarmError, type SwarmId } from "@t3tools/contracts/swarm";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import { claimDetailForAgent, claimForAgent } from "../../../swarms/swarmBoardSummary.ts";
 import * as Swarms from "../../../swarms/SwarmService.ts";

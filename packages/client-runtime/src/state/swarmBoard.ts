@@ -6,7 +6,7 @@ import {
   type SwarmBoardEvent,
   type SwarmBoardEvidence,
   type SwarmBoardStance,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type M, type Msg } from "gt-i18n";

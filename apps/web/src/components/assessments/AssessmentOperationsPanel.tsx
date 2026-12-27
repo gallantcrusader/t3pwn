@@ -1,14 +1,10 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type {
-  Assessment,
-  AssessmentCategory,
-  AssessmentId,
-  AssessmentPromptKind,
-  ModelSelection,
-} from "@t3tools/contracts";
-import { ToolPolicyRuleId } from "@t3tools/contracts";
+import type { Assessment, AssessmentCategory, AssessmentId } from "@t3tools/contracts/assessment";
+import type { AssessmentPromptKind } from "@t3tools/contracts/assessmentOperations";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ToolPolicyRuleId } from "@t3tools/contracts/toolPolicy";
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";

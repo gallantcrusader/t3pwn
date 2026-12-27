@@ -1,4 +1,5 @@
-import { isProviderSendTurnSupportedImageMimeType, type ClientSettings } from "@t3tools/contracts";
+import { isProviderSendTurnSupportedImageMimeType } from "@t3tools/contracts/chatAttachment";
+import { type ClientSettings } from "@t3tools/contracts/settings";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import {
   classifyComposerAttachmentFile,

@@ -1,12 +1,10 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- engine start is recorded without provider sessions.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  ProjectId,
-  ProviderInstanceId,
-  type AssessmentTemplateId,
-  type NotificationEventType,
-} from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type AssessmentTemplateId } from "@t3tools/contracts/assessmentOperations";
+import { type NotificationEventType } from "@t3tools/contracts/notification";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

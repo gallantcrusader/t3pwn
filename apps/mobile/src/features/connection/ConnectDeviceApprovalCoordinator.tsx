@@ -1,26 +1,33 @@
-import { useMessages, getMessages, msg, plural, part } from "gt-react-native";
-import { createApprovalPromptQueue } from "@t3tools/client-runtime/approval-prompt-queue";
+import { useMessages, getMessages, msg, plural, part, type M } from "gt-react-native";
+import { deviceRowKey } from "@t3tools/client-runtime/access-matrix";
 import {
   mergeUnseenConnectDevices,
   unseenConnectDevices,
 } from "@t3tools/client-runtime/connect-device-notices";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthAccessWriteScope,
   type AuthConnectDevice,
   type AuthPairingLink,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Fragment, useEffect, useEffectEvent } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { loadPreferences, updatePreferences } from "../../persistence/imperative";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { authEnvironment } from "../../state/auth";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentsWithScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { approvalPrompts, watchApprovalPrompts } from "./approvalPrompts";
-import { connectDeviceApprovalPrompts, describeConnectDevice } from "./connectDeviceApproval";
+import { openSettings } from "../settings/settings-navigation";
+import {
+  type ConnectDeviceApprovalPrompt,
+  connectDeviceApprovalPrompts,
+  createApprovalPromptQueue,
+  describeConnectDevice,
+} from "./connectDeviceApproval";
 
 /**
  * Asks to approve T3 Connect devices waiting on hosts that require it and this phone manages,
@@ -62,7 +69,7 @@ export function ConnectDeviceApprovalCoordinator() {
 
 interface NewDeviceNotice {
   /** Keys the queue; a later notice for the same host carries a newer watermark. */
-  readonly id: string;
+  readonly pairingLinkId: string;
   readonly environmentId: EnvironmentId;
 }
 
@@ -95,6 +102,18 @@ const markConnectDevicesSeen = (
       ),
     },
   })).catch(() => undefined);
+
+const reviewDevices = (devices: ReadonlyArray<Pick<AuthConnectDevice, "proofKeyThumbprint">>) => {
+  const [device, ...others] = devices;
+  whenRootNavigationReady(() => {
+    if (device !== undefined && others.length === 0) {
+      openSettings(rootNavigationRef, "SettingsAccessClient", {
+        clientKey: deviceRowKey(device.proofKeyThumbprint),
+        everywhere: true,
+      });
+    } else openSettings(rootNavigationRef, "SettingsAccess", { scope: "all" });
+  });
+};
 
 // One alert covers every host, so a device that signed in to all of them is announced once.
 // The notices still queued behind it then find nothing unseen and end without an alert.
@@ -133,34 +152,27 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
               },
             )}`,
           ),
-      notice.hosts.length === 1
-        ? notice.devices.length === 1
-          ? m(
-              msg`${{ device: firstDevice }} connected through ${{ product: "T3 Connect" }}. If this was not you, remove it in Settings → Access in T3 Code on that computer.`,
-            )
-          : m(
-              msg`${plural(
-                { count: notice.devices.length },
-                {
-                  one: part`${{ count: notice.devices.length }} device`,
-                  other: part`${{ count: notice.devices.length }} devices`,
-                },
-              )} connected through ${{ product: "T3 Connect" }}. If this was not you, remove them in Settings → Access in T3 Code on that computer.`,
-            )
-        : notice.devices.length === 1
-          ? m(
-              msg`${{ device: firstDevice }} connected through ${{ product: "T3 Connect" }}. If this was not you, remove it in Settings → Access in T3 Code on each computer.`,
-            )
-          : m(
-              msg`${plural(
-                { count: notice.devices.length },
-                {
-                  one: part`${{ count: notice.devices.length }} device`,
-                  other: part`${{ count: notice.devices.length }} devices`,
-                },
-              )} connected through ${{ product: "T3 Connect" }}. If this was not you, remove them in Settings → Access in T3 Code on each computer.`,
-            ),
+      notice.devices.length === 1
+        ? m(
+            msg`${{ device: firstDevice }} connected through ${{ product: "T3 Connect" }}. If this was not you, revoke it in Settings → Sharing & access.`,
+          )
+        : m(
+            msg`${plural(
+              { count: notice.devices.length },
+              {
+                one: part`${{ count: notice.devices.length }} device`,
+                other: part`${{ count: notice.devices.length }} devices`,
+              },
+            )} connected through ${{ product: "T3 Connect" }}. If this was not you, revoke them in Settings → Sharing & access.`,
+          ),
       [
+        {
+          text: m(msg({ context: "button, look at a device before deciding about it" })`Review`),
+          onPress: () => {
+            void markConnectDevicesSeen(notice.hosts).then(() => answer("done"));
+            reviewDevices(notice.devices);
+          },
+        },
         {
           text: m(msg("OK")),
           onPress: () => {
@@ -204,7 +216,7 @@ function NewConnectDeviceWatcher(props: {
       return;
     }
     newDeviceNotices.offer([
-      { id: `${props.environmentId}:${newest}`, environmentId: props.environmentId },
+      { pairingLinkId: `${props.environmentId}:${newest}`, environmentId: props.environmentId },
     ]);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a device this phone has not announced opens a native alert
@@ -223,6 +235,111 @@ function NewConnectDeviceWatcher(props: {
   return null;
 }
 
+/** "gone": the request expired or was answered elsewhere before this answer arrived. */
+type ApprovalAnswer = "done" | "failed" | "gone";
+
+interface QueuedApprovalPrompt extends ConnectDeviceApprovalPrompt {
+  readonly resolve: M;
+  readonly environmentId: EnvironmentId;
+  readonly approve: () => Promise<ApprovalAnswer>;
+  readonly deny: () => Promise<ApprovalAnswer>;
+}
+
+const watchedEnvironments = new Set<EnvironmentId>();
+
+// One queue for every host: a second Android alert would replace an unanswered first one.
+const approvalPrompts = createApprovalPromptQueue<QueuedApprovalPrompt>((prompt, answer) => {
+  const m = prompt.resolve;
+  const respond = (action: () => Promise<ApprovalAnswer>, failure: string) => () =>
+    void action().then((outcome) => {
+      // A host that went away or lost access cannot be retried; let the next prompt show.
+      if (outcome === "done" || !watchedEnvironments.has(prompt.environmentId)) {
+        return answer("done");
+      }
+      if (outcome === "gone") {
+        return Dialog.alert(
+          m(msg("Request no longer waiting")),
+          m(msg("It expired or was answered elsewhere.")),
+          [{ text: m(msg("OK")), onPress: () => answer("done") }],
+          { onDismiss: () => answer("done") },
+        );
+      }
+      const retryIfWatched = () =>
+        answer(watchedEnvironments.has(prompt.environmentId) ? "retry" : "done");
+      Dialog.alert(
+        failure,
+        m(msg("The request is still waiting. Try again.")),
+        [{ text: m(msg("OK")), onPress: retryIfWatched }],
+        // Another dialog took the screen; offer the request again on the next update.
+        { onDismiss: () => answer("later") },
+      );
+    });
+  Dialog.alert(
+    prompt.title,
+    prompt.message,
+    [
+      {
+        text: m(msg("Deny")),
+        onPress: respond(prompt.deny, m(msg("Could not deny the device"))),
+      },
+      {
+        text: m(msg("Approve")),
+        onPress: respond(prompt.approve, m(msg("Could not approve the device"))),
+      },
+    ],
+    // Another dialog took the screen; offer the request again on the next update.
+    { cancelable: false, onDismiss: () => answer("later") },
+  );
+});
+
+const queuedApprovalPrompt = (
+  environmentId: EnvironmentId,
+  prompt: ConnectDeviceApprovalPrompt,
+  resolve: M,
+): QueuedApprovalPrompt => ({
+  ...prompt,
+  resolve,
+  environmentId,
+  approve: () =>
+    runAtomCommand(
+      appAtomRegistry,
+      authEnvironment.approveConnectDevice,
+      { environmentId, input: { pairingLinkId: prompt.pairingLinkId } },
+      { reportFailure: false },
+    ).then((result) =>
+      result._tag !== "Success" ? "failed" : result.value.approved ? "done" : "gone",
+    ),
+  deny: () =>
+    runAtomCommand(
+      appAtomRegistry,
+      authEnvironment.revokePairingLink,
+      { environmentId, input: { id: prompt.pairingLinkId } },
+      { reportFailure: false },
+    ).then((result) =>
+      result._tag !== "Success" ? "failed" : result.value.revoked ? "done" : "gone",
+    ),
+});
+
+/**
+ * Asks about one waiting device again, in the alert and queue that announced it. Only for the
+ * hosts watched here: connected, requiring approval, and managed by this phone.
+ */
+export function reviewWaitingConnectDevice(
+  input: {
+    readonly environmentId: EnvironmentId;
+    readonly environmentLabel: string;
+    readonly pairingLinks: ReadonlyArray<AuthPairingLink>;
+    readonly pairingLinkId: string;
+  },
+  resolve: M,
+): void {
+  if (!watchedEnvironments.has(input.environmentId)) return;
+  const prompt = connectDeviceApprovalPrompts({ ...input, shownIds: new Set() }, resolve).find(
+    ({ pairingLinkId }) => pairingLinkId === input.pairingLinkId,
+  );
+  if (prompt) approvalPrompts.open(queuedApprovalPrompt(input.environmentId, prompt, resolve));
+}
+
 function EnvironmentApprovalWatcher(props: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
@@ -231,8 +348,6 @@ function EnvironmentApprovalWatcher(props: {
   const access = useEnvironmentQuery(
     authEnvironment.accessChanges({ environmentId: props.environmentId, input: null }),
   );
-  const approve = useAtomCommand(authEnvironment.approveConnectDevice, { reportFailure: false });
-  const deny = useAtomCommand(authEnvironment.revokePairingLink, { reportFailure: false });
   const pairingLinks =
     access.data?.type === "snapshot" ? access.data.payload.pairingLinks : undefined;
 
@@ -246,35 +361,18 @@ function EnvironmentApprovalWatcher(props: {
       m,
     );
     approvalPrompts.offer(
-      prompts.map((prompt) => ({
-        id: prompt.pairingLinkId,
-        kind: "device",
-        environmentId: props.environmentId,
-        title: prompt.title,
-        message: prompt.message,
-        approveFailure: m(msg("Could not approve the device")),
-        denyFailure: m(msg("Could not deny the device")),
-        resolve: m,
-        approve: () =>
-          approve({
-            environmentId: props.environmentId,
-            input: { pairingLinkId: prompt.pairingLinkId },
-          }).then((result) =>
-            result._tag !== "Success" ? "failed" : result.value.approved ? "done" : "gone",
-          ),
-        deny: () =>
-          deny({ environmentId: props.environmentId, input: { id: prompt.pairingLinkId } }).then(
-            (result) =>
-              result._tag !== "Success" ? "failed" : result.value.revoked ? "done" : "gone",
-          ),
-      })),
+      prompts.map((prompt) => queuedApprovalPrompt(props.environmentId, prompt, m)),
     );
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this host with the module-level prompt queue and drops its prompts when it goes away
-  useEffect(
-    () => watchApprovalPrompts({ kind: "device", environmentId: props.environmentId }),
-    [props.environmentId],
-  );
+  useEffect(() => {
+    const environmentId = props.environmentId;
+    watchedEnvironments.add(environmentId);
+    return () => {
+      watchedEnvironments.delete(environmentId);
+      approvalPrompts.drop((prompt) => prompt.environmentId === environmentId);
+    };
+  }, [props.environmentId]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new request on the access stream opens a native alert
   useEffect(() => {
     if (pairingLinks !== undefined) offerPrompts(pairingLinks);

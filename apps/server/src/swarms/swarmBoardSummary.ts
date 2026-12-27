@@ -9,7 +9,7 @@ import {
   type SwarmBoardReadResult,
   type SwarmBoardWriteRpcInput,
   type SwarmError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import * as Schema from "effect/Schema";
 
 // A person's row leaves `authorHandle` empty, as a person's forum post does.

@@ -1,7 +1,9 @@
 import { projectEntryPath } from "@t3tools/client-runtime/project-entry-path";
 import { fileLinkDownload } from "@t3tools/client-runtime/state/asset-downloads";
 import { useAtomValue } from "@effect/atom-react";
-import { ProjectReadFileError, type AssetResource, type ScopedThreadRef } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { ProjectReadFileError } from "@t3tools/contracts/project";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
 import { filePreviewKind, isWorkspaceImagePreviewPath } from "@t3tools/shared/filePreview";
 import {
@@ -18,7 +20,8 @@ import {
 } from "@t3tools/shared/reviewCommentFormat";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, plural } from "gt-i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Platform } from "nitro-ui-core";
@@ -74,7 +77,7 @@ import { SvgFilePreview } from "./SvgFilePreview.tsx";
 import { useThreadWorkspace } from "./threadWorkspace.ts";
 import { VideoFilePreview } from "./VideoFilePreview.tsx";
 import { ZipArchiveView } from "./ZipArchiveView.tsx";
-import { isZipFile } from "./zipTree.ts";
+import { isZipFile } from "./zipFile.ts";
 
 const isProjectReadFileError = Schema.is(ProjectReadFileError);
 
@@ -655,6 +658,7 @@ function TextFile(props: FileProps & { readonly kind: TextView; readonly line?: 
             </Text>
             <Pressable
               onPress={clearSelection}
+              accessibilityTitle={m(msg("Clear line selection"))}
               layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
             >
               <Icon name="xmark" size={14} color={theme.secondary} />

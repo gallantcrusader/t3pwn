@@ -152,7 +152,7 @@ describe("V2 preview upgrade", () => {
         [171, "DeletedThreadWorktreeIndex"],
         [172, "PullRequestWatchCandidateIndex"],
         [173, "RemoteResultIndex"],
-        // t3pwn's own migrations start at 174.
+        // Upstream and fork migrations follow the preview history.
         ...migrationManifest.filter(([id]) => id > 173),
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);

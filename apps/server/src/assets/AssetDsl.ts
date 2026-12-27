@@ -1,4 +1,4 @@
-import type { TargetAssetType } from "@t3tools/contracts";
+import type { TargetAssetType } from "@t3tools/contracts/targetAsset";
 import * as Schema from "effect/Schema";
 
 export type AssetDslOperator = "eq" | "neq" | "contains" | "gt" | "gte" | "lt" | "lte";

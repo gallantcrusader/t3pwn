@@ -11,8 +11,8 @@ import {
   type AssetDownloadRequestEvent,
   type AssetDownloadRequestsEvent,
   AssetDownloadTooManyRequestsError,
-  type AuthSessionId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assets";
+import { type AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

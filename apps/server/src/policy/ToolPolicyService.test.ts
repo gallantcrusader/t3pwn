@@ -1,12 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  AssessmentId,
-  ProjectId,
-  ThreadId,
-  ToolApprovalId,
-  type ToolPolicyDecision,
-} from "@t3tools/contracts";
+import { AssessmentId } from "@t3tools/contracts/assessment";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ToolApprovalId, type ToolPolicyDecision } from "@t3tools/contracts/toolPolicy";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

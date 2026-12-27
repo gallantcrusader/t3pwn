@@ -1,6 +1,10 @@
 import * as NodeDnsPromises from "node:dns/promises";
 
-import { AssetEnrichInput, AssetEnrichResult, TargetAssetError } from "@t3tools/contracts";
+import {
+  AssetEnrichInput,
+  AssetEnrichResult,
+  TargetAssetError,
+} from "@t3tools/contracts/targetAsset";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

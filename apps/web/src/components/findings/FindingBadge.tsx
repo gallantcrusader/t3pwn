@@ -1,5 +1,5 @@
-import type { ScopedProjectRef } from "@t3tools/contracts";
-import { FindingId } from "@t3tools/contracts";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { FindingId } from "@t3tools/contracts/finding";
 import { useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { Badge } from "../ui/badge";

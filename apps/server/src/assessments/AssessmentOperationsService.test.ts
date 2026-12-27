@@ -1,15 +1,12 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- the scope service is doubled with a fixed engagement scope; the assessment services and SQLite are real.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  AssessmentId,
-  AssessmentTemplateId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  type EngagementScope,
-  type ModelSelection,
-} from "@t3tools/contracts";
+import { AssessmentId } from "@t3tools/contracts/assessment";
+import { AssessmentTemplateId } from "@t3tools/contracts/assessmentOperations";
+import { ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type EngagementScope } from "@t3tools/contracts/engagementScope";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

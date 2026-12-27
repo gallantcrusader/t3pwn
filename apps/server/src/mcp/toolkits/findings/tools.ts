@@ -7,17 +7,22 @@ import {
   FindingListResult,
   FindingMergeInput,
   FindingSummary,
+  FindingUpdateStatusInput,
+} from "@t3tools/contracts/finding";
+import {
   FindingDeliveryError,
   FindingRetestVerdictInput,
   FindingRetestVerdictResult,
-  FindingUpdateStatusInput,
+} from "@t3tools/contracts/findingDelivery";
+import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Findings from "../../../findings/FindingsService.ts";
 import * as FindingRetest from "../../../findings/FindingRetestService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";

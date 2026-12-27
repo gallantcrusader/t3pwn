@@ -1,9 +1,8 @@
+import type { Finding, FindingEvidence } from "@t3tools/contracts/finding";
 import type {
-  Finding,
-  FindingEvidence,
   SecurityWorkflowSelection,
   SecurityWorkflowTemplate,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/securityWorkflow";
 
 type TemplateInput = SecurityWorkflowTemplate["inputs"][number];
 

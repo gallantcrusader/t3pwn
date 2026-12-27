@@ -1,14 +1,10 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- the engine, scope and thread shells are doubled to record tool calls; assessment services and SQLite are real.
 import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  type AssessmentId,
-  AssessmentTemplateId,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type AssessmentId } from "@t3tools/contracts/assessment";
+import { AssessmentTemplateId } from "@t3tools/contracts/assessmentOperations";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   assessmentControlTag,
   assessmentPlannerTag,

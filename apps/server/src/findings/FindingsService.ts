@@ -11,10 +11,9 @@ import {
   type FindingMergeInput,
   type FindingUpdateStatusInput,
   type FindingWorkflowRun,
-  type ProjectId,
-  type SecurityWorkflowError,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/finding";
+import { type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type SecurityWorkflowError } from "@t3tools/contracts/securityWorkflow";
 import { findingTag, renderFindingInput } from "@t3tools/shared/securityWorkflows";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

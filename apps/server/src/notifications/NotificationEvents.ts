@@ -1,12 +1,14 @@
 import {
   NotificationEventSnapshot,
-  type AssessmentId,
+  type NotificationEventType,
+} from "@t3tools/contracts/notification";
+import { type AssessmentId } from "@t3tools/contracts/assessment";
+import {
   type FindingId,
   type FindingStatus,
   type FindingSummary,
-  type NotificationEventType,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/finding";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

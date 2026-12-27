@@ -4,13 +4,6 @@ import {
   SWARM_MAX_MEMBERS,
   swarmIdFromGroupId,
   swarmIdFromTags,
-  WS_METHODS,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ServerConfig,
   type Swarm,
   type SwarmDirectoryEntry,
   type SwarmDirectoryEvent,
@@ -20,12 +13,22 @@ import {
   type SwarmMemberState,
   type SwarmStartInput,
   type SwarmSummary,
-  type ThreadGroup,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  type ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { type ServerConfig } from "@t3tools/contracts/server";
+import { type ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { mSource, msg, type M, type Msg } from "gt-i18n";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { errorDisplayMessage } from "../errors/translatable.ts";

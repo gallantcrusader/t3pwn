@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ProjectId, ScheduledAssessment } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledAssessment } from "@t3tools/contracts/assessmentOperations";
 import { T, useGT } from "gt-react";
 
 import { assessmentOperationsEnvironment } from "../../state/assessmentOperations";

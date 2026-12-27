@@ -13,10 +13,8 @@ import {
   type LearningSuggestionsListInput,
   type LearningSuggestionsListResult,
   type SecuritySkillSetInput,
-  type ProjectId,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/learning";
+import { type ProjectId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

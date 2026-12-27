@@ -6,7 +6,7 @@ import {
   type SwarmAgent,
 } from "@t3tools/client-runtime/state/swarms";
 import type { ThreadListGroupHeading } from "@t3tools/client-runtime/state/thread-list";
-import { swarmIdFromGroupId } from "@t3tools/contracts";
+import { swarmIdFromGroupId } from "@t3tools/contracts/swarm";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";

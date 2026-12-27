@@ -1,9 +1,6 @@
-import {
-  AssessmentId,
-  type AssessmentIntentAction,
-  OrchestratorMcpFailure,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { AssessmentId, type AssessmentIntentAction } from "@t3tools/contracts/assessment";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import { type AssessmentThreadRole, assessmentRoleFor } from "@t3tools/shared/assessmentTags";
 import * as Effect from "effect/Effect";
 import * as AssessmentEngine from "../../../assessments/AssessmentEngine.ts";

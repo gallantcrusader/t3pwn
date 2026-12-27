@@ -1,10 +1,6 @@
 import {
   AssessmentError,
   AssessmentFallbackModels,
-  CommandId,
-  MessageId,
-  RunId,
-  ThreadId,
   type Assessment,
   type AssessmentControlInput,
   type AssessmentDeleteInput,
@@ -17,9 +13,9 @@ import {
   type AssessmentNodeSummary,
   type AssessmentStatus,
   type AssessmentSteerWorkInput,
-  type ModelSelection,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assessment";
+import { CommandId, MessageId, RunId, ThreadId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

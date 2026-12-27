@@ -1,5 +1,5 @@
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
-import type { SwarmForumPost } from "@t3tools/contracts";
+import type { SwarmForumPost } from "@t3tools/contracts/swarm";
 import { T, useGT, useMessages } from "gt-react";
 import { use, type ReactNode } from "react";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";

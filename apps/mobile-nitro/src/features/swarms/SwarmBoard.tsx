@@ -9,7 +9,8 @@ import {
   swarmBoardSelfChecked,
 } from "@t3tools/client-runtime/state/swarmBoard";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import type { EnvironmentId, SwarmBoardClaim, SwarmBoardColumn, SwarmId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SwarmBoardClaim, SwarmBoardColumn, SwarmId } from "@t3tools/contracts/swarm";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";

@@ -1,12 +1,9 @@
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { NonNegativeInt, PositiveInt, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2ThreadLaunchWorkspaceStrategy } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
-  ModelSelection,
-  NonNegativeInt,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  OrchestratorMcpFailure,
-  PositiveInt,
-  ProjectId,
-  ProviderInteractionMode,
-  RuntimeMode,
   SWARM_MAX_MEMBERS,
   SwarmBoardReadInput,
   SwarmBoardReadResult,
@@ -21,11 +18,12 @@ import {
   SwarmMemberState,
   SwarmStartInput,
   SwarmStatus,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Swarms from "../../../swarms/SwarmService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";

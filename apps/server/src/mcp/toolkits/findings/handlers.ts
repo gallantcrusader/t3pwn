@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, TurnId, type ProjectId } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { TurnId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Findings from "../../../findings/FindingsService.ts";
 import * as FindingRetest from "../../../findings/FindingRetestService.ts";

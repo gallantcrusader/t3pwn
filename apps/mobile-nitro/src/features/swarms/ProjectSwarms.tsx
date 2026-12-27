@@ -1,8 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { swarmStatusLabel } from "@t3tools/client-runtime/state/swarms";
-import type { SwarmSummary } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { SwarmSummary } from "@t3tools/contracts/swarm";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 

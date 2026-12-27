@@ -9,14 +9,11 @@ import {
   withSwarmToken,
 } from "@t3tools/client-runtime/state/swarmPosts";
 import { swarmFailureMessage } from "@t3tools/client-runtime/state/swarms";
-import {
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  SWARM_POST_MAX_FILES,
-  type EnvironmentId,
-  type Swarm,
-} from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
+import { SWARM_POST_MAX_FILES, type Swarm } from "@t3tools/contracts/swarm";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { TextInputWrapper } from "expo-paste-input";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState, type RefObject } from "react";

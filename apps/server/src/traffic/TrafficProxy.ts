@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/global-timers -- the controller owns a worker_threads Worker and its handshake timers.
 import * as NodeWorkerThreads from "node:worker_threads";
 
-import { TrafficError, type TrafficProxyStatus } from "@t3tools/contracts";
+import { TrafficError, type TrafficProxyStatus } from "@t3tools/contracts/traffic";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

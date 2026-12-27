@@ -14,14 +14,10 @@ import {
   type SwarmPostReferences,
 } from "@t3tools/client-runtime/state/swarmPosts";
 import { isOwnSwarmPost } from "@t3tools/client-runtime/state/swarms";
-import type {
-  ChatAttachment,
-  SwarmBoardClaim,
-  SwarmForumPost,
-  SwarmPostFile,
-  ThreadId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { SwarmBoardClaim, SwarmForumPost, SwarmPostFile } from "@t3tools/contracts/swarm";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react";
 import { ReplyIcon } from "lucide-react";
 import { use } from "react";

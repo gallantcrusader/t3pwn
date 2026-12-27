@@ -18,10 +18,10 @@ import {
   AssessmentTodosUpdateInput,
   AssessmentWorkerTraceInput,
   AssessmentWorkerTraceResult,
-  TargetAssetId,
   type AssessmentIntentAction,
   type AssessmentNodeKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assessment";
+import { TargetAssetId } from "@t3tools/contracts/targetAsset";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as NotificationEvents from "../notifications/NotificationEvents.ts";
 import * as Context from "effect/Context";

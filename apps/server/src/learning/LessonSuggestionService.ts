@@ -1,11 +1,10 @@
 import {
   isListedThreadLineage,
-  type LearningRecordInput,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2TurnItem,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type LearningRecordInput } from "@t3tools/contracts/learning";
+import { type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { formatThreadTitleContext } from "@t3tools/provider-core/server/threadTitleContext";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";

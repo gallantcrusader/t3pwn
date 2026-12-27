@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { AssessmentTarget, TargetAsset } from "@t3tools/contracts";
-import { TargetAssetId } from "@t3tools/contracts";
+import type { AssessmentTarget } from "@t3tools/contracts/assessment";
+import type { TargetAsset } from "@t3tools/contracts/targetAsset";
+import { TargetAssetId } from "@t3tools/contracts/targetAsset";
 import { evaluateAssetGate } from "./AssetGate.ts";
 
 const asset = {

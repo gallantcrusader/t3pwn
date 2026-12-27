@@ -1,4 +1,5 @@
-import type { AssessmentGateDecision, AssessmentTarget, TargetAsset } from "@t3tools/contracts";
+import type { AssessmentGateDecision, AssessmentTarget } from "@t3tools/contracts/assessment";
+import type { TargetAsset } from "@t3tools/contracts/targetAsset";
 
 const identityOf = (asset: TargetAsset): ReadonlyArray<string> =>
   [asset.domain, asset.ip, asset.url, asset.appName, asset.bundleId].filter(

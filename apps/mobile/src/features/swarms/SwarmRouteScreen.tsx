@@ -23,14 +23,14 @@ import {
   type SwarmForumRow,
   type SwarmForumState,
 } from "@t3tools/client-runtime/state/swarms";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   isSwarmError,
   SwarmId,
   type Swarm,
   type SwarmForumPost,
   type SwarmMember,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/swarm";
 import {
   CommonActions,
   StackActions,

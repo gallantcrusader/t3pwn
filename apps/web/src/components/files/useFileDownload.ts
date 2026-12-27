@@ -9,11 +9,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  type AssetDownloadResource,
-  AuthFilesystemReadScope,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { type AssetDownloadResource } from "@t3tools/contracts/assets";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { getMessages, msg, useMessages, useGT } from "gt-react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
@@ -86,7 +84,7 @@ export function useAssetDownload(environmentId: EnvironmentId | null) {
   return (target: AssetDownloadResource | Promise<AssetDownloadResource>) => {
     let progressToast: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    void (async () => {
+    return (async () => {
       const held = await target;
       const file = fileLinkDownload(
         held._tag === "media-file"
@@ -146,12 +144,9 @@ export function useAssetDownload(environmentId: EnvironmentId | null) {
 export function useFileDownload(environmentId: EnvironmentId | null) {
   const download = useAssetDownload(environmentId);
   if (download === null) return null;
-  return (cwd: string, filePath: string | Promise<string>) =>
-    download(
-      Promise.resolve(filePath).then((path) => ({
-        _tag: "draft-workspace-file" as const,
-        cwd,
-        path,
-      })),
-    );
+  return async (cwd: string, filePath: string | Promise<string> | readonly string[]) => {
+    for (const path of Array.isArray(filePath) ? filePath : [await filePath]) {
+      await download({ _tag: "draft-workspace-file", cwd, path });
+    }
+  };
 }
