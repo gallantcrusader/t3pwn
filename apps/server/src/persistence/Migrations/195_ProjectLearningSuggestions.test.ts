@@ -3,7 +3,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
-import ProjectLearningSuggestions from "./178_ProjectLearningSuggestions.ts";
+import ProjectLearningSuggestions from "./195_ProjectLearningSuggestions.ts";
 
 const insertProject = (sql: SqlClient.SqlClient) =>
   sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
@@ -19,11 +19,11 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`PRAGMA foreign_keys = ON`;
-      yield* runMigrations({ toMigrationInclusive: 177 });
+      yield* runMigrations({ toMigrationInclusive: 194 });
       yield* insertProject(sql);
       yield* sql`INSERT INTO project_learning_lessons (id, project_id, thread_id, text, sources_json, created_at)
         VALUES ('lesson', 'project', 'thread', 'Kept', '[]', '2026-01-01')`;
-      expect(yield* runMigrations()).toContainEqual([178, "ProjectLearningSuggestions"]);
+      expect(yield* runMigrations()).toContainEqual([195, "ProjectLearningSuggestions"]);
       expect(yield* sql`SELECT text FROM project_learning_lessons`).toEqual([{ text: "Kept" }]);
       yield* insertSuggestion(sql);
       yield* sql`INSERT INTO project_learning_settings (project_id, suggest_lessons) VALUES ('project', 1)`;
@@ -51,16 +51,16 @@ it.effect(
 it.effect("keeps suggestions when the migration was recorded under another id", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* runMigrations({ toMigrationInclusive: 177 });
+    yield* runMigrations({ toMigrationInclusive: 194 });
     yield* ProjectLearningSuggestions;
-    yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (179, 'ProjectLearningSuggestions')`;
+    yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (196, 'ProjectLearningSuggestions')`;
     yield* insertProject(sql);
     yield* insertSuggestion(sql);
 
-    expect(yield* runMigrations()).toContainEqual([178, "ProjectLearningSuggestions"]);
+    expect(yield* runMigrations()).toContainEqual([195, "ProjectLearningSuggestions"]);
     expect(yield* sql`SELECT id FROM project_learning_suggestions`).toEqual([{ id: "suggestion" }]);
     expect(
       yield* sql`SELECT migration_id FROM effect_sql_migrations WHERE name = 'ProjectLearningSuggestions'`,
-    ).toEqual([{ migration_id: 178 }]);
+    ).toEqual([{ migration_id: 195 }]);
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );

@@ -3,13 +3,13 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
-import SwarmForumUserPosts from "./181_SwarmForumUserPosts.ts";
+import SwarmForumUserPosts from "./198_SwarmForumUserPosts.ts";
 
 it.effect("lets a forum that already holds agents' posts store a person's, and reruns safely", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`PRAGMA foreign_keys = ON`;
-    yield* runMigrations({ toMigrationInclusive: 180 });
+    yield* runMigrations({ toMigrationInclusive: 197 });
     yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
         VALUES ('project', 'Existing project', '/acme/app', '[]', '2026-01-01', '2026-01-01')`;
     yield* sql`INSERT INTO swarms (id, project_id, command_id, goal, status, created_at, updated_at)
@@ -17,7 +17,7 @@ it.effect("lets a forum that already holds agents' posts store a person's, and r
     yield* sql`INSERT INTO swarm_forum_posts (swarm_id, number, author_handle, body, created_at)
         VALUES ('swarm', 1, 'ada', 'Claiming the parser.', '2026-01-01')`;
 
-    expect(yield* runMigrations()).toContainEqual([181, "SwarmForumUserPosts"]);
+    expect(yield* runMigrations()).toContainEqual([198, "SwarmForumUserPosts"]);
     yield* sql`INSERT INTO swarm_forum_posts
         (swarm_id, number, author_kind, author_handle, author_label, author_session, reply_to, body, created_at)
         VALUES ('swarm', 2, 'user', '', 'Chrome on macOS', 'session', 1, 'Done, carry on.', '2026-01-02')`;

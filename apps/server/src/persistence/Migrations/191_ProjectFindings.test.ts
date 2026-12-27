@@ -3,9 +3,9 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
-import ProjectFindings from "./174_ProjectFindings.ts";
-import ProjectLearning from "./175_ProjectLearning.ts";
-import ScheduledTaskSecurityWorkflow from "./176_ScheduledTaskSecurityWorkflow.ts";
+import ProjectFindings from "./191_ProjectFindings.ts";
+import ProjectLearning from "./192_ProjectLearning.ts";
+import ScheduledTaskSecurityWorkflow from "./193_ScheduledTaskSecurityWorkflow.ts";
 
 it.effect("adds findings to an existing database and cascades hard project deletion", () =>
   Effect.gen(function* () {
@@ -14,7 +14,7 @@ it.effect("adds findings to an existing database and cascades hard project delet
     yield* runMigrations({ toMigrationInclusive: 85 });
     yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
     VALUES ('project', 'Existing project', '/acme/app', '[]', '2026-01-01', '2026-01-01')`;
-    expect(yield* runMigrations()).toContainEqual([174, "ProjectFindings"]);
+    expect(yield* runMigrations()).toContainEqual([191, "ProjectFindings"]);
     expect(yield* sql`SELECT title FROM projection_projects WHERE project_id = 'project'`).toEqual([
       { title: "Existing project" },
     ]);
@@ -50,10 +50,10 @@ it.effect("upgrades a database that recorded fork migrations under upstream's id
     const executed = yield* runMigrations();
 
     expect(executed).toContainEqual([96, "RepairStaleTitleRegeneration"]);
-    expect(executed).toContainEqual([174, "ProjectFindings"]);
+    expect(executed).toContainEqual([191, "ProjectFindings"]);
     expect(yield* sql`SELECT id FROM project_findings`).toEqual([{ id: "finding" }]);
     expect(
       yield* sql`SELECT migration_id FROM effect_sql_migrations WHERE name = 'ProjectFindings'`,
-    ).toEqual([{ migration_id: 174 }]);
+    ).toEqual([{ migration_id: 191 }]);
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );

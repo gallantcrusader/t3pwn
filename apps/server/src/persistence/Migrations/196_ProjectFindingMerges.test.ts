@@ -3,8 +3,8 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
-import ProjectFindingMerges from "./179_ProjectFindingMerges.ts";
-import FindingWorkflowRuns from "./180_FindingWorkflowRuns.ts";
+import ProjectFindingMerges from "./196_ProjectFindingMerges.ts";
+import FindingWorkflowRuns from "./197_FindingWorkflowRuns.ts";
 
 const insertFinding = Effect.fn("test.insertFinding")(function* (
   id: string,
@@ -24,7 +24,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`PRAGMA foreign_keys = ON`;
-      yield* runMigrations({ toMigrationInclusive: 178 });
+      yield* runMigrations({ toMigrationInclusive: 195 });
       yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
         VALUES ('project', 'Existing project', '/acme/app', '[]', '2026-01-01', '2026-01-01')`;
       yield* sql`INSERT INTO project_findings
@@ -32,8 +32,8 @@ it.effect(
         VALUES ('existing', 'project', 'high', 'Unsafe path', 'open', '2026-01-01', 'Description', '[]', 'Check path')`;
 
       const executed = yield* runMigrations();
-      expect(executed).toContainEqual([179, "ProjectFindingMerges"]);
-      expect(executed).toContainEqual([180, "FindingWorkflowRuns"]);
+      expect(executed).toContainEqual([196, "ProjectFindingMerges"]);
+      expect(executed).toContainEqual([197, "FindingWorkflowRuns"]);
       expect(
         yield* sql`SELECT merged_into, idempotency_key FROM project_findings WHERE id = 'existing'`,
       ).toEqual([{ merged_into: null, idempotency_key: null }]);
@@ -72,11 +72,11 @@ it.effect(
 it.effect("keeps merges and run links when the fork migrations were recorded under other ids", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* runMigrations({ toMigrationInclusive: 178 });
+    yield* runMigrations({ toMigrationInclusive: 195 });
     yield* ProjectFindingMerges;
     yield* FindingWorkflowRuns;
     yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES
-      (179, 'FindingWorkflowRuns'), (180, 'ProjectFindingMerges')`;
+      (196, 'FindingWorkflowRuns'), (197, 'ProjectFindingMerges')`;
     yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
       VALUES ('project', 'Existing project', '/acme/app', '[]', '2026-01-01', '2026-01-01')`;
     yield* insertFinding("primary");
@@ -86,12 +86,12 @@ it.effect("keeps merges and run links when the fork migrations were recorded und
 
     const executed = yield* runMigrations();
 
-    expect(executed).toContainEqual([179, "ProjectFindingMerges"]);
-    expect(executed).toContainEqual([180, "FindingWorkflowRuns"]);
+    expect(executed).toContainEqual([196, "ProjectFindingMerges"]);
+    expect(executed).toContainEqual([197, "FindingWorkflowRuns"]);
     expect(
       yield* sql`SELECT migration_id FROM effect_sql_migrations
         WHERE name IN ('ProjectFindingMerges', 'FindingWorkflowRuns') ORDER BY migration_id`,
-    ).toEqual([{ migration_id: 179 }, { migration_id: 180 }]);
+    ).toEqual([{ migration_id: 196 }, { migration_id: 197 }]);
     expect(
       yield* sql`SELECT merged_into, idempotency_key FROM project_findings WHERE id = 'duplicate'`,
     ).toEqual([{ merged_into: "primary", idempotency_key: "retry" }]);

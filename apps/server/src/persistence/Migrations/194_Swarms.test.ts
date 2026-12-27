@@ -3,7 +3,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
-import Swarms from "./177_Swarms.ts";
+import Swarms from "./194_Swarms.ts";
 
 const seed = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -23,8 +23,8 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`PRAGMA foreign_keys = ON`;
-      yield* runMigrations({ toMigrationInclusive: 176 });
-      expect(yield* runMigrations()).toContainEqual([177, "Swarms"]);
+      yield* runMigrations({ toMigrationInclusive: 193 });
+      expect(yield* runMigrations()).toContainEqual([194, "Swarms"]);
       yield* seed;
       for (const refused of [
         sql`UPDATE swarms SET status = 'paused' WHERE id = 'swarm'`,
@@ -59,10 +59,10 @@ it.effect("keeps a swarm recorded under an id that upstream later took", () =>
     yield* seed;
     const executed = yield* runMigrations();
     expect(executed.map(([id]) => id)).toContain(99);
-    expect(executed).toContainEqual([177, "Swarms"]);
+    expect(executed).toContainEqual([194, "Swarms"]);
     expect(yield* sql`SELECT number FROM swarm_forum_posts`).toEqual([{ number: 1 }]);
     expect(
       yield* sql`SELECT migration_id FROM effect_sql_migrations WHERE name = 'Swarms'`,
-    ).toEqual([{ migration_id: 177 }]);
+    ).toEqual([{ migration_id: 194 }]);
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
 );

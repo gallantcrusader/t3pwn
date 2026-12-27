@@ -3,13 +3,13 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
-import SwarmBoard from "./194_SwarmBoard.ts";
+import SwarmBoard from "./211_SwarmBoard.ts";
 
 it.effect("gives a swarm that already has a forum an empty board, and reruns safely", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`PRAGMA foreign_keys = ON`;
-    yield* runMigrations({ toMigrationInclusive: 193 });
+    yield* runMigrations({ toMigrationInclusive: 210 });
     yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
         VALUES ('project', 'Existing project', '/acme/app', '[]', '2026-01-01', '2026-01-01')`;
     yield* sql`INSERT INTO swarms (id, project_id, command_id, goal, status, created_at, updated_at)
@@ -19,7 +19,7 @@ it.effect("gives a swarm that already has a forum an empty board, and reruns saf
     yield* sql`INSERT INTO swarm_forum_posts (swarm_id, number, author_kind, author_handle, body, created_at)
         VALUES ('swarm', 1, 'agent', 'ada', 'Taking the parser.', '2026-01-01')`;
 
-    expect(yield* runMigrations()).toContainEqual([194, "SwarmBoard"]);
+    expect(yield* runMigrations()).toContainEqual([211, "SwarmBoard"]);
     expect(
       yield* sql`SELECT s.board_seq AS seq, s.board_claims AS claims, m.last_board_seq AS read,
           p.uploads_json AS uploads, p.files_json AS files
