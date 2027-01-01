@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   optimistic: null as ProjectReadFileResult | null,
   optimisticListeners: new Set<() => void>(),
   writeFile: vi.fn(),
+  download: vi.fn(),
   assetUrl: { _tag: "Loading" } as import("~/assets/assetUrls").AssetUrlState,
   assetUrlForRevision: null as
     | ((revision: string | null | undefined) => import("~/assets/assetUrls").AssetUrlState)
@@ -45,10 +46,14 @@ vi.mock(import("~/state/filesystem"), async (original) => ({
   ...(await original()),
   useFilesystemReadAccess: () => ({ canReadFiles: true, isPending: false, error: null }),
 }));
-vi.mock(import("~/state/use-atom-command"), async (original) => ({
-  ...(await original()),
-  useAtomCommand: (() => state.writeFile) as never,
-}));
+vi.mock(import("~/state/use-atom-command"), async (original) => {
+  const { assetDownload } = await import("~/state/assetDownloads");
+  return {
+    ...(await original()),
+    useAtomCommand: ((command: unknown) =>
+      command === assetDownload ? state.download : state.writeFile) as never,
+  };
+});
 vi.mock(import("~/state/server"), async (original) => {
   const actual = await original();
   const { Atom } = await import("effect/reactivity");
@@ -1753,6 +1758,17 @@ it("saves every file selected in the explorer and carries on past one that fails
   using _settings = setup();
   localStorage.setItem("t3code.fileExplorerOpen", "true");
   const relativePath = "report:12-15";
+  state.download.mockReset().mockImplementation(async ({ input }) => {
+    await input.save(
+      {
+        relativeUrl: `/api/assets/granted/${input.resource.path}`,
+        fileName: input.fileName,
+        expiresAt: Date.now() + 60000,
+      },
+      new AbortController().signal,
+    );
+    return AsyncResult.success(undefined);
+  });
   state.file = { relativePath, contents: "a\n", byteLength: 2, truncated: false };
   await using screen = await render(filePreview(relativePath));
   const realFetch = globalThis.fetch;
@@ -1771,7 +1787,10 @@ it("saves every file selected in the explorer and carries on past one that fails
   // A single file uses the preview path, even when its name looks like a line range.
   await userEvent.click(screen.getByRole("button", { name: "Save file" }));
   await vi.waitFor(() => expect(saved).toHaveLength(1));
-  expect(_fetch).toHaveBeenCalledWith(expect.stringMatching(/\/workspace\/report:12-15$/));
+  expect(_fetch).toHaveBeenCalledWith(
+    expect.stringMatching(/\/workspace\/report:12-15$/),
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
   expect(saved).toEqual([relativePath]);
   await userEvent.click(screen.getByRole("button", { name: "Select three files" }));
   const save = screen.getByRole("button", { name: "Save 3 files" });

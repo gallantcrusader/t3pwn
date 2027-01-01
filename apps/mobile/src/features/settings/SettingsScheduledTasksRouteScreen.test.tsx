@@ -313,7 +313,7 @@ describe("scheduled task batched edits", () => {
 
     const friday = { ...schedule, weekdays: [5] };
     mocks.tasks = [{ ...task, schedule: friday, prompt: "Updated prompt" }];
-    await act(async () => button("Toggle enabled").click());
+    await act(async () => button("Task enabled").click());
     await act(async () => button("Save changes").click());
     expect(mocks.upsert.mock.lastCall?.[0].input).toMatchObject({
       schedule: friday,
