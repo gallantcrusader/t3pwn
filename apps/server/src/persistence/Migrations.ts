@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
+import * as CliError from "effect/cli/CliError";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import {
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -547,35 +548,37 @@ const migrationEntries = [
     () => import("./Migrations/189_SharedSessionSubagentIndexes.ts"),
   ],
   [190, "LaunchNotices", () => import("./Migrations/190_LaunchNotices.ts")],
-  [191, "ProjectFindings", () => import("./Migrations/191_ProjectFindings.ts")],
-  [192, "ProjectLearning", () => import("./Migrations/192_ProjectLearning.ts")],
-  [
-    193,
-    "ScheduledTaskSecurityWorkflow",
-    () => import("./Migrations/193_ScheduledTaskSecurityWorkflow.ts"),
-  ],
-  [194, "Swarms", () => import("./Migrations/194_Swarms.ts")],
+  [191, "SubagentThreadIndex", () => import("./Migrations/191_SubagentThreadIndex.ts")],
+  [192, "RunInstanceExecutionOrder", () => import("./Migrations/192_RunInstanceExecutionOrder.ts")],
+  [193, "ProjectFindings", () => import("./Migrations/193_ProjectFindings.ts")],
+  [194, "ProjectLearning", () => import("./Migrations/194_ProjectLearning.ts")],
   [
     195,
-    "ProjectLearningSuggestions",
-    () => import("./Migrations/195_ProjectLearningSuggestions.ts"),
+    "ScheduledTaskSecurityWorkflow",
+    () => import("./Migrations/195_ScheduledTaskSecurityWorkflow.ts"),
   ],
-  [196, "ProjectFindingMerges", () => import("./Migrations/196_ProjectFindingMerges.ts")],
-  [197, "FindingWorkflowRuns", () => import("./Migrations/197_FindingWorkflowRuns.ts")],
-  [198, "SwarmForumUserPosts", () => import("./Migrations/198_SwarmForumUserPosts.ts")],
-  [199, "TargetAssets", () => import("./Migrations/199_TargetAssets.ts")],
-  [200, "Assessments", () => import("./Migrations/200_Assessments.ts")],
-  [201, "FindingAssets", () => import("./Migrations/201_FindingAssets.ts")],
-  [202, "TrafficEvidence", () => import("./Migrations/202_TrafficEvidence.ts")],
-  [203, "AssessmentEngine", () => import("./Migrations/203_AssessmentEngine.ts")],
-  [204, "ToolPolicy", () => import("./Migrations/204_ToolPolicy.ts")],
-  [205, "Notifications", () => import("./Migrations/205_Notifications.ts")],
-  [206, "FindingDelivery", () => import("./Migrations/206_FindingDelivery.ts")],
-  [207, "AssessmentOperations", () => import("./Migrations/207_AssessmentOperations.ts")],
-  [208, "ScheduledAssessments", () => import("./Migrations/208_ScheduledAssessments.ts")],
-  [209, "NotificationEventTypes", () => import("./Migrations/209_NotificationEventTypes.ts")],
-  [210, "EventTriggers", () => import("./Migrations/210_EventTriggers.ts")],
-  [211, "SwarmBoard", () => import("./Migrations/211_SwarmBoard.ts")],
+  [196, "Swarms", () => import("./Migrations/196_Swarms.ts")],
+  [
+    197,
+    "ProjectLearningSuggestions",
+    () => import("./Migrations/197_ProjectLearningSuggestions.ts"),
+  ],
+  [198, "ProjectFindingMerges", () => import("./Migrations/198_ProjectFindingMerges.ts")],
+  [199, "FindingWorkflowRuns", () => import("./Migrations/199_FindingWorkflowRuns.ts")],
+  [200, "SwarmForumUserPosts", () => import("./Migrations/200_SwarmForumUserPosts.ts")],
+  [201, "TargetAssets", () => import("./Migrations/201_TargetAssets.ts")],
+  [202, "Assessments", () => import("./Migrations/202_Assessments.ts")],
+  [203, "FindingAssets", () => import("./Migrations/203_FindingAssets.ts")],
+  [204, "TrafficEvidence", () => import("./Migrations/204_TrafficEvidence.ts")],
+  [205, "AssessmentEngine", () => import("./Migrations/205_AssessmentEngine.ts")],
+  [206, "ToolPolicy", () => import("./Migrations/206_ToolPolicy.ts")],
+  [207, "Notifications", () => import("./Migrations/207_Notifications.ts")],
+  [208, "FindingDelivery", () => import("./Migrations/208_FindingDelivery.ts")],
+  [209, "AssessmentOperations", () => import("./Migrations/209_AssessmentOperations.ts")],
+  [210, "ScheduledAssessments", () => import("./Migrations/210_ScheduledAssessments.ts")],
+  [211, "NotificationEventTypes", () => import("./Migrations/211_NotificationEventTypes.ts")],
+  [212, "EventTriggers", () => import("./Migrations/212_EventTriggers.ts")],
+  [213, "SwarmBoard", () => import("./Migrations/213_SwarmBoard.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -663,7 +666,7 @@ type MigrationRow = { readonly id: number; readonly name: string };
 // upstream head. Ignore only displaced fork rows during read-only preflight and replay
 // them at their new ids after upstream has filled the gap.
 const forkNames = new Set<string>(
-  migrationManifest.filter(([id]) => id >= 191 && id <= 211).map(([, name]) => name),
+  migrationManifest.filter(([id]) => id >= 193 && id <= 213).map(([, name]) => name),
 );
 const isDisplacedForkRow = ({ id, name }: MigrationRow) =>
   forkNames.has(name) && manifestNames.get(id) !== name;
@@ -708,6 +711,16 @@ export function checkMigrationHistory(
   return { history, latest, preview: history !== current, displaced };
 }
 
+/**
+ * Callers check the tag of Effect's error, so this extends it. The message says which build to
+ * start, so the CLI prints it without a stack trace.
+ */
+class UnsupportedMigrationHistoryError extends Migrator.MigrationError {
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
 export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId?: number) {
   const sql = yield* SqlClient.SqlClient;
   const tables = yield* sql`
@@ -719,7 +732,10 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
   `;
   const result = checkMigrationHistory(recorded, throughId);
   if (result.reason !== undefined) {
-    return yield* new Migrator.MigrationError({ kind: "BadState", message: result.reason });
+    return yield* new UnsupportedMigrationHistoryError({
+      kind: "BadState",
+      message: result.reason,
+    });
   }
   const divergent = result.history.flatMap(({ id, name }) => {
     const expected = manifestNames.get(id);

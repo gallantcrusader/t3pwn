@@ -182,7 +182,7 @@ function StartForm({
                   isComposerOwned={false}
                   disabled={pending}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  triggerAriaLabel={gt`Model for ${{ handle: handle }}`}
+                  settingLabel={gt`Model for ${{ handle: handle }}`}
                   onInstanceModelChange={(instanceId, model) =>
                     setDraft({
                       ...draft,

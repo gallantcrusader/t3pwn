@@ -139,7 +139,7 @@ export function SwarmStartScreen() {
         <ValueRow
           label={m(msg("Number of agents"))}
           value={String(selections.length)}
-          chevron="down"
+          chevron="menu"
           disabled={pending}
           menu={
             <MenuOverlay
@@ -213,7 +213,7 @@ export function SwarmStartScreen() {
         <ValueRow
           label={m(msg("Permissions"))}
           value={m(RUNTIME_MODE_CHOICES.find((choice) => choice.mode === mode)?.label ?? mode)}
-          chevron="down"
+          chevron="menu"
           disabled={pending || allowedModes.length <= 1}
           menu={
             <MenuOverlay
@@ -233,7 +233,7 @@ export function SwarmStartScreen() {
         <ValueRow
           label={m(msg("Workspace"))}
           value={m(WORKSPACES.find((choice) => choice.id === draft.workspace)!.label)}
-          chevron="down"
+          chevron="menu"
           disabled={pending}
           menu={
             <MenuOverlay
