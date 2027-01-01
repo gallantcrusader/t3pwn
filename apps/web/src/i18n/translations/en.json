@@ -12220,7 +12220,6 @@
   "308d63ff319ecd7c": [["shortcut"], " to add to draft"],
   "078164415705e2c6": [["count", "plural", { "one": ["Download ", ["count"], " file"], "other": ["Download ", ["count"], " files"] }]],
   "4e60689cde19adc6": [["count", "plural", { "one": ["Save ", ["count"], " file"], "other": ["Save ", ["count"], " files"] }]],
-  "f7546885f7689f27": [["count", "plural", { "one": ["Downloading ", ["count"], " file…"], "other": ["Downloading ", ["count"], " files…"] }]],
   "738085a6e9a14231": "Files don't move",
   "485513f4125ce404": "Save your sign-in",
   "82308d8855704225": ["Could not rewrite this guide. Check the review guide model in", " ", { "t": "Link", "i": 1, "c": "Settings → Source control & issues" }, "."],

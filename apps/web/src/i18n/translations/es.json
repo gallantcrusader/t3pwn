@@ -12748,7 +12748,6 @@
   "308d63ff319ecd7c": [["shortcut"], " para añadir al borrador"],
   "078164415705e2c6": [["count", "plural", { "one": ["Descargar ", ["count"], " archivo"], "other": ["Descargar ", ["count"], " archivos"] }]],
   "4e60689cde19adc6": [["count", "plural", { "one": ["Guardar ", ["count"], " archivo"], "other": ["Guardar ", ["count"], " archivos"] }]],
-  "f7546885f7689f27": [["count", "plural", { "one": ["Descargando ", ["count"], " archivo…"], "other": ["Descargando ", ["count"], " archivos…"] }]],
   "738085a6e9a14231": "Los archivos no se mueven",
   "485513f4125ce404": "Guarda tu inicio de sesión",
   "82308d8855704225": ["No se pudo reescribir esta guía. Revisa el modelo de la guía de revisión en ", { "t": "Link", "i": 1, "c": "Ajustes → Control de versiones e issues" }, "."],

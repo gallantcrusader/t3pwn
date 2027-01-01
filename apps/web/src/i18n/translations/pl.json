@@ -13595,7 +13595,6 @@
   "308d63ff319ecd7c": [["shortcut"], ", aby dodać do wersji roboczej"],
   "078164415705e2c6": [["count", "plural", { "one": ["Pobierz ", ["count"], " plik"], "few": ["Pobierz ", ["count"], " pliki"], "many": ["Pobierz ", ["count"], " plików"], "other": ["Pobierz ", ["count"], " pliku"] }]],
   "4e60689cde19adc6": [["count", "plural", { "one": ["Zapisz ", ["count"], " plik"], "few": ["Zapisz ", ["count"], " pliki"], "many": ["Zapisz ", ["count"], " plików"], "other": ["Zapisz ", ["count"], " pliku"] }]],
-  "f7546885f7689f27": [["count", "plural", { "one": ["Pobieranie ", ["count"], " pliku…"], "few": ["Pobieranie ", ["count"], " plików…"], "many": ["Pobieranie ", ["count"], " plików…"], "other": ["Pobieranie ", ["count"], " pliku…"] }]],
   "738085a6e9a14231": "Pliki zostają na miejscu",
   "485513f4125ce404": "Zapisz dane logowania",
   "82308d8855704225": ["Nie udało się przepisać tego przewodnika. Sprawdź model przewodnika po przeglądzie w ", { "t": "Link", "i": 1, "c": "Ustawienia → Kontrola wersji i zgłoszenia" }, "."],

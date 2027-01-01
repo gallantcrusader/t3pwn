@@ -12807,7 +12807,6 @@
   "308d63ff319ecd7c": [["shortcut"], " pour ajouter au brouillon"],
   "078164415705e2c6": [["count", "plural", { "one": ["Télécharger ", ["count"], " fichier"], "other": ["Télécharger ", ["count"], " fichiers"] }]],
   "4e60689cde19adc6": [["count", "plural", { "one": ["Enregistrer ", ["count"], " fichier"], "other": ["Enregistrer ", ["count"], " fichiers"] }]],
-  "f7546885f7689f27": [["count", "plural", { "one": ["Téléchargement de ", ["count"], " fichier…"], "other": ["Téléchargement de ", ["count"], " fichiers…"] }]],
   "738085a6e9a14231": "Les fichiers ne bougent pas",
   "485513f4125ce404": "Enregistrez votre connexion",
   "82308d8855704225": ["Impossible de réécrire ce guide. Vérifiez le modèle du guide de revue dans ", { "t": "Link", "i": 1, "c": "Paramètres → Gestion de versions et tickets" }, "."],

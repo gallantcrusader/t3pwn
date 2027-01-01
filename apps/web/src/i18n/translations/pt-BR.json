@@ -12708,7 +12708,6 @@
   "308d63ff319ecd7c": [["shortcut"], " para adicionar ao rascunho"],
   "078164415705e2c6": [["count", "plural", { "one": ["Baixar ", ["count"], " arquivo"], "other": ["Baixar ", ["count"], " arquivos"] }]],
   "4e60689cde19adc6": [["count", "plural", { "one": ["Salvar ", ["count"], " arquivo"], "other": ["Salvar ", ["count"], " arquivos"] }]],
-  "f7546885f7689f27": [["count", "plural", { "one": ["Baixando ", ["count"], " arquivo…"], "other": ["Baixando ", ["count"], " arquivos…"] }]],
   "738085a6e9a14231": "Os arquivos não são movidos",
   "485513f4125ce404": "Salve seu login",
   "82308d8855704225": ["Não foi possível reescrever este guia. Verifique o modelo do guia de revisão em ", { "t": "Link", "i": 1, "c": "Configurações → Controle de versão e issues" }, "."],

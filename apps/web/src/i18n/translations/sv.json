@@ -12494,7 +12494,6 @@
   "308d63ff319ecd7c": [["shortcut"], " för att lägga till i utkastet"],
   "078164415705e2c6": [["count", "plural", { "one": ["Ladda ned ", ["count"], " fil"], "other": ["Ladda ned ", ["count"], " filer"] }]],
   "4e60689cde19adc6": [["count", "plural", { "one": ["Spara ", ["count"], " fil"], "other": ["Spara ", ["count"], " filer"] }]],
-  "f7546885f7689f27": [["count", "plural", { "one": ["Laddar ned ", ["count"], " fil…"], "other": ["Laddar ned ", ["count"], " filer…"] }]],
   "738085a6e9a14231": "Filerna flyttas inte",
   "485513f4125ce404": "Spara din inloggning",
   "82308d8855704225": ["Kunde inte skriva om guiden. Kontrollera modellen för granskningsguider i ", { "t": "Link", "i": 1, "c": "Inställningar → Versionshantering och ärenden" }, "."],

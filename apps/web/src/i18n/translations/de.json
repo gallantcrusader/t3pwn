@@ -13002,7 +13002,6 @@
   "308d63ff319ecd7c": [["shortcut"], ", um zum Entwurf hinzuzufügen"],
   "078164415705e2c6": [["count", "plural", { "one": [["count"], " Datei herunterladen"], "other": [["count"], " Dateien herunterladen"] }]],
   "4e60689cde19adc6": [["count", "plural", { "one": [["count"], " Datei speichern"], "other": [["count"], " Dateien speichern"] }]],
-  "f7546885f7689f27": [["count", "plural", { "one": [["count"], " Datei wird heruntergeladen…"], "other": [["count"], " Dateien werden heruntergeladen…"] }]],
   "738085a6e9a14231": "Dateien ziehen nicht um",
   "485513f4125ce404": "Anmeldung speichern",
   "82308d8855704225": ["Dieser Leitfaden konnte nicht neu geschrieben werden. Prüfe das Modell für Review-Leitfäden unter ", { "t": "Link", "i": 1, "c": "Einstellungen → Versionskontrolle & Issues" }, "."],
